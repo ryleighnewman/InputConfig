@@ -876,6 +876,8 @@ final class RawHIDGamepadService: ObservableObject {
         gcObserver = NotificationCenter.default.addObserver(
             forName: .GCControllerDidConnect, object: nil, queue: .main
         ) { [weak self] note in
+            // The app's own virtual controller connecting is no pad to yield to.
+            if VirtualGamepad.isOwn(controllerName: (note.object as? GCController)?.vendorName) { return }
             let name = (note.object as? GCController).map { (($0.vendorName ?? "") + " " + $0.productCategory).lowercased() }
             MainActor.assumeIsolated { self?.yieldToGameController(connectedName: name) }
         }
@@ -1035,6 +1037,8 @@ final class RawHIDGamepadService: ObservableObject {
     @discardableResult
     func adopt(_ device: IOHIDDevice, remember: Bool = true, insteadOfGameController: Bool = false) -> Bool {
         guard let info = readDeviceInfo(device) else { return false }
+        // The app's own virtual controller is never read as an input.
+        if VirtualGamepad.isOwn(serial: IOHIDDeviceGetProperty(device, kIOHIDSerialNumberKey as CFString) as? String) { return false }
         if !insteadOfGameController, isListedByGameController(device) {
             ActivityLog.shared.info("Devices", "Not connecting \(info.productName) by hand: macOS GameController already reads it")
             return false
@@ -1249,6 +1253,8 @@ final class RawHIDGamepadService: ObservableObject {
     @discardableResult
     private func handleDeviceAttached(_ device: IOHIDDevice, forced: Bool = false,
                                       afterGameControllerWait: Bool = false) -> Bool {
+        // The app's own virtual controller is never read as an input.
+        if VirtualGamepad.isOwn(serial: IOHIDDeviceGetProperty(device, kIOHIDSerialNumberKey as CFString) as? String) { return false }
         guard let info = readDeviceInfo(device) else { return false }
         // A device the user connected by hand before is treated as forced
         // every time it comes back.
@@ -1288,7 +1294,7 @@ final class RawHIDGamepadService: ObservableObject {
             // arrived twice, on two slots with two layouts (an 8BitDo's
             // back button as RB on the second). Connecting it from the
             // Devices menu still reads it here.
-            if gameControllerSupports, !GCController.controllers().isEmpty {
+            if gameControllerSupports, !VirtualGamepad.realControllers().isEmpty {
                 ActivityLog.shared.info("Devices", "Not reading \(info.productName) directly: macOS GameController supports it. Connect it from the Devices menu to read it here instead")
                 return false
             }
@@ -2174,7 +2180,7 @@ final class RawHIDGamepadService: ObservableObject {
     }
 
     private static func listingController(vendorID: Int32, productID: Int32, productName: String) -> GCController? {
-        let controllers = GCController.controllers()
+        let controllers = VirtualGamepad.realControllers()
         guard !controllers.isEmpty else { return nil }
         func normalized(_ s: String) -> String {
             s.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
@@ -2505,7 +2511,7 @@ extension RawHIDGamepadService {
         // By the pad's own identity first (its unique id or serial): a
         // match by model name closed the other pad of two of one model.
         let identity = SonyPadIdentity.of(controller: controller)
-        let sameModel = GCController.controllers().filter { $0.vendorName == controller.vendorName }.count
+        let sameModel = VirtualGamepad.realControllers().filter { $0.vendorName == controller.vendorName }.count
         func find(_ mine: ([IOHIDDevice]) -> Bool) {
             for t in HIDDeviceRegistry.Transport.allCases {
                 for entry in registry.entries(on: t) {

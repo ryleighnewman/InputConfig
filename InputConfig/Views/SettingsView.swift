@@ -1832,7 +1832,9 @@ enum AppSettingsReset {
             // This Mac's own list: its keys are salted per Mac, and an old
             // list switched drift learning off for pads calibrated since.
             return defaults.stringArray(forKey: key) ?? []
-        case "InputConfig.motion.rezeroButtons":
+        case "InputConfig.motion.rezeroButtons", GameControllerService.lightChoicesKey:
+            // The light bar choices too: this Mac's stay, and the backup's
+            // per-unit entries match only on the Mac that made them.
             guard let incoming = restored as? [String: Any] else { return defaults.object(forKey: key) }
             var current = defaults.dictionary(forKey: key) ?? [:]
             for (k, v) in incoming where current[k] == nil { current[k] = v }
@@ -1850,7 +1852,8 @@ enum AppSettingsReset {
         "InputConfig.readInsteadOfGameController",
     ]
     /// The keys `merged` reads as a table.
-    static let mergedTableKeys: Set<String> = ["InputConfig.learnedTiltSigns", "InputConfig.motion.rezeroButtons"]
+    static let mergedTableKeys: Set<String> = ["InputConfig.learnedTiltSigns", "InputConfig.motion.rezeroButtons",
+                                               GameControllerService.lightChoicesKey]
 
     /// A backup value made safe for UserDefaults: JSON null removed at any
     /// depth (UserDefaults aborts the app on NSNull), only property-list
@@ -2188,6 +2191,18 @@ enum Changelog {
     }
 
     static let entries: [Entry] = [
+        Entry(version: "1.11", points: [
+            String(localized: "Virtual Controller, a new output: InputConfig becomes a game controller that games read like one that is plugged in"),
+            String(localized: "Play controller games from a keyboard, switches, MIDI, your voice, or a controller the game does not read"),
+            String(localized: "Virtual sticks and triggers follow what drives them, or hold a set amount such as 50% for a walk"),
+            String(localized: "Tilt a controller to steer or turn it to aim: motion rows move the virtual sticks"),
+            String(localized: "The mouse can be a virtual stick: it pushes as far as the mouse moves fast, with its own speed setting"),
+            String(localized: "Macros can tap, hold and release the virtual controller, in steps or as text such as hold controller a"),
+            String(localized: "New built-in preset: Virtual Controller"),
+            String(localized: "Block or unblock every key of a preset at once in the editor, and add a pause key that gives the keyboard back"),
+            String(localized: "A blocked key stays blocked in InputConfig's own windows, and holds its row for as long as it is held"),
+            String(localized: "A controller's light bar color and brightness are remembered and return when it reconnects"),
+        ]),
         Entry(version: "1.10", points: [
             String(localized: "The preset editor is much faster, most of all in large presets"),
             String(localized: "Lighter all around, from opening folders and searching a preset to controllers over Bluetooth"),

@@ -538,6 +538,14 @@ class MappingEngine: ObservableObject {
         /// pad's right trackpad uses (see cachedKey(forInput:)).
         let oneShotKey: String
         let oneShotSteamKey: String?
+        /// A Virtual Controller output on this row follows the row's stick
+        /// or knob, moving its control as far as that is pushed. Only a
+        /// plain analog row: with a toggle, auto click, hold, tap count or
+        /// macro the row is a press, and holds the control all the way.
+        var virtualFollowsAnalog = false
+        /// The row's Invert, for a mouse movement row read where only the
+        /// row is at hand.
+        var invertsAxis = false
 
         init(bindKey: String, plainKey: String, inputKey: String, modifiers: [InputEvent], modifierSet: Set<String>,
              input: InputEvent, isAppAction: Bool, hasContinuousOutputs: Bool, hasAbsoluteVolume: Bool,
@@ -575,7 +583,280 @@ class MappingEngine: ObservableObject {
     private var pollTable: [PollGroup] = []
 
     /// Outputs fireContinuousOutputs acts on; every other type it skips.
-    private static let continuousOutputTypes: Set<OutputType> = [.mouseMotion, .mouseWheel, .absoluteVolume, .midiCC, .midiPitchBend]
+    static let continuousOutputTypes: Set<OutputType> = [.mouseMotion, .mouseWheel, .absoluteVolume, .midiCC, .midiPitchBend,
+                                                         .gameController]
+
+    // MARK: - Virtual controller
+
+    /// The game controller this app creates while a preset with Game
+    /// Controller outputs runs. Made when such a preset starts and removed
+    /// when it stops, so a game sees it connect and disconnect with the
+    /// preset. nil in a build without the entitlement, or when macOS
+    /// refuses the device; the outputs then do nothing and the log says so.
+    private var virtualPad: VirtualGamepad?
+    private var presetUsesVirtualPad = false
+    /// The rows holding each control down: a button, a key, a macro step.
+    private var virtualHeld: [GameControllerControl: Set<String>] = [:]
+    /// How far each control is pushed by an analog input this frame.
+    private var virtualAnalog: [GameControllerControl: Float] = [:]
+    /// The rows holding a stick or trigger part of the way, with how far.
+    private var virtualPartial: [GameControllerControl: [String: Float]] = [:]
+    /// What the controller was last asked to show, so a frame with nothing
+    /// new costs no hop to its queue.
+    private var virtualShown = VirtualGamepadState()
+    /// Mouse movement driving a stick, by row and control: where the
+    /// stick is now (signed, toward the control when positive), the counts
+    /// of the last few polls (signed the same way), this poll's counts,
+    /// and the most the row pushes. Movement arrives in bursts, at a rate
+    /// that differs from one mouse or trackpad to the next, so the stick
+    /// goes by the average over those polls and eases there and back.
+    private var virtualMouse: [String: (control: GameControllerControl, value: Float, recent: [Float], pending: Float, cap: Float, stamp: Int)] = [:]
+    #if DEBUG
+    /// Tests only: takes each state the virtual controller would show.
+    var debugVirtualSink: ((VirtualGamepadState) -> Void)?
+    private var debugLastVirtual = VirtualGamepadState()
+    /// Tests only: the state the virtual controller last showed.
+    private(set) var debugVirtualState = VirtualGamepadState()
+    #endif
+
+    private func startVirtualPad(for preset: Preset) {
+        presetUsesVirtualPad = preset.joysticks.contains { group in
+            group.bindings.contains { row in Self.everyOutput(of: row).contains { $0.type == .gameController } }
+        }
+        virtualHeld.removeAll()
+        virtualAnalog.removeAll()
+        virtualPartial.removeAll()
+        virtualMouse.removeAll()
+        guard presetUsesVirtualPad else { stopVirtualPad(); return }
+        #if DEBUG
+        if debugVirtualSink != nil { debugLastVirtual = VirtualGamepadState(); return }
+        #endif
+        guard virtualPad == nil else { return }
+        virtualShown = VirtualGamepadState()
+        virtualPad = VirtualGamepad(index: 1)
+        if let pad = virtualPad {
+            pad.onRumble = { strong, weak in
+                Task { @MainActor in MappingEngine.current?.virtualRumble(strong: strong, weak: weak) }
+            }
+            activity(String(localized: "Virtual controller connected"))
+        } else {
+            activity(String(localized: "The virtual controller could not be created, so this preset's Virtual Controller outputs do nothing"))
+        }
+    }
+
+    private func stopVirtualPad() {
+        virtualHeld.removeAll()
+        virtualAnalog.removeAll()
+        virtualPartial.removeAll()
+        virtualMouse.removeAll()
+        virtualPad?.close()
+        virtualPad = nil
+    }
+
+    /// A game's rumble for the virtual controller goes to the real one in
+    /// the first slot, when it has motors.
+    private func virtualRumble(strong: Float, weak: Float) {
+        guard isRunning, let real = controllerService.connectedControllers.first else { return }
+        let level = max(strong, weak)
+        guard level > 0 else { return }
+        FeedbackService.shared.vibrate(controller: real, intensity: level, durationMs: 120)
+    }
+
+    /// Shows this frame's controls on the virtual controller. Held back
+    /// while outputs are paused: the controller rests.
+    private func flushVirtualPad(blocked: Bool) {
+        if blocked {
+            // Paused or held back: the controller rests, and a control let
+            // go meanwhile is not still held when outputs come back (its
+            // release never reaches fireOutputs). The editor's Play once is
+            // let through, as it is for keys.
+            for control in Array(virtualHeld.keys) {
+                virtualHeld[control] = virtualHeld[control]?.filter { editorPlayPasses($0) }
+                if virtualHeld[control]?.isEmpty == true { virtualHeld[control] = nil }
+            }
+            for control in Array(virtualPartial.keys) {
+                virtualPartial[control] = virtualPartial[control]?.filter { editorPlayPasses($0.key) }
+                if virtualPartial[control]?.isEmpty == true { virtualPartial[control] = nil }
+            }
+            virtualAnalog.removeAll(keepingCapacity: true)
+            virtualMouse.removeAll(keepingCapacity: true)
+        }
+        // A stick the mouse drives eases toward this poll's movement, and
+        // back to rest once the mouse is still.
+        if !virtualMouse.isEmpty {
+            // By the clock, not the poll: the same mouse speed is the same
+            // push at 60 polls a second as at 120.
+            let hz = installedPollHz > 0 ? installedPollHz : 120
+            let polls = Self.mouseStickPolls(at: hz)
+            let ease = Self.mouseStickEase(at: hz)
+            for key in Array(virtualMouse.keys) {
+                guard var entry = virtualMouse[key] else { continue }
+                entry.recent.append(entry.pending)
+                if entry.recent.count > polls { entry.recent.removeFirst(entry.recent.count - polls) }
+                entry.pending = 0
+                let average = entry.recent.reduce(0, +) / Float(polls) * Float(hz) / 120
+                let target = Self.mouseStickTarget(average) * entry.cap
+                entry.value += (target - entry.value) * ease
+                if target == 0, abs(entry.value) < 0.03 { virtualMouse[key] = nil; continue }
+                virtualMouse[key] = entry
+                let control = entry.value < 0 ? entry.control.opposite : entry.control
+                virtualAnalog[control] = max(virtualAnalog[control] ?? 0, min(1, abs(entry.value)))
+            }
+        }
+        for (control, owners) in virtualPartial {
+            if let most = owners.values.max() { virtualAnalog[control] = max(virtualAnalog[control] ?? 0, most) }
+        }
+        let state = VirtualGamepad.state(holders: virtualHeld, analog: virtualAnalog)
+        virtualAnalog.removeAll(keepingCapacity: true)
+        #if DEBUG
+        debugVirtualState = state
+        if let sink = debugVirtualSink {
+            if state != debugLastVirtual { debugLastVirtual = state; sink(state) }
+            return
+        }
+        #endif
+        guard state != virtualShown else { return }
+        virtualShown = state
+        virtualPad?.send(state)
+    }
+
+    /// True for a row with no toggle, repeat, macro, hold or tap count: one
+    /// that is simply down while its control is.
+    nonisolated static func isPlainPress(_ row: BindingModel) -> Bool {
+        row.toggleMode != true && row.turboEnabled != true && (row.macroSteps ?? []).isEmpty
+            && (row.holdOutputs ?? []).isEmpty && (row.doubleTapOutputs ?? []).isEmpty
+            && (row.tripleTapOutputs ?? []).isEmpty
+    }
+
+    /// A motion row that tilts a virtual stick or pulls a virtual trigger
+    /// as far as the controller is tilted, or as fast as it is turned: a
+    /// plain row whose Virtual Controller output is a stick or a trigger.
+    /// On a button the row stays a switch.
+    nonisolated static func motionFollowsVirtualStick(_ row: BindingModel) -> Bool {
+        row.input.type == .motion && isPlainPress(row)
+            && row.outputs.contains { $0.type == .gameController && $0.resolvedControllerControl.isAnalog }
+    }
+
+    /// A mouse movement row that pushes a virtual stick or trigger as fast
+    /// as the mouse moves: a plain row whose Virtual Controller output is
+    /// a stick or a trigger. On a button it stays a press while moving.
+    nonisolated static func mouseFollowsVirtualStick(_ row: BindingModel) -> Bool {
+        row.input.type == .extMouse && [.moveX, .moveY].contains(row.input.extMouseKind ?? .button) && isPlainPress(row)
+            && row.outputs.contains { $0.type == .gameController && $0.resolvedControllerControl.isAnalog }
+    }
+
+    /// The mouse counts in a 120th of a second that put a stick all the
+    /// way over.
+    nonisolated static let mouseStickFullCounts: Float = 14
+    /// The time a mouse's movement is averaged over. Long enough that a
+    /// mouse reporting 20 times a second holds the stick steady, short
+    /// enough that the stick stops with the hand.
+    nonisolated static let mouseStickWindow: Double = 0.06
+    /// That window in polls at a poll rate.
+    nonisolated static func mouseStickPolls(at hz: Int) -> Int {
+        max(2, Int((mouseStickWindow * Double(max(1, hz))).rounded()))
+    }
+    /// How much of the way to its target the stick goes in one poll at a
+    /// poll rate: `mouseStickEase` at 120 a second, more at a slower rate.
+    nonisolated static func mouseStickEase(at hz: Int) -> Float {
+        1 - pow(1 - mouseStickEase, 120 / Float(max(1, hz)))
+    }
+    /// The least a moving mouse pushes the stick: past the inner deadzone
+    /// most games give a stick, so a slow move still turns the view.
+    nonisolated static let mouseStickFloor: Float = 0.2
+    /// How much of the way to its target the stick goes in a 120th of a
+    /// second.
+    nonisolated static let mouseStickEase: Float = 0.4
+
+    /// How far mouse movement pushes a stick, from its counts in a 120th
+    /// of a second,
+    /// signed like the movement: nothing at rest, the floor for the slowest
+    /// move, all the way at `mouseStickFullCounts`.
+    nonisolated static func mouseStickTarget(_ counts: Float) -> Float {
+        guard counts != 0, counts.isFinite else { return 0 }
+        let speed = min(1, abs(counts) / mouseStickFullCounts)
+        let push = mouseStickFloor + (1 - mouseStickFloor) * speed
+        return counts < 0 ? -push : push
+    }
+
+    /// The deadzone of a motion row that sets none: small for a row that
+    /// moves the pointer or a virtual stick, wider for one that works as a
+    /// switch. The row's Motion panel shows the same number.
+    nonisolated static func motionDefaultDeadzone(_ row: BindingModel) -> Double {
+        drivesPointer(row) ? 0.05 : (motionFollowsVirtualStick(row) ? 0.08 : motionSwitchDeadzone)
+    }
+
+    /// The reading at which a motion row has a virtual stick all the way
+    /// over: a tilt of about 34 degrees, a turn of about 170 degrees a
+    /// second, or one g.
+    nonisolated static func motionStickFull(_ channel: MotionChannel) -> Float {
+        switch channel {
+        case .rollAngle, .pitchAngle, .yawAngle: return 0.6
+        case .gyroX, .gyroY, .gyroZ: return 3.0
+        case .accelX, .accelY, .accelZ: return 1.0
+        }
+    }
+
+    /// How far a motion reading pushes a virtual stick, 0 to 1: nothing
+    /// inside the deadzone, all the way at the channel's full reading.
+    nonisolated static func motionStickAmount(_ value: Float, channel: MotionChannel, deadzone: Float) -> Float {
+        let full = max(motionStickFull(channel), deadzone + 0.01)
+        let amount = (abs(value) - deadzone) / (full - deadzone)
+        return amount.isFinite ? max(0, min(1, amount)) : 0
+    }
+
+    /// The key a row's press state is kept under: its group and its id.
+    nonisolated static func rowKey(group: Int, row: UUID) -> String { "\(group):\(row.uuidString)" }
+
+    /// This poll's mouse movement along a movement row's axis, in counts:
+    /// from the row's own mouse, or from every mouse when it names none.
+    private func externalMoveCounts(_ input: InputEvent) -> Int {
+        switch input.extMouseKind {
+        case .moveX: return input.extDeviceID.flatMap { externalMouseDX[$0] } ?? externalMouseDX.values.reduce(0, +)
+        case .moveY: return input.extDeviceID.flatMap { externalMouseDY[$0] } ?? externalMouseDY.values.reduce(0, +)
+        default: return 0
+        }
+    }
+
+    /// Adds this poll's movement of a mouse row to the stick it drives,
+    /// once a poll for each row and control.
+    private func noteMouseStick(_ row: PollRow, output: OutputAction) {
+        let wanted = output.resolvedControllerControl
+        guard wanted.isAnalog else { return }
+        var counts = externalMoveCounts(row.input)
+        if row.invertsAxis { counts = -counts }
+        switch row.input.axisDirection {
+        case .positive: counts = max(0, counts)
+        case .negative: counts = min(0, counts)
+        case .none: break
+        }
+        guard counts != 0 else { return }
+        let key = row.bindKey + "|" + wanted.rawValue
+        var entry = virtualMouse[key] ?? (wanted, 0, [], 0, 1, -1)
+        guard entry.stamp != pollCount else { return }
+        entry.stamp = pollCount
+        entry.control = wanted
+        // A row on the negative half pushes its own control: "mouse left"
+        // on Right stick left.
+        entry.pending += Float(row.input.axisDirection == nil ? counts : abs(counts)) * output.resolvedControllerMouseSpeed
+        entry.cap = output.resolvedControllerAmount
+        virtualMouse[key] = entry
+    }
+
+    #if DEBUG
+    /// Tests only: a keyboard or mouse event as the engine takes them.
+    func debugIngest(_ event: ExternalInputDeviceService.Event) { ingestExternalEvent(event) }
+
+    /// Tests only: rows held down by key (`rowKey`). A row held here reads
+    /// as pressed whatever its own control is doing, so the bench can
+    /// press a row through the real poll with no controller connected.
+    private(set) var debugHeldRows: Set<String> = []
+
+    func debugHold(_ rowKey: String, _ down: Bool) {
+        guard isRunning else { debugHeldRows.removeAll(); return }
+        if down { debugHeldRows.insert(rowKey) } else { debugHeldRows.remove(rowKey) }
+    }
+    #endif
 
     /// The table for these groups. Keys go by row id first, as the caches it
     /// replaces did: a row id the preset repeats (decoding gives every row
@@ -595,7 +876,7 @@ class MappingEngine: ObservableObject {
             for (r, row) in group.bindings.enumerated() {
                 let input = row.input
                 let serialized = input.serialized
-                let bindKey = bindKeys[row.id] ?? "\(g):\(row.id.uuidString)"
+                let bindKey = bindKeys[row.id] ?? rowKey(group: g, row: row.id)
                 bindKeys[row.id] = bindKey
                 let plainKey = plainKeys[row.id] ?? serialized
                 plainKeys[row.id] = plainKey
@@ -628,6 +909,12 @@ class MappingEngine: ObservableObject {
                     zoneAxes: isZone ? axesOfZone(key: input.index, id: input.stickRegionID) : [],
                     oneShotKey: oneShotKey,
                     oneShotSteamKey: input.type == .touchpadGesture && input.touchpadSurface != 1 ? serialized + " steam" : nil))
+                if row.outputs.contains(where: { $0.type == .gameController }) {
+                    let analog = input.type == .axis || isContinuousMIDI(input) || motionFollowsVirtualStick(row)
+                        || mouseFollowsVirtualStick(row)
+                    entry.rows[entry.rows.count - 1].virtualFollowsAnalog = analog && isPlainPress(row)
+                    entry.rows[entry.rows.count - 1].invertsAxis = row.invertAxis == true
+                }
             }
             table.append(entry)
         }
@@ -1890,6 +2177,87 @@ class MappingEngine: ObservableObject {
         return out
     }
 
+    /// Whether a row's key can be held back from the Mac: an ordinary key
+    /// on any keyboard, or a key sequence with one, behind Second controls
+    /// the tap can read. The row's own Block toggle and the editor's
+    /// preset-wide one both go by this.
+    nonisolated static func keyRowCanBlock(_ row: BindingModel) -> Bool {
+        guard chordIsReadable(row.modifiers) else { return false }
+        if row.input.type == .keySequence {
+            return (row.input.sequenceSteps ?? []).contains(where: keyCanBlock)
+        }
+        return row.input.type == .extKey && keyCanBlock(row.input.index)
+            && [nil, "any", ExternalInputDeviceService.builtInKeyboardID].contains(row.input.extDeviceID)
+    }
+
+    /// How many key rows of a preset can be blocked, and how many are.
+    nonisolated static func keyBlockingCount(in preset: Preset) -> (can: Int, blocked: Int) {
+        var can = 0, blocked = 0
+        for group in preset.joysticks {
+            for row in group.bindings where keyRowCanBlock(row) {
+                can += 1
+                if row.blockOriginal == true { blocked += 1 }
+            }
+        }
+        return (can, blocked)
+    }
+
+    /// The preset with every key row that can be blocked set to block, or
+    /// none of them.
+    nonisolated static func settingKeyBlocking(_ on: Bool, in preset: Preset) -> Preset {
+        var out = preset
+        for g in out.joysticks.indices {
+            for r in out.joysticks[g].bindings.indices where keyRowCanBlock(out.joysticks[g].bindings[r]) {
+                out.joysticks[g].bindings[r].blockOriginal = on ? true : nil
+            }
+        }
+        return out
+    }
+
+    /// The first row that sends Pause / Resume Outputs: a press of it
+    /// lets blocked keys through to the Mac, and another blocks them again.
+    static func pauseRow(in preset: Preset) -> (group: Int, row: Int)? {
+        for (g, group) in preset.joysticks.enumerated() {
+            if let r = group.bindings.firstIndex(where: { row in
+                everyOutput(of: row).contains { $0.type == .appAction && ($0.appActionKind ?? .togglePauseOutputs) == .togglePauseOutputs }
+            }) { return (g, r) }
+        }
+        return nil
+    }
+
+    /// The keys a new pause row is offered, in order: F8 to F12, which a
+    /// game on a controller does not need.
+    nonisolated static let pauseKeyChoices = [65, 66, 67, 68, 69]
+
+    /// The first of those keys no row of the preset reads.
+    nonisolated static func freePauseKey(in preset: Preset) -> Int? {
+        var used: Set<Int> = []
+        for group in preset.joysticks {
+            for row in group.bindings {
+                for event in [row.input] + row.modifiers where event.type == .extKey { used.insert(event.index) }
+                if row.input.type == .keySequence { used.formUnion(row.input.sequenceSteps ?? []) }
+            }
+        }
+        return pauseKeyChoices.first { !used.contains($0) }
+    }
+
+    /// The preset with a pause row added: Pause / Resume Outputs on a free
+    /// key, blocked itself, first in the group that holds the first key
+    /// row that can block and in that group's first section. Nil when the
+    /// preset has no such row or no key is free.
+    static func addingPauseRow(to preset: Preset, note: String) -> (preset: Preset, group: Int, rowID: UUID, key: Int)? {
+        guard let g = preset.joysticks.firstIndex(where: { $0.bindings.contains(where: keyRowCanBlock) }),
+              let key = freePauseKey(in: preset) else { return nil }
+        var row = BindingModel(input: .extKey(hidCode: key),
+                               outputs: [OutputAction(type: .appAction, appActionKind: .togglePauseOutputs)],
+                               note: note)
+        row.blockOriginal = true
+        row.section = preset.joysticks[g].bindings.first?.section
+        var out = preset
+        out.joysticks[g].bindings.insert(row, at: 0)
+        return (out, g, row.id, key)
+    }
+
     /// Keys (HID codes) the preset's rows block the own action of.
     nonisolated static func blockedKeys(in preset: Preset) -> Set<Int> {
         Set(keyBlockChords(in: preset).keys)
@@ -2251,6 +2619,7 @@ class MappingEngine: ObservableObject {
         // The voice a Speak row will use is resolved now, off the poll loop.
         if rows.contains(where: { $0.speechEnabled == true }) { FeedbackService.shared.prepareSpeech() }
         isRunning = true
+        startVirtualPad(for: preset)
         // The DualSense stream, on the same main turn the didStart observer
         // used to ask for it.
         updateSupplementWanted()
@@ -2743,6 +3112,22 @@ class MappingEngine: ObservableObject {
         pollTimer?.invalidate()
         pollTimer = nil
         isRunning = false
+        #if DEBUG
+        debugHeldRows.removeAll()
+        #endif
+        // A reload keeps the controller connected, at rest: a game that
+        // saw it leave and come back on every edit would drop its player.
+        if isReload {
+            virtualHeld.removeAll()
+            virtualAnalog.removeAll()
+            virtualPartial.removeAll()
+            virtualMouse.removeAll()
+            virtualShown = VirtualGamepadState()
+            virtualPad?.send(VirtualGamepadState())
+        } else {
+            stopVirtualPad()
+            presetUsesVirtualPad = false
+        }
         // Clear deferred state so a future start() with a different
         // preset doesn't see stale toggle / turbo / cache entries.
         toggleStates.removeAll()
@@ -3513,6 +3898,13 @@ class MappingEngine: ObservableObject {
                         chordLatched[joystickIndex]?.remove(plainKey)
                     }
                 }
+                #if DEBUG
+                // Tests only: a row the bench holds is pressed.
+                if !debugHeldRows.isEmpty, debugHeldRows.contains(bindKey) {
+                    isActive = true
+                    forcedOff = false
+                }
+                #endif
                 // A row that switches presets (Next Preset, Activate Preset)
                 // and was already held when this preset started waits for its
                 // control to come up first: otherwise each preset it switched
@@ -3688,15 +4080,20 @@ class MappingEngine: ObservableObject {
                     // Normal mode
                     let usesDeferred = binding.macroSteps?.isEmpty != false
                         && (binding.holdOutputs != nil || binding.doubleTapOutputs != nil || binding.tripleTapOutputs != nil)
+                    // A moving mouse is continuous, as motion and the touchpad
+                    // are: every report was a press and a release in the log,
+                    // hundreds a second, and a button press in the statistics.
+                    let mouseMoves = binding.input.type == .extMouse
+                        && (binding.input.extMouseKind == .moveX || binding.input.extMouseKind == .moveY)
                     if isActive && !wasActive {
-                        StatsService.shared.recordButtonPress(inputKey: inputKey)
-                        if debugEnabled {
+                        if !mouseMoves { StatsService.shared.recordButtonPress(inputKey: inputKey) }
+                        if debugEnabled, !mouseMoves {
                             log("PRESS: \(inputKey) -> \(Self.logNames(binding.outputs))", joystick: joystickIndex, level: .event)
                         }
                         // Motion and touchpad rows are continuous; their edges
                         // are not events anyone wants a line for. Nor is a
                         // press made during Pause: nothing goes out for it.
-                        if binding.input.type != .motion, binding.input.type != .touchpad,
+                        if binding.input.type != .motion, binding.input.type != .touchpad, !mouseMoves,
                            !outputsBlocked || pointerOnly, activityDue(bindKey) {
                             let what: String
                             if let steps = binding.macroSteps, !steps.isEmpty {
@@ -3814,7 +4211,7 @@ class MappingEngine: ObservableObject {
                         fireContinuousOutputs(hold.filter { $0.type == .mouseMotion || $0.type == .mouseWheel },
                                               input: binding.input, state: s, binding: binding)
                     } else if !isActive && wasActive {
-                        if debugEnabled { log("RELEASE: \(inputKey)", joystick: joystickIndex, level: .event) }
+                        if debugEnabled, !mouseMoves { log("RELEASE: \(inputKey)", joystick: joystickIndex, level: .event) }
                         if usesDeferred {
                             if forcedOff, !holdFired.contains(bindKey) {
                                 // Taken over by a chord or a region, not let
@@ -3937,6 +4334,8 @@ class MappingEngine: ObservableObject {
             driveProcessor.releaseAll()
             if driveLiveState != nil { driveLiveState = nil }
         }
+
+        if presetUsesVirtualPad { flushVirtualPad(blocked: outputsBlocked) }
 
         // Flush accumulated mouse and scroll deltas as a single CGEvent.
         // Skipped while outputsPaused so the editor can stay open over an
@@ -4918,7 +5317,7 @@ class MappingEngine: ObservableObject {
             // for a key it meant "Gyro Y +" pressed on any tilt, even tremor.
             if let binding, !Self.drivesPointer(binding) {
                 let value = fromNeutralValue(raw, channel: channel, binding: binding)
-                let deadzone = binding.deadzone ?? Float(Self.motionSwitchDeadzone)
+                let deadzone = binding.deadzone ?? Float(Self.motionDefaultDeadzone(binding))
                 // Let go a little inside the press point, as axes do, so a
                 // lean held at the edge holds the key instead of chattering.
                 let fires = Self.motionFires(value: value, direction: input.axisDirection,
@@ -5766,6 +6165,35 @@ class MappingEngine: ObservableObject {
                 // changes its active profile and says so in its report.
                 if press { controllerService.switchAccessProfiles(output.resolvedProfileAction) }
 
+            case .gameController:
+                // A plain analog row moves its control every frame it is
+                // active (fireContinuousOutputs); its edge would slam the
+                // control to full. Anything else holds the control while
+                // the row is held: a button, a key, and an analog row with
+                // a toggle, auto click, hold or macro.
+                let control = output.resolvedControllerControl
+                if press {
+                    if let row = firingRow, owner == row.bindKey, row.virtualFollowsAnalog {
+                        // A mouse that reports less often than the poll is a
+                        // new press each time: its movement counts here too.
+                        if row.input.type == .extMouse { noteMouseStick(row, output: output) }
+                        break
+                    }
+                    // Part of the way: a stick tilted for a walk, a trigger
+                    // half pulled.
+                    let amount = output.resolvedControllerAmount
+                    if amount < 1 {
+                        virtualPartial[control, default: [:]][owner] = amount
+                    } else {
+                        virtualHeld[control, default: []].insert(owner)
+                    }
+                } else {
+                    virtualHeld[control]?.remove(owner)
+                    if virtualPartial[control]?.removeValue(forKey: owner) != nil, virtualPartial[control]?.isEmpty == true {
+                        virtualPartial[control] = nil
+                    }
+                }
+
             case .midiNote:
                 let note = output.midiNote ?? 60
                 var vel = output.midiVelocity ?? 100
@@ -6358,10 +6786,10 @@ class MappingEngine: ObservableObject {
                         var unmatched: [OutputAction] = []
                         for a in actions.reversed() {
                             if actions.count == 1 {
-                                let all = heldActions.filter { $0.action.serialized == a.serialized }
-                                heldActions.removeAll { $0.action.serialized == a.serialized }
+                                let all = heldActions.filter { $0.action.holdIdentity == a.holdIdentity }
+                                heldActions.removeAll { $0.action.holdIdentity == a.holdIdentity }
                                 if all.isEmpty { unmatched.append(a) } else { releasing += all }
-                            } else if let i = heldActions.firstIndex(where: { $0.action.serialized == a.serialized }) {
+                            } else if let i = heldActions.firstIndex(where: { $0.action.holdIdentity == a.holdIdentity }) {
                                 releasing.append(heldActions.remove(at: i))
                             } else {
                                 unmatched.append(a)
@@ -6414,7 +6842,7 @@ class MappingEngine: ObservableObject {
                         // Once per step: a looping macro whose Hold down
                         // step has no Release came round to it every
                         // pass and the list grew for as long as it ran.
-                        for a in actions where !heldActions.contains(where: { $0.owner == stepOwner && $0.action.serialized == a.serialized }) {
+                        for a in actions where !heldActions.contains(where: { $0.owner == stepOwner && $0.action.holdIdentity == a.holdIdentity }) {
                             heldActions.append((a, stepOwner))
                         }
                     } else {
@@ -6855,6 +7283,56 @@ class MappingEngine: ObservableObject {
                 case (.vertical, .positive, true): pendingScrollRateY += scaledSpeed
                 case (.vertical, .negative, true): pendingScrollRateY -= scaledSpeed
                 }
+
+            case .gameController:
+                // A stick or a knob pushes the control as far as it is
+                // pushed itself. A button row's press is held by
+                // fireOutputs and has nothing to follow here.
+                guard firingRow?.virtualFollowsAnalog == true else { continue }
+                var magnitude: Float = 0
+                var side: Float = 1
+                if input.type == .axis, var v = axisReading(state, input, binding, smoothed: true) {
+                    if input.axisDirection == .positive { v = max(0, v) }
+                    else if input.axisDirection == .negative { v = min(0, v) }
+                    side = Self.bothWaysSide(v, direction: input.axisDirection)
+                    magnitude = remapMagnitude(min(abs(v), 1), binding: binding)
+                } else if input.type == .midi, Self.isContinuousMIDI(input), var v = midiAxisValue(input) {
+                    if binding?.invertAxis == true { v = -v }
+                    switch input.axisDirection {
+                    case .positive: if v < 0 { v = 0 }
+                    case .negative: if v > 0 { v = 0 }
+                    case .none: break
+                    }
+                    side = v < 0 ? -1 : 1
+                    magnitude = remapMagnitude(min(abs(v), 1), binding: binding)
+                } else if input.type == .extMouse, let row = firingRow {
+                    // The mouse: the stick goes as far as the mouse is
+                    // moving fast, and eases there (flushVirtualPad).
+                    noteMouseStick(row, output: output)
+                    continue
+                } else if input.type == .motion, let channel = input.motionChannel, let raw = state.motion[channel],
+                          !currentSlotMotionMuted {
+                    // Tilt or turn: the stick goes as far as the controller
+                    // is tilted from its grip, or as fast as it is turned.
+                    var v = fromNeutralValue(raw, channel: channel, binding: binding)
+                    if binding?.invertAxis == true { v = -v }
+                    switch input.axisDirection {
+                    case .positive: if v < 0 { v = 0 }
+                    case .negative: if v > 0 { v = 0 }
+                    case .none: break
+                    }
+                    side = v < 0 ? -1 : 1
+                    let deadzone = binding?.deadzone ?? Float(binding.map(Self.motionDefaultDeadzone) ?? Self.motionSwitchDeadzone)
+                    magnitude = Self.motionStickAmount(v, channel: channel, deadzone: deadzone)
+                } else {
+                    continue
+                }
+                if let curve = binding?.sensitivityCurve { magnitude = abs(curve.apply(magnitude)) }
+                // The output's amount is the most the row pushes it.
+                magnitude *= output.resolvedControllerAmount
+                let wanted = output.resolvedControllerControl
+                let control = side < 0 ? wanted.opposite : wanted
+                virtualAnalog[control] = max(virtualAnalog[control] ?? 0, magnitude)
 
             case .absoluteVolume:
                 // Fader semantics: the system volume tracks the input's

@@ -4570,5 +4570,13 @@
 "play music": "播放音樂",
 "Say a phrase; no controller needed": "說出片語，不需手把",
 "Listens only while this preset runs. Change the words in Voice Phrases.": "僅在此預設組執行時聆聽。可在語音片語中更改字詞。",
-"No controller needed: say the words and it happens. The first start asks for the microphone and Speech Recognition. It listens only while this preset runs, and nothing is recorded or kept. To change the words, click Edit and open Voice Phrases.": "不需手把：說出字詞即可執行。首次啟動時會要求麥克風和語音辨識權限。僅在此預設組執行時聆聽，不會錄製或保留任何內容。若要更改字詞，請按一下「編輯」並打開「語音片語」。"
+"No controller needed: say the words and it happens. The first start asks for the microphone and Speech Recognition. It listens only while this preset runs, and nothing is recorded or kept. To change the words, click Edit and open Voice Phrases.": "不需手把：說出字詞即可執行。首次啟動時會要求麥克風和語音辨識權限。僅在此預設組執行時聆聽，不會錄製或保留任何內容。若要更改字詞，請按一下「編輯」並打開「語音片語」。",
+"Virtual Controller": "虛擬控制器",
+"A controller in software that games can read": "遊戲可以讀取的軟體控制器",
+"Keyboard and mouse as a game controller: the keys are its buttons and left stick, the mouse is its right stick.": "把鍵盤和滑鼠當作遊戲控制器：按鍵是它的按鈕和左搖桿，滑鼠是它的右搖桿。",
+"No controller needed: the keyboard and mouse play a game that only takes a controller. InputConfig makes a game controller in software, and games read it like one that is plugged in.": "不需要控制器：鍵盤和滑鼠就能玩只接受控制器的遊戲。InputConfig 用軟體做出一個遊戲控制器，遊戲會像讀取已接上的控制器一樣讀取它。",
+"W, A, S and D are the left stick, and the mouse is the right stick, as fast as it moves. Click for the right trigger and right-click for the left. Space, C, R and Q are A, B, X and Y, and the arrow keys are the D-pad.": "W、A、S、D 是左搖桿，滑鼠是右搖桿，滑鼠移動多快，搖桿就傾斜多少。按一下是右扳機，按右鍵是左扳機。空白鍵、C、R、Q 是 A、B、X、Y，方向鍵是十字鍵。",
+"Change any row to suit the game: a stick row can be held to 50% for a walk. Any other input can press the same outputs, such as a controller the game does not read.": "可依遊戲更改任何一列：搖桿列可以保持在 50% 用來行走。任何其他輸入也能按下相同的輸出，例如遊戲不讀取的控制器。",
+"fn F8: gives the keyboard back to the Mac so you can type, and rests the controller. Press again to play.": "fn F8：把鍵盤交還給 Mac 以便輸入，並讓控制器休息。再按一次繼續遊戲。",
+"While this preset runs its keys go to the controller and not to the Mac, so W does not also type a W. Press fn F8 to pause: the keyboard types again and the controller rests. Press it again to play on.": "此預設執行時，它的按鍵會送到控制器而不是 Mac，所以 W 不會同時輸入 W。按 fn F8 暫停：鍵盤恢復輸入，控制器休息。再按一次繼續遊戲。"
 }

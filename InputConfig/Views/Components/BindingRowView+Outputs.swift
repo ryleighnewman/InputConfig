@@ -101,6 +101,74 @@ extension BindingRowView {
             .frame(width: 120 * max(1, textScale))
             .hoverHelp("Switches the profile a PlayStation Access controller has active, as its Profile button does. Over USB-C; over Bluetooth the controller takes only its own button.")
 
+        case .gameController:
+            // The control and how far on one line; the mouse's speed under
+            // them, as the row has no room for it beside them.
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    Picker("Virtual Controller", selection: SwiftUI.Binding(
+                        get: { current.resolvedControllerControl },
+                        set: { control in updateOutput(index, in: list) { $0.controllerControl = control } })) {
+                        Section("Buttons") {
+                            ForEach(GameControllerControl.buttons) { Text($0.menuName).tag($0) }
+                        }
+                        Section("D-pad") {
+                            ForEach(GameControllerControl.dpad) { Text($0.menuName).tag($0) }
+                        }
+                        Section("Left stick") {
+                            ForEach(GameControllerControl.leftStick) { Text($0.menuName).tag($0) }
+                        }
+                        Section("Right stick") {
+                            ForEach(GameControllerControl.rightStick) { Text($0.menuName).tag($0) }
+                        }
+                    }
+                    .labelsHidden()
+                    .controlSize(.small)
+                    .frame(width: 150 * max(1, textScale))
+                    .hoverHelp("Presses this control on a virtual controller that games read like a real one. A stick or trigger row moves it as far as the stick or trigger is pushed.")
+                    // How far a stick is tilted or a trigger pulled: a walk on one
+                    // key, a run on another.
+                    if current.resolvedControllerControl.isAnalog {
+                        Picker("How far", selection: SwiftUI.Binding(
+                            get: { Int((current.resolvedControllerAmount * 100).rounded()) },
+                            set: { amount in updateOutput(index, in: list) { $0.controllerAmount = amount >= 100 ? nil : amount } })) {
+                            ForEach([25, 50, 75, 100], id: \.self) { amount in
+                                Text("\(amount)%").tag(amount)
+                            }
+                            let own = Int((current.resolvedControllerAmount * 100).rounded())
+                            if ![25, 50, 75, 100].contains(own) { Text("\(own)%").tag(own) }
+                        }
+                        .labelsHidden()
+                        .controlSize(.small)
+                        .frame(width: 70 * max(1, textScale))
+                        .accessibilityLabel("How far")
+                        .hoverHelp("How far the stick is tilted or the trigger pulled. A stick or trigger row pushes it at most this far.")
+                    }
+                }
+                // How fast the mouse pushes the stick: mice differ, and so
+                // does how quickly each game turns.
+                if current.resolvedControllerControl.isAnalog, binding.input.type == .extMouse,
+                   binding.input.extMouseKind == .moveX || binding.input.extMouseKind == .moveY {
+                    HStack(spacing: 6) {
+                        fieldLabel("Speed")
+                        Picker("Speed", selection: SwiftUI.Binding(
+                            get: { Int((current.resolvedControllerMouseSpeed * 100).rounded()) },
+                            set: { speed in updateOutput(index, in: list) { $0.controllerMouseSpeed = speed == 100 ? nil : speed } })) {
+                            ForEach([50, 75, 100, 150, 200, 300], id: \.self) { speed in
+                                Text("\(speed)%").tag(speed)
+                            }
+                            let own = Int((current.resolvedControllerMouseSpeed * 100).rounded())
+                            if ![50, 75, 100, 150, 200, 300].contains(own) { Text("\(own)%").tag(own) }
+                        }
+                        .labelsHidden()
+                        .controlSize(.small)
+                        .frame(width: 70 * max(1, textScale))
+                        .accessibilityLabel("Speed")
+                        .hoverHelp("How fast the mouse pushes the stick: higher reaches all the way with a slower move.")
+                    }
+                }
+            }
+
         case .typeText:
             DraftTextField(outputTextBinding(at: index, in: list)) { text in
                 TextField("Text to type", text: text)
@@ -1070,7 +1138,7 @@ extension BindingRowView {
                     direction: binding.input.axisDirection,
                     invert: binding.invertAxis ?? false,
                     deadzone: liveDeadzone ?? binding.deadzone.map(Double.init)
-                        ?? (MappingEngine.drivesPointer(binding) ? 0.05 : MappingEngine.motionSwitchDeadzone),
+                        ?? MappingEngine.motionDefaultDeadzone(binding),
                     fromNeutral: binding.fromNeutral == true,
                     drivesPointer: MappingEngine.drivesPointer(binding))
                 advancedAxisOptions
@@ -1476,6 +1544,13 @@ extension BindingRowView {
                 }
             }
         }
+        Section("Game controllers") {
+            Button {
+                select(.gameController)
+            } label: {
+                Label(OutputType.gameController.displayName, systemImage: "gamecontroller.fill")
+            }
+        }
         Section("System") {
             if offersOutputType(.absoluteVolume, in: list) {
                 Button(OutputType.absoluteVolume.displayName) { select(.absoluteVolume) }
@@ -1693,6 +1768,8 @@ extension BindingRowView {
             out.append(C(title: Self.controllerProfileChoiceTitle, path: String(localized: "Controller"),
                          systemImage: "person.crop.rectangle.stack") { select(.controllerProfile) })
         }
+        out.append(C(title: OutputType.gameController.displayName, path: String(localized: "Game controllers"),
+                     systemImage: "gamecontroller.fill") { select(.gameController) })
         let system = String(localized: "System")
         if offersOutputType(.absoluteVolume, in: list) {
             out.append(C(title: OutputType.absoluteVolume.displayName, path: system) { select(.absoluteVolume) })

@@ -432,6 +432,7 @@ extension BindingRowView {
         case .systemAction: return action.systemActionKind?.iconName ?? "gearshape.fill"
         case .lightBar: return action.resolvedLightMode == .rainbowToggle ? "rainbow" : "light.beacon.max.fill"
         case .controllerProfile: return "person.crop.rectangle.stack"
+        case .gameController: return "gamecontroller.fill"
         case .mouseButton, .mouseMotion, .mouseWheel, .mouseWheelStep, .mouseStep: return "computermouse"
         case .midiNote: return "music.note"
         case .midiCC: return "slider.horizontal.3"
@@ -448,6 +449,7 @@ extension BindingRowView {
         case .absoluteVolume: return .teal
         case .systemAction: return .teal
         case .lightBar, .controllerProfile: return .pink
+        case .gameController: return .green
         case .mouseButton, .mouseMotion, .mouseWheel, .mouseWheelStep, .mouseStep: return .purple
         case .midiNote, .midiCC, .midiPitchBend, .midiProgramChange, .midiTransport: return .pink
         }

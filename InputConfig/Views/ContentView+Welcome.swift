@@ -174,6 +174,10 @@ extension ContentView {
                              icon: "gamecontroller.fill",
                              detail: "DualSense, DualShock 4, Xbox, Switch Pro, Joy-Cons, Stadia, 8BitDo, and any MFi gamepad.",
                              tint: .cyan)
+                    demoCard(kind: .virtualController,
+                             icon: "gamecontroller",
+                             detail: "A game controller made in software that games read like a real one. Play controller games from a keyboard, switches, MIDI or your voice.",
+                             tint: .green)
                     demoCard(kind: .voiceCommands,
                              icon: "waveform",
                              detail: "Say a phrase and it fires any output, no controller needed: show your windows, open search, start dictation.",
@@ -270,10 +274,6 @@ extension ContentView {
                              icon: "dial.high.fill",
                              detail: "Sticks and triggers send continuous MIDI Control Change values. Soft knobs for your DAW.",
                              tint: .purple)
-                    demoCard(kind: .stats,
-                             icon: "chart.bar.fill",
-                             detail: "Lifetime counts of presses, motion, scrolls, and MIDI events with most-used inputs and presets. All local, no telemetry.",
-                             tint: .brown)
                     demoCard(kind: .lightBar,
                              icon: "light.beacon.max.fill",
                              detail: "Pick a color with the picker, set brightness, or run an RGB cycle on DualSense controllers.",

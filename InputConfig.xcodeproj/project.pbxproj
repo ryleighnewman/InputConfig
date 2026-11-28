@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		31EF70C810CE093917BF6854 /* VirtualGamepad.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49491B8FA2F55B87ED63C129 /* VirtualGamepad.swift */; };
 		C3E8B7F23B09E9CB37A314CF /* PointerSpeedShaper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44D996F9D6F6880FFED9C9AA /* PointerSpeedShaper.swift */; };
 		CB83FCD5375E823CFFC293D3 /* DirectMicInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1DAB2EB63DA333C7EE4796E5 /* DirectMicInput.swift */; };
 		E8014681A4134E94D71F1C50 /* AudioInputDevices.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84603C3012419249902525A5 /* AudioInputDevices.swift */; };
@@ -252,6 +253,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		49491B8FA2F55B87ED63C129 /* VirtualGamepad.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "VirtualGamepad.swift"; sourceTree = "<group>"; };
 		44D996F9D6F6880FFED9C9AA /* PointerSpeedShaper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PointerSpeedShaper.swift"; sourceTree = "<group>"; };
 		1DAB2EB63DA333C7EE4796E5 /* DirectMicInput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DirectMicInput.swift"; sourceTree = "<group>"; };
 		84603C3012419249902525A5 /* AudioInputDevices.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AudioInputDevices.swift"; sourceTree = "<group>"; };
@@ -794,6 +796,7 @@
 				8C438EA563776AC7D1DBC878 /* Switch2BluetoothService.swift */,
 				5B0D7E76B702C51EF3B20590 /* ControllerPowerService.swift */,
 				FB20010099SWITCH2USBENABL1 /* Switch2USBEnabler.swift */,
+				49491B8FA2F55B87ED63C129 /* VirtualGamepad.swift */,
 				FB20010099XINPUTUSBSERVIC1 /* XInputUSBService.swift */,
 			);
 			path = Devices;
@@ -1095,6 +1098,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				31EF70C810CE093917BF6854 /* VirtualGamepad.swift in Sources */,
 				C3E8B7F23B09E9CB37A314CF /* PointerSpeedShaper.swift in Sources */,
 				CB83FCD5375E823CFFC293D3 /* DirectMicInput.swift in Sources */,
 				E8014681A4134E94D71F1C50 /* AudioInputDevices.swift in Sources */,
@@ -1360,7 +1364,7 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 40;
+				CURRENT_PROJECT_VERSION = 41;
 				DEVELOPMENT_TEAM = 65JK8K8VGM;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = InputConfig/Info.plist;
@@ -1368,7 +1372,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.10;
+				MARKETING_VERSION = 1.11;
 				PRODUCT_BUNDLE_IDENTIFIER = com.inputconfig.app;
 				PRODUCT_MODULE_NAME = InputConfig;
 				PRODUCT_NAME = InputConfig;
@@ -1451,7 +1455,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = InputConfig/InputConfig.entitlements;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 40;
+				CURRENT_PROJECT_VERSION = 41;
 				"DEVELOPMENT_TEAM[sdk=macosx*]" = 65JK8K8VGM;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -1460,7 +1464,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.10;
+				MARKETING_VERSION = 1.11;
 				PRODUCT_BUNDLE_IDENTIFIER = com.inputconfig.app;
 				PRODUCT_MODULE_NAME = InputConfig;
 				PRODUCT_NAME = InputConfig;

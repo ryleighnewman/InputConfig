@@ -4570,5 +4570,13 @@
 "play music": "音楽を再生",
 "Say a phrase; no controller needed": "フレーズを話すだけ。コントローラは不要です",
 "Listens only while this preset runs. Change the words in Voice Phrases.": "このプリセットの実行中だけ聞き取ります。言葉は音声フレーズで変更できます。",
-"No controller needed: say the words and it happens. The first start asks for the microphone and Speech Recognition. It listens only while this preset runs, and nothing is recorded or kept. To change the words, click Edit and open Voice Phrases.": "コントローラは不要です。言葉を話すだけで実行されます。初回の開始時にマイクと音声認識の許可を求めます。このプリセットの実行中だけ聞き取り、何も録音も保存もしません。言葉を変更するには、編集をクリックして音声フレーズを開きます。"
+"No controller needed: say the words and it happens. The first start asks for the microphone and Speech Recognition. It listens only while this preset runs, and nothing is recorded or kept. To change the words, click Edit and open Voice Phrases.": "コントローラは不要です。言葉を話すだけで実行されます。初回の開始時にマイクと音声認識の許可を求めます。このプリセットの実行中だけ聞き取り、何も録音も保存もしません。言葉を変更するには、編集をクリックして音声フレーズを開きます。",
+"Virtual Controller": "仮想コントローラ",
+"A controller in software that games can read": "ゲームが読み取れるソフトウェアのコントローラ",
+"Keyboard and mouse as a game controller: the keys are its buttons and left stick, the mouse is its right stick.": "キーボードとマウスをゲームコントローラとして使います。キーがボタンと左スティック、マウスが右スティックになります。",
+"No controller needed: the keyboard and mouse play a game that only takes a controller. InputConfig makes a game controller in software, and games read it like one that is plugged in.": "コントローラは不要です。キーボードとマウスで、コントローラしか受け付けないゲームをプレイできます。InputConfig がソフトウェアでゲームコントローラを作り、ゲームは接続されたコントローラと同じように読み取ります。",
+"W, A, S and D are the left stick, and the mouse is the right stick, as fast as it moves. Click for the right trigger and right-click for the left. Space, C, R and Q are A, B, X and Y, and the arrow keys are the D-pad.": "W、A、S、D が左スティック、マウスが右スティックで、動かす速さに応じて倒れます。クリックが右トリガー、右クリックが左トリガーです。スペース、C、R、Q が A、B、X、Y で、矢印キーが十字キーです。",
+"Change any row to suit the game: a stick row can be held to 50% for a walk. Any other input can press the same outputs, such as a controller the game does not read.": "ゲームに合わせてどの行でも変更できます。スティックの行は歩き用に 50% で保持できます。ゲームが読み取らないコントローラなど、ほかの入力でも同じ出力を押せます。",
+"fn F8: gives the keyboard back to the Mac so you can type, and rests the controller. Press again to play.": "fn F8: キーボードを Mac に戻して入力できるようにし、コントローラを休ませます。もう一度押すとプレイに戻ります。",
+"While this preset runs its keys go to the controller and not to the Mac, so W does not also type a W. Press fn F8 to pause: the keyboard types again and the controller rests. Press it again to play on.": "このプリセットの実行中、そのキーは Mac ではなくコントローラに送られるため、W を押しても W は入力されません。fn F8 を押すと一時停止します。キーボードで再び入力でき、コントローラは休みます。もう一度押すとプレイを続けられます。"
 }

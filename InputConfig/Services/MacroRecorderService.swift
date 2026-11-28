@@ -176,6 +176,7 @@ final class MacroRecorderService {
         return a.appActionKind == b.appActionKind && a.targetPresetID == b.targetPresetID
             && a.systemActionKind == b.systemActionKind && a.lightColor == b.lightColor
             && a.lightMode == b.lightMode && a.profileAction == b.profileAction
+            && a.controllerControl == b.controllerControl && a.controllerAmount == b.controllerAmount && a.controllerMouseSpeed == b.controllerMouseSpeed
     }
 
     @ObservationIgnored private var subscription: AnyCancellable?

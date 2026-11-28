@@ -643,7 +643,7 @@ struct MotionDeadzoneMeter: View {
 
     /// The engine's deadzone for a motion row with none of its own.
     private func deadzone(_ row: BindingModel) -> Float {
-        row.deadzone ?? (MappingEngine.drivesPointer(row) ? 0.05 : Float(MappingEngine.motionSwitchDeadzone))
+        row.deadzone ?? Float(MappingEngine.motionDefaultDeadzone(row))
     }
 
     /// The first row's deadzone on each side (after invert), nil when no row listens there.

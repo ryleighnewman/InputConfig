@@ -467,6 +467,15 @@ struct DebugAutomationHooks: ViewModifier {
                     FeedbackService.shared.debugBuzzTest(controller: c)
                 }
             }
+            .onReceive(dnc("inputconfig.debug.vhidprobe")) { note in
+                Task {
+                    if (note.object as? String) == "rows", let engine = MappingEngine.current {
+                        await VirtualGamepadProbe.runRows(engine: engine, service: controllerService)
+                    } else {
+                        await VirtualGamepadProbe.run(service: controllerService)
+                    }
+                }
+            }
             #endif
             .onReceive(dnc("inputconfig.debug.deactivate")) { _ in
                 if let active = presetStore.presets.first(where: { $0.isActive }) {

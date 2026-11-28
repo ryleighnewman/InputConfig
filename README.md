@@ -38,20 +38,18 @@ It is not just for game controllers. Your Mac keyboard, a second keyboard, extra
 mouse buttons, the trackpad (including Force Touch pressure), regions of the screen,
 and full MIDI gear all work as inputs too.
 
-## What's new in 1.10
+## What's new in 1.11
 
-- The preset editor is much faster, most of all in large presets
-- Lighter all around, from opening folders and searching a preset to controllers over Bluetooth
-- Hardware connectivity enhancements for PlayStation, Xbox, Switch 2 and Access controllers and racing wheels
-- New in the Devices menu: Read Directly Instead, for a controller macOS lists but passes nothing from
-- New output: mute or unmute a microphone, or keep it live only while a button is held
-- New editor option: Scroll to Pressed Input brings the row of the button you press into view
-- MIDI pedals, pads and fast repeated hits fire every time, and knobs have a new Trigger mode
-- A slowed pointer crosses to the next display and no longer jumps back
-- Steadier button sequences, stick gestures, touchpad swipes and macro recording
-- Voice phrases pick up again when a microphone goes silent
-- Importing a preset no longer brings another Mac's device options, and a damaged backup no longer replaces a stored list
-- Fixed crashes when a controller connected while another was in use and from damaged preset files, and a hang on import
+- Virtual Controller, a new output: InputConfig becomes a game controller that games read like one that is plugged in
+- Play controller games from a keyboard, switches, MIDI, your voice, or a controller the game does not read
+- Virtual sticks and triggers follow what drives them, or hold a set amount such as 50% for a walk
+- Tilt a controller to steer or turn it to aim: motion rows move the virtual sticks
+- The mouse can be a virtual stick: it pushes as far as the mouse moves fast, with its own speed setting
+- Macros can tap, hold and release the virtual controller, in steps or as text such as hold controller a
+- New built-in preset: Virtual Controller
+- Block or unblock every key of a preset at once in the editor, and add a pause key that gives the keyboard back
+- A blocked key stays blocked in InputConfig's own windows, and holds its row for as long as it is held
+- A controller's light bar color and brightness are remembered and return when it reconnects
 
 Full release history in [CHANGELOG.md](CHANGELOG.md). This section tracks the latest release.
 
@@ -169,6 +167,7 @@ compares every Mac option in one place.
 - Type whole words or phrases from a single press
 - Mouse buttons, analog mouse motion, smooth scrolling, and single scroll steps
 - Macro sequences with custom timing, chord steps that hold one key while tapping others, and interrupt-on-release
+- Virtual Controller: a game controller made in software that games read like one that is plugged in, with every button, both sticks and both triggers, driven by any input
 - MIDI out to your DAW through a virtual port: notes with velocity, CC, pitch bend, Program Change, and transport (start, stop, continue)
 - Spoken phrases, in the system voice or any installed voice
 - Haptic feedback with adjustable strength and duration
@@ -198,7 +197,7 @@ compares every Mac option in one place.
 
 ### Presets
 
-- 46 built-in presets: Easy Browse and Easy Edit, an Auto Clicker, the Access Controller and One-Stick Driving, the Mac's own keyboard, trackpad, and modifiers, desktop navigation, web browsing, media control, popular games, MIDI and creative work, and feature showcases, every row annotated
+- 47 built-in presets: Easy Browse and Easy Edit, an Auto Clicker, the Access Controller and One-Stick Driving, the Mac's own keyboard, trackpad, and modifiers, desktop navigation, web browsing, media control, popular games, MIDI and creative work, and feature showcases, every row annotated
 - Smart Preset Maker builds a tailored preset from a few questions, from a library of more than 450 games, apps, and workflows, and can add a touchpad-as-trackpad, gyro fine aim, and trigger rumble
 - Folders with names and colors, and unlimited presets of your own
 - Per-app auto-switch: presets activate themselves when their app comes to the front

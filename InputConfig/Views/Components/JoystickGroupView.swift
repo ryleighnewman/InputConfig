@@ -898,15 +898,7 @@ struct JoystickGroupView: View {
     /// Rows whose key can have its own action blocked (an ordinary key on
     /// any keyboard), as the row's own toggle decides.
     private var blockableKeyRows: [Int] {
-        joystick.bindings.indices.filter { i in
-            let input = joystick.bindings[i].input
-            guard MappingEngine.chordIsReadable(joystick.bindings[i].modifiers) else { return false }
-            if input.type == .keySequence {
-                return (input.sequenceSteps ?? []).contains(where: MappingEngine.keyCanBlock)
-            }
-            return input.type == .extKey && MappingEngine.keyCanBlock(input.index)
-                && [nil, "any", ExternalInputDeviceService.builtInKeyboardID].contains(input.extDeviceID)
-        }
+        joystick.bindings.indices.filter { MappingEngine.keyRowCanBlock(joystick.bindings[$0]) }
     }
 
     private func setKeyBlocking(_ on: Bool) {

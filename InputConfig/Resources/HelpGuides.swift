@@ -482,7 +482,7 @@ enum HelpGuideLibrary {
         title: "Built-in Presets",
         category: "Getting started",
         url: "https://inputconfig.com/help/built-in-presets",
-        intro: "InputConfig ships with 46 built-in presets in folders, and every one is a working starting point to activate, edit or duplicate, with a note on every row. They sit under Built-in Presets in the sidebar. Each one also has its own page on this site with the full button map, in the [preset library](https://inputconfig.com/presets/).",
+        intro: "InputConfig ships with 47 built-in presets in folders, and every one is a working starting point to activate, edit or duplicate, with a note on every row. They sit under Built-in Presets in the sidebar. Each one also has its own page on this site with the full button map, in the [preset library](https://inputconfig.com/presets/).",
         sections: [
             HelpSection(heading: "Desktop & Productivity", blocks: [
                 .list([
@@ -617,6 +617,7 @@ enum HelpGuideLibrary {
             ]),
             HelpSection(heading: "Pick keys that type nothing", blocks: [
                 .paragraph("Unless a row on it has Block on, a key keeps doing what it did; the app listens alongside macOS. That is why the built-in presets use keys nothing needs: F13 to F19 are free on a full-size keyboard (see [which keyboards have F13 to F19](https://inputconfig.com/questions/f13-to-f19-keys-on-mac), and what to use on a MacBook)."),
+                .paragraph("The keyboard line under the editor's search blocks or unblocks every key of a preset at once. Blocked keys stay blocked in every app while the preset runs, InputConfig included. A row with Pause / Resume Outputs gives the keyboard back at a press, and that line adds one for you."),
                 .list([
                     "**Modifier Holds.** Gives the right-hand modifiers a second job with no output on the plain press: hold Right Command for Spotlight, double tap it for Launchpad, hold Right Option for Dictation, hold Right Shift for Mission Control. Every shortcut still works.",
                     "**The hold timing.** In Modifier Holds the hold fires once Right Command has been down for 450 ms, even if you press another key meanwhile, so a slow Command Tab on the right-hand key opens Spotlight too. Use the left Command for long shortcuts, or raise the hold to 700 ms in the row's Options."
@@ -1505,6 +1506,43 @@ enum HelpGuideLibrary {
         ]
     )
 
+    static let g_virtual_controller = HelpGuide(
+        id: "virtual-controller",
+        title: "Virtual Controller",
+        category: "Outputs",
+        url: "https://inputconfig.com/help/virtual-controller",
+        intro: "The Virtual Controller output turns InputConfig into a game controller made in software. macOS lists it like one that is plugged in, so a game that only takes a controller can be played from a keyboard, switches, a MIDI pad, your voice, or a controller the game does not read.",
+        sections: [
+            HelpSection(heading: "Set up a virtual controller", blocks: [
+                .list([
+                    "**You:** Give a row the Virtual Controller output and pick the control it presses: a button, a D-pad direction, a stick direction or a trigger. Or start from the built-in Virtual Controller preset, which has every control.",
+                    "**InputConfig:** Connects the controller when the preset starts and disconnects it when the preset stops. Nothing is installed and nothing needs approval.",
+                    "**Check:** The game's controller settings show a new controller, and the activity log says Virtual controller connected."
+                ], ordered: false)
+            ]),
+            HelpSection(heading: "Know how the virtual controller behaves", blocks: [
+                .list([
+                    "**Sticks and triggers.** A stick, trigger or MIDI knob row moves the control as far as it is pushed. A button or key row pushes it all the way, or part of the way when you set how far, such as 50% for a walk.",
+                    "**Tilt and gyro.** A motion row tilts a stick as far as the controller is tilted, or as fast as it is turned, so tilting can steer and turning can aim.",
+                    "**Keyboard and mouse.** A mouse movement row tilts a stick as far as the mouse is moving fast. The built-in Virtual Controller preset plays this way: W, A, S and D are the left stick and the mouse is the right stick. Its keys are blocked from the Mac while it runs, and fn F8 pauses it to give the keyboard back.",
+                    "**Two controllers.** macOS cannot hide your own controller from a game. A game that reads it sees both, so the virtual controller suits inputs a game does not read.",
+                    "**Macros and row options.** Hold, double tap, toggle, repeat and macros all work. A macro step can tap, hold or release a control, and the macro text writes it as controller a or hold controller left stick up.",
+                    "**How far in a macro.** A stick or trigger step can go part of the way: choose how far on the step, or write it as controller left stick up 50%.",
+                    "**Share and Home.** macOS keeps these two for itself: Share reaches a game when it is let go, and Home opens the Games app."
+                ], ordered: false)
+            ]),
+            HelpSection(heading: "Questions", blocks: [
+                .questions([
+                    HelpQuestion(question: "What does a game see?", answer: "macOS lists a wireless Xbox controller named InputConfig Virtual Controller, with every button, both sticks and both triggers.")
+                ])
+            ]),
+        ],
+        related: [
+            HelpLink(title: "Macros, turbo and toggle", url: "https://inputconfig.com/help/macros-turbo-and-toggle"),
+            HelpLink(title: "Built-in Presets", url: "https://inputconfig.com/help/built-in-presets"),
+        ]
+    )
+
     static let g_one_stick_driving = HelpGuide(
         id: "one-stick-driving",
         title: "One-Stick Driving",
@@ -2370,13 +2408,13 @@ enum HelpGuideLibrary {
         title: "Light Bar",
         category: "Controllers",
         url: "https://inputconfig.com/help/light-bar",
-        intro: "You can change the DualSense light bar color from a Mac, and the DualSense Edge's and DualShock 4's too, over Bluetooth or USB. Click the controller at the top of InputConfig's sidebar and pick a color under Light Bar. Each controller can have its own color, and a preset can carry a color of its own so the controller tells you which layout is running. For a color that comes back every time, [give a preset its own color](#give-a-preset-its-own-color).",
+        intro: "You can change the DualSense light bar color from a Mac, and the DualSense Edge's and DualShock 4's too, over Bluetooth or USB. Click the controller at the top of InputConfig's sidebar and pick a color under Light Bar. Each controller can have its own color, and a preset can carry a color of its own so the controller tells you which layout is running. InputConfig remembers the color you pick for each controller, and you can also [give a preset its own color](#give-a-preset-its-own-color).",
         sections: [
             HelpSection(heading: "Pick a color for the controller", blocks: [
                 .list([
                     "**You:** Click the controller's entry at the top of the sidebar and choose a color under Light Bar.",
                     "**InputConfig:** Sets the light bar at once, over Bluetooth or USB.",
-                    "**Check:** The light on the controller changes. The color lasts until InputConfig quits; for a color that comes back every time, put it in a preset."
+                    "**Check:** The light on the controller changes. InputConfig remembers the color and brightness for that controller and sets them again when it reconnects."
                 ], ordered: false),
                 .list([
                     "**Ten swatches.** Red, Orange, Yellow, Green, Cyan, Blue, Purple, Pink, White and Off.",
@@ -2384,7 +2422,7 @@ enum HelpGuideLibrary {
                     "**Rainbow.** Cycles through every color. While it runs, a Speed slider sets how fast, and the swatch reads Stop. Picking any color stops the cycle.",
                     "**Brightness.** Off, Dim or Bright. Dim is about a quarter of full brightness."
                 ], ordered: false),
-                .paragraph("This is the controller's general color, and each controller keeps its own. Until you pick one, the first controller is green, the second purple, then red, orange, cyan and pink. For a color that sticks, give it to a preset.")
+                .paragraph("This is the controller's general color, and each controller keeps its own. Until you pick one, the first controller is green, the second purple, then red, orange, cyan and pink. Rainbow is not remembered: when the controller reconnects, it shows its own color again.")
             ]),
             HelpSection(heading: "Give a preset its own color", blocks: [
                 .list([
@@ -2421,7 +2459,7 @@ enum HelpGuideLibrary {
                     "**For a preset.** Click the Light bar chip between L2 and R2 in the Live Visualizer.",
                     "**For the dark.** Brightness Off, in either place."
                 ], ordered: false),
-                .paragraph("Put the color in a preset and it comes back every time.")
+                .paragraph("The controller's color is remembered, and a preset's color shows while that preset runs.")
             ]),
             HelpSection(heading: "Questions", blocks: [
                 .questions([
@@ -3597,6 +3635,7 @@ enum HelpGuideLibrary {
         g_system_functions,
         g_dictation_zoom_speak,
         g_midi_output,
+        g_virtual_controller,
         g_one_stick_driving,
         g_chords,
         g_hold_and_double_tap,

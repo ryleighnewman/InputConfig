@@ -132,7 +132,7 @@ enum MacroText {
         }
     }
     private static let optionKeys: Set<String> = ["when", "speed", "vary", "repeat"]
-    private static let stepVerbs: Set<String> = ["tap", "hold", "release", "wait", "move", "nudge", "click", "scroll", "type", "step", "key"]
+    private static let stepVerbs: Set<String> = ["tap", "hold", "release", "wait", "move", "nudge", "click", "scroll", "type", "step", "key", "controller"]
 
     /// Apple's order for written modifiers: ctrl, opt, shift, cmd, the
     /// left key before the right one.
@@ -879,7 +879,7 @@ enum MacroText {
         }
         let kind = first.eventKind ?? .tap
         if kind.presses {
-            let key = first.pressedActions.map(\.serialized).joined(separator: "|")
+            let key = first.pressedActions.map(\.holdIdentity).joined(separator: "|")
             let fn = first.action.type == .key && first.action.keyCode == KeyCodeMap.globeFnCode
             if kind == .down, !fn {
                 ctx.held.append((key, line))
@@ -1476,6 +1476,17 @@ enum MacroText {
         case "mouse":
             guard let second else { return nil }
             return ("mouse", [second], tokens.startIndex + 2)
+        case "controller":
+            // A control of the virtual controller: controller a, controller
+            // left stick up, and how far for a stick or trigger: controller
+            // rt 50%.
+            let words = tokens.dropFirst().prefix(3).prefix { $0.word != nil }.compactMap(\.word)
+            guard let found = GameControllerControl.fromMacroWords(words) else { return nil }
+            let end = tokens.startIndex + 1 + found.count
+            if found.control.isAnalog, end < tokens.endIndex, let amount = tokens[end].word.flatMap(GameControllerControl.macroAmount) {
+                return ("controller", [found.control.rawValue, String(amount)], end + 1)
+            }
+            return ("controller", [found.control.rawValue], end)
         default:
             return nil
         }

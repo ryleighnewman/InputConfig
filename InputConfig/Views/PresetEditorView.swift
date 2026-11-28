@@ -351,12 +351,26 @@ struct PresetEditorView: View {
                         ChassisTapWarning(sensorPresent: hasChassisTapSensor)
                     }
 
+                    keyBlockingLine
+
                     if sendsMIDI {
                         // One line, so a music app is pointed at the right port.
                         Label {
                             Text("This preset sends MIDI from the \u{201C}\(MIDIService.portName)\u{201D} port. In your music app, choose \u{201C}\(MIDIService.portName)\u{201D} as the MIDI input; if your keyboard's own notes still play too, choose only \u{201C}\(MIDIService.portName)\u{201D} there.")
                         } icon: {
                             Image(systemName: "pianokeys")
+                        }
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    }
+
+                    if sendsVirtualController {
+                        // One line, so two controllers in a game are no surprise.
+                        Label {
+                            Text("This preset sends a virtual controller, which games read like one that is plugged in. A game that also reads your own controller sees both.")
+                        } icon: {
+                            Image(systemName: "gamecontroller")
                         }
                         .font(.callout)
                         .foregroundStyle(.secondary)
@@ -1719,7 +1733,115 @@ struct PresetEditorView: View {
         .equatable()
     }
 
-    /// Whether any row sends MIDI, for the port line under the search.
+    /// Whether any row holds a key back from the Mac, for the line that
+    /// says so under the search.
+    private var blocksKeys: Bool {
+        !MappingEngine.keyBlockChords(in: preset).isEmpty
+    }
+
+    /// The keyboard line under the search: whether this preset's keys
+    /// also reach the Mac, a way to block or unblock all of them at once,
+    /// and the row that gives the keyboard back while it runs, or a way
+    /// to add one. Shown for any preset with a key that can be blocked.
+    @ViewBuilder
+    private var keyBlockingLine: some View {
+        let count = MappingEngine.keyBlockingCount(in: preset)
+        let blocks = blocksKeys
+        if count.can > 0 || blocks {
+            Label {
+                // On one line when it fits, the links under the words
+                // when it does not.
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline, spacing: 14) {
+                        keyBlockingWords(blocks: blocks)
+                        keyBlockingLinks(count: count, blocks: blocks)
+                    }
+                    VStack(alignment: .leading, spacing: 3) {
+                        keyBlockingWords(blocks: blocks).fixedSize(horizontal: false, vertical: true)
+                        HStack(alignment: .firstTextBaseline, spacing: 14) {
+                            keyBlockingLinks(count: count, blocks: blocks)
+                        }
+                    }
+                }
+            } icon: {
+                Image(systemName: "keyboard")
+            }
+            .font(.callout)
+            .foregroundStyle(.secondary)
+        }
+    }
+
+    private func keyBlockingWords(blocks: Bool) -> Text {
+        blocks
+            ? Text("This preset blocks the own action of some keys while it runs, so they do not also type.")
+            : Text("The keys in this preset also do their own actions on the Mac.")
+    }
+
+    @ViewBuilder
+    private func keyBlockingLinks(count: (can: Int, blocked: Int), blocks: Bool) -> some View {
+        if blocks {
+            if let at = MappingEngine.pauseRow(in: preset) {
+                let row = preset.joysticks[at.group].bindings[at.row]
+                let slots = controllerService.effectiveSlots(for: preset.joysticks)
+                let names = controllerService.naming(forSlot: slots[at.group] ?? at.group, presetFamily: preset.buttonFamily)
+                let input = ButtonNames.inputName(row.input, family: names.family, model: names.model)
+                Button {
+                    finderJump = EditorJumpTarget(joystickIndex: at.group, inputSerialized: row.input.serialized, bindingID: row.id)
+                } label: {
+                    Text("\(input) gives the keyboard back at a press.")
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Color.accentColor)
+                .hoverHelp("Shows this row in the editor")
+            } else if let key = MappingEngine.freePauseKey(in: preset), count.can > 0 {
+                Button("Add a pause key") { addPauseRow() }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Color.accentColor)
+                    .hoverHelp("Adds a row on \(KeyCodeMap.name(for: key)) with Pause / Resume Outputs: a press gives the keyboard back to the Mac, and another carries on.")
+            }
+        }
+        if count.blocked < count.can {
+            Button("Block the keys' own actions") { setKeyBlocking(true, keys: count.can) }
+                .buttonStyle(.plain)
+                .foregroundStyle(Color.accentColor)
+        }
+        if count.blocked > 0 {
+            Button("Let the keys do their own actions too") { setKeyBlocking(false, keys: count.can) }
+                .buttonStyle(.plain)
+                .foregroundStyle(Color.accentColor)
+        }
+    }
+
+    private func setKeyBlocking(_ on: Bool, keys: Int) {
+        preset = MappingEngine.settingKeyBlocking(on, in: preset)
+        AccessibilityNotification.Announcement(on
+            ? String(localized: "Blocking the own action of \(keys) keys")
+            : String(localized: "Keys do their own actions again")).post()
+    }
+
+    /// Adds the row that gives the keyboard back, and shows it.
+    private func addPauseRow() {
+        guard let added = MappingEngine.addingPauseRow(
+            to: preset, note: String(localized: "Gives the keyboard back to the Mac so you can type. Press again to carry on.")) else { return }
+        preset = added.preset
+        AccessibilityNotification.Announcement(String(localized: "Pause row added on \(KeyCodeMap.name(for: added.key))")).post()
+        let target = EditorJumpTarget(joystickIndex: added.group, inputSerialized: InputEvent.extKey(hidCode: added.key).serialized,
+                                      bindingID: added.rowID)
+        // Once the new row is in the list.
+        DispatchQueue.main.async { finderJump = target }
+    }
+
+    /// Whether any row sends a virtual controller, for its line under the
+    /// search.
+    private var sendsVirtualController: Bool {
+        preset.joysticks.contains { g in
+            g.bindings.contains { b in
+                (b.outputs + (b.holdOutputs ?? []) + (b.doubleTapOutputs ?? []) + (b.tripleTapOutputs ?? [])
+                    + (b.macroSteps?.map(\.action) ?? [])).contains { $0.type == .gameController }
+            }
+        }
+    }
+
     private var sendsMIDI: Bool {
         preset.joysticks.contains { g in
             g.bindings.contains { b in

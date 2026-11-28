@@ -38,6 +38,12 @@ enum OutputType: String, Codable, CaseIterable, Identifiable {
     /// the three by number. Over USB-C only; the action rides in
     /// `profileAction`. Posts no events.
     case controllerProfile = "cpf"
+    /// One control of the virtual game controller the app creates while a
+    /// preset that uses it runs: a button held while the row is, or a stick
+    /// direction or trigger that follows an analog input. Games read that
+    /// controller like one that is plugged in. The control rides in
+    /// `controllerControl`. Posts no events.
+    case gameController = "gcn"
 
     var id: String { rawValue }
 
@@ -50,6 +56,7 @@ enum OutputType: String, Codable, CaseIterable, Identifiable {
         case .systemAction: return String(localized: "System Function")
         case .lightBar: return String(localized: "Light Bar Color")
         case .controllerProfile: return String(localized: "Controller Profile")
+        case .gameController: return String(localized: "Virtual Controller")
         case .mouseButton: return String(localized: "Mouse Button")
         case .mouseMotion: return String(localized: "Mouse Motion")
         case .mouseWheel: return String(localized: "Mouse Wheel")
@@ -512,6 +519,15 @@ struct OutputAction: Codable, Hashable, Identifiable {
     var lightMode: LightOutputMode?
     /// What a .controllerProfile output does.
     var profileAction: ControllerProfileAction?
+    /// The control a .gameController output drives.
+    var controllerControl: GameControllerControl?
+    /// How far a .gameController output pushes a stick or pulls a trigger,
+    /// in percent. nil is all the way. A button has no amount.
+    var controllerAmount: Int?
+    /// How fast mouse movement pushes this stick control, in percent: 200
+    /// reaches all the way with half the move. nil is 100. Read only on a
+    /// mouse movement row.
+    var controllerMouseSpeed: Int?
     /// A diagonal Mouse Motion Step: the up or down half, added to the left
     /// or right of `mouseDirection` on the horizontal axis. nil = straight.
     var stepVertical: MouseDirection?
@@ -532,7 +548,8 @@ struct OutputAction: Codable, Hashable, Identifiable {
          systemActionKind: SystemActionKind? = nil,
          lightColor: RGBLightColor? = nil,
          lightMode: LightOutputMode? = nil,
-         profileAction: ControllerProfileAction? = nil) {
+         profileAction: ControllerProfileAction? = nil,
+         controllerControl: GameControllerControl? = nil) {
         self.id = UUID()
         self.type = type
         self.keyCode = keyCode
@@ -554,6 +571,7 @@ struct OutputAction: Codable, Hashable, Identifiable {
         self.lightColor = lightColor
         self.lightMode = lightMode
         self.profileAction = profileAction
+        self.controllerControl = controllerControl
     }
 
     var displayName: String {
@@ -645,10 +663,26 @@ struct OutputAction: Codable, Hashable, Identifiable {
             }
         case .controllerProfile:
             return resolvedProfileAction.displayName
+        case .gameController:
+            let amount = resolvedControllerAmount
+            return resolvedControllerControl.displayName
+                + (amount < 1 ? " " + String(localized: "\(Int((amount * 100).rounded()))%") : "")
         }
     }
 
     var resolvedProfileAction: ControllerProfileAction { profileAction ?? .next }
+    var resolvedControllerControl: GameControllerControl { controllerControl ?? .a }
+    /// The amount of a stick or trigger as a fraction, 0.05 to 1. Always 1
+    /// for a button.
+    var resolvedControllerAmount: Float {
+        guard resolvedControllerControl.isAnalog, let amount = controllerAmount else { return 1 }
+        return Float(max(5, min(100, amount))) / 100
+    }
+
+    /// The mouse speed of a stick control as a factor, 0.25 to 4.
+    var resolvedControllerMouseSpeed: Float {
+        Float(max(25, min(400, controllerMouseSpeed ?? 100))) / 100
+    }
 
     /// The name written to the activity log: typed text, website
     /// addresses, app paths and Shortcut names are counted, not quoted,
@@ -748,6 +782,8 @@ struct OutputAction: Codable, Hashable, Identifiable {
             if lightMode == nil { lightMode = .whileHeld }
         case .controllerProfile:
             if profileAction == nil { profileAction = .next }
+        case .gameController:
+            if controllerControl == nil { controllerControl = .a }
         default:
             break
         }
@@ -818,6 +854,11 @@ struct OutputAction: Codable, Hashable, Identifiable {
         case .controllerProfile:
             // cpf <next|prev|1|2|3>
             return "cpf \(resolvedProfileAction.rawValue)"
+        case .gameController:
+            // gcn <control> [amount] [s<mouse speed>]
+            let amount = resolvedControllerAmount < 1 ? " \(Int((resolvedControllerAmount * 100).rounded()))" : ""
+            let speed = controllerMouseSpeed.map { $0 == 100 ? "" : " s\($0)" } ?? ""
+            return "gcn \(resolvedControllerControl.rawValue)\(amount)\(speed)"
         }
     }
 
@@ -920,6 +961,23 @@ struct OutputAction: Codable, Hashable, Identifiable {
                 action = .next
             }
             return OutputAction(type: .controllerProfile, profileAction: action)
+        case "gcn":
+            let control: GameControllerControl
+            if parts.count >= 2 {
+                guard let read = GameControllerControl(rawValue: parts[1]) else { return nil }
+                control = read
+            } else {
+                control = .a
+            }
+            var out = OutputAction(type: .gameController, controllerControl: control)
+            for part in parts.dropFirst(2) where control.isAnalog {
+                if part.hasPrefix("s"), let speed = Int(part.dropFirst()), (25...400).contains(speed), speed != 100 {
+                    out.controllerMouseSpeed = speed
+                } else if let amount = Int(part), (5..<100).contains(amount) {
+                    out.controllerAmount = amount
+                }
+            }
+            return out
         case "txt":
             // txt <percent-encoded text>
             let decoded = parts.count >= 2 ? (parts[1].removingPercentEncoding ?? "") : ""
@@ -950,6 +1008,7 @@ struct OutputAction: Codable, Hashable, Identifiable {
         case systemActionKind
         case lightColor, lightMode
         case profileAction
+        case controllerControl, controllerAmount, controllerMouseSpeed
         case stepVertical
         case velocityFromInput
     }
@@ -1049,9 +1108,24 @@ extension OutputAction {
             }
             // A parameter on a kind that takes none would be lost in words.
             return t.isEmpty ? word : nil
+        case .gameController:
+            // A part push says how far: controller left stick up 50%.
+            let words = "controller " + resolvedControllerControl.macroWords
+            guard resolvedControllerAmount < 1 else { return words }
+            return words + " \(Int((resolvedControllerAmount * 100).rounded()))%"
         default:
             return nil
         }
+    }
+
+    /// What a macro's Release step matches against an earlier Hold down
+    /// step: the action, whatever amount a stick or trigger was held at,
+    /// so `release controller left stick up` lets go of one held at 50%.
+    var holdIdentity: String {
+        guard type == .gameController, controllerAmount != nil else { return serialized }
+        var whole = self
+        whole.controllerAmount = nil
+        return whole.serialized
     }
 
     /// The output a macro text verb and its arguments name: `click`,
@@ -1063,6 +1137,15 @@ extension OutputAction {
     static func fromMacroText(verb: String, args: [String]) -> OutputAction? {
         let v = verb.lowercased().trimmingCharacters(in: .whitespaces)
         switch v {
+        case "controller":
+            guard let control = args.first.flatMap({ GameControllerControl(rawValue: $0) }) else { return nil }
+            var out = OutputAction(type: .gameController, controllerControl: control)
+            // How far, for a stick or trigger: 5 to 100, all the way unsaid.
+            if control.isAnalog, args.count > 1, let amount = Int(args[1]) {
+                let held = max(5, min(100, amount))
+                out.controllerAmount = held >= 100 ? nil : held
+            }
+            return out
         case "click", "left click":
             return OutputAction(type: .mouseButton, mouseButtonIndex: 0)
         case "right click":
@@ -1119,6 +1202,145 @@ extension OutputAction {
 
 /// What a Controller Profile output does to a PlayStation Access
 /// controller's active profile.
+/// One control of the virtual game controller: its buttons, the four ways
+/// of the D-pad and of each stick, and the two triggers. A stick direction
+/// or a trigger takes an amount, so an analog input moves it as far as the
+/// input is pushed; from a button or a key it goes all the way.
+enum GameControllerControl: String, Codable, CaseIterable, Identifiable {
+    case a, b, x, y
+    case leftShoulder = "lb", rightShoulder = "rb", leftTrigger = "lt", rightTrigger = "rt"
+    case view, menu, guide, share
+    case leftStickClick = "ls", rightStickClick = "rs"
+    case dpadUp = "du", dpadDown = "dd", dpadLeft = "dl", dpadRight = "dr"
+    case leftStickUp = "lsu", leftStickDown = "lsd", leftStickLeft = "lsl", leftStickRight = "lsr"
+    case rightStickUp = "rsu", rightStickDown = "rsd", rightStickLeft = "rsl", rightStickRight = "rsr"
+
+    var id: String { rawValue }
+
+    static let buttons: [GameControllerControl] = [.a, .b, .x, .y, .leftShoulder, .rightShoulder, .leftTrigger, .rightTrigger,
+                                                   .view, .menu, .guide, .share, .leftStickClick, .rightStickClick]
+    static let dpad: [GameControllerControl] = [.dpadUp, .dpadDown, .dpadLeft, .dpadRight]
+    static let leftStick: [GameControllerControl] = [.leftStickUp, .leftStickDown, .leftStickLeft, .leftStickRight]
+    static let rightStick: [GameControllerControl] = [.rightStickUp, .rightStickDown, .rightStickLeft, .rightStickRight]
+
+    /// The name in the editor's menu.
+    var menuName: String {
+        switch self {
+        case .a: return "A"
+        case .b: return "B"
+        case .x: return "X"
+        case .y: return "Y"
+        case .leftShoulder: return "LB"
+        case .rightShoulder: return "RB"
+        case .leftTrigger: return "LT"
+        case .rightTrigger: return "RT"
+        case .view: return String(localized: "View")
+        case .menu: return String(localized: "Menu")
+        case .guide: return String(localized: "Xbox button")
+        case .share: return String(localized: "Share")
+        case .leftStickClick: return String(localized: "Left stick press")
+        case .rightStickClick: return String(localized: "Right stick press")
+        case .dpadUp: return String(localized: "D-pad up")
+        case .dpadDown: return String(localized: "D-pad down")
+        case .dpadLeft: return String(localized: "D-pad left")
+        case .dpadRight: return String(localized: "D-pad right")
+        // A stick's name and an arrow: the same in every language.
+        case .leftStickUp: return String(localized: "Left stick") + " \u{2191}"
+        case .leftStickDown: return String(localized: "Left stick") + " \u{2193}"
+        case .leftStickLeft: return String(localized: "Left stick") + " \u{2190}"
+        case .leftStickRight: return String(localized: "Left stick") + " \u{2192}"
+        case .rightStickUp: return String(localized: "Right stick") + " \u{2191}"
+        case .rightStickDown: return String(localized: "Right stick") + " \u{2193}"
+        case .rightStickLeft: return String(localized: "Right stick") + " \u{2190}"
+        case .rightStickRight: return String(localized: "Right stick") + " \u{2192}"
+        }
+    }
+
+    var displayName: String {
+        let name = menuName
+        return String(localized: "Controller: \(name)")
+    }
+
+    /// True for a stick direction or a trigger, which can be pushed part
+    /// of the way.
+    var isAnalog: Bool {
+        switch self {
+        case .a, .b, .x, .y, .leftShoulder, .rightShoulder, .view, .menu, .guide, .share,
+             .leftStickClick, .rightStickClick, .dpadUp, .dpadDown, .dpadLeft, .dpadRight: return false
+        default: return true
+        }
+    }
+
+    /// The control in the macro text, after the word `controller`.
+    var macroWords: String {
+        switch self {
+        case .a: return "a"
+        case .b: return "b"
+        case .x: return "x"
+        case .y: return "y"
+        case .leftShoulder: return "lb"
+        case .rightShoulder: return "rb"
+        case .leftTrigger: return "lt"
+        case .rightTrigger: return "rt"
+        case .view: return "view"
+        case .menu: return "menu"
+        case .guide: return "home"
+        case .share: return "share"
+        case .leftStickClick: return "left stick press"
+        case .rightStickClick: return "right stick press"
+        case .dpadUp: return "dpad up"
+        case .dpadDown: return "dpad down"
+        case .dpadLeft: return "dpad left"
+        case .dpadRight: return "dpad right"
+        case .leftStickUp: return "left stick up"
+        case .leftStickDown: return "left stick down"
+        case .leftStickLeft: return "left stick left"
+        case .leftStickRight: return "left stick right"
+        case .rightStickUp: return "right stick up"
+        case .rightStickDown: return "right stick down"
+        case .rightStickLeft: return "right stick left"
+        case .rightStickRight: return "right stick right"
+        }
+    }
+
+    /// The control the words after `controller` name, and how many words
+    /// that took: the longest run that names one.
+    static func fromMacroWords(_ words: [String]) -> (control: GameControllerControl, count: Int)? {
+        for count in stride(from: min(3, words.count), through: 1, by: -1) {
+            let phrase = words.prefix(count).joined(separator: " ").lowercased()
+            if let control = allCases.first(where: { $0.macroWords == phrase }) { return (control, count) }
+        }
+        return nil
+    }
+
+    /// How far, read from a macro text word after a stick or trigger: `50%`
+    /// is 50. Nil for any other word.
+    static func macroAmount(_ word: String) -> Int? {
+        guard word.hasSuffix("%"), let amount = Int(word.dropLast()), (1...100).contains(amount) else { return nil }
+        return amount
+    }
+
+    /// The other way on the same stick or D-pad axis, for a stick row set
+    /// to both ways. A button has none.
+    var opposite: GameControllerControl {
+        switch self {
+        case .dpadUp: return .dpadDown
+        case .dpadDown: return .dpadUp
+        case .dpadLeft: return .dpadRight
+        case .dpadRight: return .dpadLeft
+        case .leftStickUp: return .leftStickDown
+        case .leftStickDown: return .leftStickUp
+        case .leftStickLeft: return .leftStickRight
+        case .leftStickRight: return .leftStickLeft
+        case .rightStickUp: return .rightStickDown
+        case .rightStickDown: return .rightStickUp
+        case .rightStickLeft: return .rightStickRight
+        case .rightStickRight: return .rightStickLeft
+        default: return self
+        }
+    }
+}
+
 enum ControllerProfileAction: String, Codable, CaseIterable, Identifiable {
     case next = "next"
     case previous = "prev"

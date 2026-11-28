@@ -565,6 +565,13 @@ final class ExternalInputDeviceService: ObservableObject, @unchecked Sendable {
     /// its release (Secure Event Input swallows events for the global
     /// monitor, and a monitor rebuild can drop one), and a bound output
     /// stayed down. Release it here, as if the event had arrived.
+    /// The system key table that says whether a held key is still down:
+    /// the session's, or the hardware's for a key the blocking tap
+    /// swallowed, which the session never saw.
+    static func heldKeyTable(swallowed: Bool) -> CGEventSourceStateID {
+        swallowed ? .hidSystemState : .combinedSessionState
+    }
+
     private func reconcileHeld() {
         for key in liveUntil.keys where liveUntil[key] == .distantFuture && !key.hasSuffix(" any") {
             // Read once per key string: this runs 30 times a second for as
@@ -584,8 +591,13 @@ final class ExternalInputDeviceService: ObservableObject, @unchecked Sendable {
                       // A key with no name is stored as its key code past the base.
                       let vk = KeyCodeMap.hidToVirtualKeyCode[code]
                         ?? ((KeyCodeMap.unknownKeyBase..<KeyCodeMap.unknownSystemKeyBase).contains(code)
-                            ? code - KeyCodeMap.unknownKeyBase : nil),
-                      !CGEventSource.keyState(.combinedSessionState, key: CGKeyCode(vk)) else { continue }
+                            ? code - KeyCodeMap.unknownKeyBase : nil) else { continue }
+                // A blocked key never reaches the session, so the session's
+                // table calls it up for as long as it is held and a held
+                // W let go of its row 33 ms after the press. The hardware's
+                // table answers for a key the tap swallowed.
+                let swallowed = locked { swallowedKeys.contains(vk) }
+                guard !CGEventSource.keyState(Self.heldKeyTable(swallowed: swallowed), key: CGKeyCode(vk)) else { continue }
                 let e: Event = .keyUp(deviceID: dev, hidCode: code)
                 // The tap missed it too (Secure Input hides keys from it):
                 // the engine answers for the key until the tap sees it again.
@@ -597,8 +609,11 @@ final class ExternalInputDeviceService: ObservableObject, @unchecked Sendable {
                 // 31 is undefined, and a false there released every held
                 // side button 33 ms after its press. The tap sees every
                 // otherMouseUp, so those are trusted to it.
-                guard b <= 2, let button = CGMouseButton(rawValue: UInt32(b)),
-                      !CGEventSource.buttonState(.combinedSessionState, button: button) else { continue }
+                guard b <= 2, let button = CGMouseButton(rawValue: UInt32(b)) else { continue }
+                // A blocked middle button never reaches the session, as a
+                // blocked key does not: the hardware's table answers for it.
+                let swallowed = locked { swallowedPresses.contains(b) }
+                guard !CGEventSource.buttonState(Self.heldKeyTable(swallowed: swallowed), button: button) else { continue }
                 let e: Event = .mouseButtonUp(deviceID: dev, button: b)
                 locked { if tapButtonsDown.remove(b) != nil { tapButtonsSeen.remove(b) } }
                 noteLive(e); events.send(e)
@@ -1030,7 +1045,11 @@ final class ExternalInputDeviceService: ObservableObject, @unchecked Sendable {
             } else {
                 chords = keyBlockChords[code]
             }
-            guard !selfInFront, blockedKeys.contains(code) else { swallowedKeys.remove(vk); return false }
+            // In InputConfig's own windows too: a blocked key that typed
+            // into a preset's name there read as a block that did not work.
+            // Pause / Resume Outputs gives the keyboard back, and the
+            // editor pauses outputs while it is open.
+            guard blockedKeys.contains(code) else { swallowedKeys.remove(vk); return false }
             // A row with a Second control blocks only while it is held.
             let arm = blockArmed(chords, flags: event.flags)
             guard arm.armed else { swallowedKeys.remove(vk); return false }
@@ -1248,10 +1267,10 @@ final class ExternalInputDeviceService: ObservableObject, @unchecked Sendable {
     #if DEBUG
     nonisolated(unsafe) static var debugGlobeHeld: Bool?
     #endif
-    /// True while one of InputConfig's own windows is in front: every key
-    /// and button keeps its own action there, so a WASD preset with Block
-    /// on can still type a W into a name or the search field. Set by the
-    /// engine with the wheel shaper's own flag; the taps read it under tapLock.
+    /// True while one of InputConfig's own windows is in front: a blocked
+    /// mouse button keeps its own action there, so the app can still be
+    /// clicked. Blocked keys stay blocked there. Set by the engine with the
+    /// wheel shaper's own flag; the taps read it under tapLock.
     private var selfInFront = false
     func setSelfInFront(_ front: Bool) { locked { selfInFront = front } }
     /// Blocked buttons whose rows send a click, pointer move or scroll.

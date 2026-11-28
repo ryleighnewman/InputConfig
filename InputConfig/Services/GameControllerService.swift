@@ -1244,7 +1244,7 @@ class GameControllerService: ObservableObject {
     /// bench so injectors can grab the first available controller without
     /// needing a reference to the service singleton.
     static func snapshotControllers() -> [GCController] {
-        return GCController.controllers()
+        return VirtualGamepad.realControllers()
     }
 
     /// Where a pad that told us its unique ID or serial sat when it left, for
@@ -1374,7 +1374,9 @@ class GameControllerService: ObservableObject {
         // The English fallback stays the statistics key; spoken, the word
         // is in the app's language.
         let previousStatsNames = connectedControllers.map { $0.vendorName ?? "Controller" }
-        connectedControllers = orderReturningPads(GCController.controllers(), previous: connectedControllers)
+        // The app's own virtual controller is an output, never an input:
+        // read like a pad, a row sending it a button would press itself.
+        connectedControllers = orderReturningPads(VirtualGamepad.realControllers(), previous: connectedControllers)
         #if DEBUG
         if Self.ignoresRealPads { connectedControllers = [] }
         #endif
@@ -1417,6 +1419,7 @@ class GameControllerService: ObservableObject {
         lightColors.removeAll()
         lightBrightness.removeAll()
         rgbCycleActive.removeAll()
+        lightChoiceLoaded = lightChoiceLoaded.filter { liveControllerIDs.contains($0.key) }
         remapLightRestoreState(from: oldControllerSlots)
         // Re-enumerate the in-process LED writer before the per-slot light
         // writes below are queued, so each slot's write is matched against
@@ -1428,6 +1431,8 @@ class GameControllerService: ObservableObject {
             if let color = lightByIdentity[key] { lightColors[index] = color }
             if let bri = brightnessByIdentity[key] { lightBrightness[index] = bri }
             if rgbActiveByIdentity.contains(key) { rgbCycleActive[index] = true }
+            // A pad that was away gets the color picked for it back.
+            loadLightChoice(at: index)
             cacheExtraButtons(for: controller, at: index)
             installPhysicalPressLogger(for: controller, slot: index)
             // Not on an Access controller, which has no motion sensors or
@@ -1475,11 +1480,14 @@ class GameControllerService: ObservableObject {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
                 guard let self else { return }
                 if self.writesSonyLight(forSlot: idx) { InProcessLightWriter.shared.scanForConnectedPad() }
+                // Its serial may be readable only now: see loadLightChoice.
+                self.loadLightChoice(at: idx)
                 self.setControllerLight(at: idx)
             }
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self, weak controller] in
                 guard let self, let controller else { return }
                 if self.writesSonyLight(forSlot: idx) { InProcessLightWriter.shared.scanForConnectedPad() }
+                self.loadLightChoice(at: idx)
                 self.setControllerLight(at: idx)
                 // Update details again (battery may not be ready immediately),
                 // only while this controller still holds the slot: slots move
@@ -2898,6 +2906,7 @@ class GameControllerService: ObservableObject {
     func setControllerLight(at index: Int, red: Float, green: Float, blue: Float) {
         guard index < connectedControllers.count else { return }
         lightColors[index] = (r: red, g: green, b: blue)
+        saveLightChoice(at: index, color: (r: red, g: green, b: blue), brightness: nil)
         applyLight(at: index, red: red, green: green, blue: blue)
     }
 
@@ -2905,10 +2914,101 @@ class GameControllerService: ObservableObject {
     func setControllerBrightness(at index: Int, brightness: UInt8) {
         guard index < connectedControllers.count else { return }
         lightBrightness[index] = brightness
+        // The brightness alone: during a rainbow the slot's color is the
+        // cycle's last frame, not a color anyone picked.
+        saveLightChoice(at: index, color: nil, brightness: brightness)
         // The same choice as everywhere: a running preset's color first,
         // then the stored one. Repainting the stored color here covered the
         // preset's light on every brightness change.
         setControllerLight(at: index)
+    }
+
+    // MARK: Light bar choices kept per controller
+
+    /// The color and brightness picked for a controller from its entry at
+    /// the top of the sidebar, by unit (`unitIdentity`), kept across
+    /// reconnects and launches. Without it a pad that disconnected and came
+    /// back, after sleep or a dropped Bluetooth link, showed its slot's
+    /// default color again. The stored table is read at each use, so Reset
+    /// Settings and a restored backup take effect at once. Rainbow is not
+    /// kept: a pad comes back with the last color picked for it.
+    nonisolated static let lightChoicesKey = "InputConfig.controllerLightChoices"
+
+    struct LightChoice: Equatable {
+        var red: Float?
+        var green: Float?
+        var blue: Float?
+        var brightness: UInt8?
+        var color: (r: Float, g: Float, b: Float)? {
+            guard let red, let green, let blue else { return nil }
+            return (r: red, g: green, b: blue)
+        }
+    }
+
+    /// One unit's entry in the stored table, or nil for none. A table from
+    /// a hand-edited backup may hold anything: a color needs all three
+    /// parts as finite numbers and is held to 0...1, brightness to 0...2,
+    /// and an entry with neither counts as none.
+    nonisolated static func lightChoice(in table: [String: Any]?, unit: String) -> LightChoice? {
+        guard let entry = table?[unit] as? [String: Any] else { return nil }
+        func part(_ key: String) -> Float? {
+            guard let n = entry[key] as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID(), n.doubleValue.isFinite else { return nil }
+            return Float(min(max(n.doubleValue, 0), 1))
+        }
+        var choice = LightChoice()
+        if let r = part("r"), let g = part("g"), let b = part("b") { choice.red = r; choice.green = g; choice.blue = b }
+        if let n = entry["brightness"] as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID(), n.doubleValue.isFinite {
+            choice.brightness = UInt8(min(max(n.doubleValue.rounded(), 0), 2))
+        }
+        return choice == LightChoice() ? nil : choice
+    }
+
+    /// The table with a unit's choice changed. A nil part keeps what the
+    /// unit already had: picking a color keeps its brightness, and setting
+    /// the brightness keeps its color.
+    nonisolated static func storingLightChoice(color: (r: Float, g: Float, b: Float)?, brightness: UInt8?,
+                                               unit: String, in table: [String: Any]) -> [String: Any] {
+        var table = table
+        var entry = table[unit] as? [String: Any] ?? [:]
+        if let color {
+            entry["r"] = Double(color.r); entry["g"] = Double(color.g); entry["b"] = Double(color.b)
+        }
+        if let brightness { entry["brightness"] = Int(min(brightness, 2)) }
+        table[unit] = entry
+        return table
+    }
+
+    /// What each connected pad's stored choice was last looked up under.
+    /// A PlayStation pad's serial can be unreadable in the first moments
+    /// of a connection, and its unit then reads as the model alone: the
+    /// retries after a connection look again once the unit has changed,
+    /// and never after a color or brightness was picked this connection.
+    private var lightChoiceLoaded: [ObjectIdentifier: String] = [:]
+    private static let lightChoicePickedHere = "picked"
+
+    private func loadLightChoice(at index: Int) {
+        guard index < connectedControllers.count,
+              let table = UserDefaults.standard.dictionary(forKey: Self.lightChoicesKey), !table.isEmpty,
+              let unit = unitIdentity(at: index) else { return }
+        let id = ObjectIdentifier(connectedControllers[index])
+        guard lightChoiceLoaded[id] != unit, lightChoiceLoaded[id] != Self.lightChoicePickedHere else { return }
+        lightChoiceLoaded[id] = unit
+        guard let choice = Self.lightChoice(in: table, unit: unit) else { return }
+        // A rainbow carried over a refresh keeps its own moving color.
+        if let color = choice.color, rgbCycleActive[index] != true { lightColors[index] = color }
+        if let brightness = choice.brightness { lightBrightness[index] = brightness }
+    }
+
+    private func saveLightChoice(at index: Int, color: (r: Float, g: Float, b: Float)?, brightness: UInt8?) {
+        guard index < connectedControllers.count, let unit = unitIdentity(at: index) else { return }
+        #if DEBUG
+        // A test run's scripted pads are not this Mac's controllers.
+        if TestCapture.inTestRun { return }
+        #endif
+        let table = UserDefaults.standard.dictionary(forKey: Self.lightChoicesKey) ?? [:]
+        UserDefaults.standard.set(Self.storingLightChoice(color: color, brightness: brightness, unit: unit, in: table),
+                                  forKey: Self.lightChoicesKey)
+        lightChoiceLoaded[ObjectIdentifier(connectedControllers[index])] = Self.lightChoicePickedHere
     }
 
     /// Last RGB (already brightness-scaled, 0-255) written per slot. macOS

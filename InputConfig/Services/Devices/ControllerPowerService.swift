@@ -126,7 +126,7 @@ final class ControllerPowerService: @unchecked Sendable {
     /// moved (its sockets may be mapped to nothing GameController shows).
     func noteAccessActivity(identity: SonyPadIdentity) {
         let now = Date()
-        let access = GCController.controllers().filter { ControllerTypeDetector.detect($0) == .accessController }
+        let access = VirtualGamepad.realControllers().filter { ControllerTypeDetector.detect($0) == .accessController }
         // Only the one that reported: a press on one kept a second, unused
         // Access controller from ever idling off. One alone is that one.
         let mine = access.filter { SonyPadIdentity.of(controller: $0)?.matches(identity) == true }
@@ -203,7 +203,7 @@ final class ControllerPowerService: @unchecked Sendable {
     // MARK: - Idle check
 
     @MainActor private func checkIdle() {
-        let pads = GCController.controllers()
+        let pads = VirtualGamepad.realControllers()
         let raws = RawHIDGamepadService.shared.connectedGamepads
         let now = Date()
         lock.lock()
@@ -358,7 +358,7 @@ final class ControllerPowerService: @unchecked Sendable {
         // The preset's own choice (Utilities, Reconnect controllers) first.
         let mine = MappingEngine.current?.activePreset?.automation.reconnectOnStart
         guard mine ?? autoReconnectOn,
-              Self.shouldAskReconnect(preset: mine, setting: autoReconnectOn, connected: GCController.controllers().count) else { return }
+              Self.shouldAskReconnect(preset: mine, setting: autoReconnectOn, connected: VirtualGamepad.realControllers().count) else { return }
         attemptReconnect(reason: "preset", asked: mine == true)
     }
 

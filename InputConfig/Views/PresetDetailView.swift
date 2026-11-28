@@ -1523,7 +1523,7 @@ struct PresetDetailView: View {
         if types.contains(.typeText) { bullets.append(String(localized: "Typed text")) }
         if types.contains(.systemAction) { bullets.append(String(localized: "System actions")) }
         if types.contains(.appAction) { bullets.append(String(localized: "App actions")) }
-        for kind in [OutputType.absoluteVolume, .lightBar, .controllerProfile] where types.contains(kind) {
+        for kind in [OutputType.absoluteVolume, .lightBar, .controllerProfile, .gameController] where types.contains(kind) {
             bullets.append(kind.displayName)
         }
         if haptic > 0 { bullets.append(haptic == 1 ? String(localized: "Haptic feedback on 1 binding") : String(localized: "Haptic feedback on \(haptic) bindings")) }

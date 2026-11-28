@@ -130,6 +130,7 @@ enum PresetSearch {
             case .absoluteVolume: add("volume")
             case .lightBar: add("light bar", "rgb", "color", "led", "rainbow")
             case .controllerProfile: add("controller profile", "profile", "access controller")
+            case .gameController: add("game controller", "virtual controller", "gamepad", "xbox")
             }
         }
         // What the row shows in full, not its short previews: a macro's

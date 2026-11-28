@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.11
+
+- Virtual Controller, a new output: InputConfig becomes a game controller that games read like one that is plugged in
+- Play controller games from a keyboard, switches, MIDI, your voice, or a controller the game does not read
+- Virtual sticks and triggers follow what drives them, or hold a set amount such as 50% for a walk
+- Tilt a controller to steer or turn it to aim: motion rows move the virtual sticks
+- The mouse can be a virtual stick: it pushes as far as the mouse moves fast, with its own speed setting
+- Macros can tap, hold and release the virtual controller, in steps or as text such as hold controller a
+- New built-in preset: Virtual Controller
+- Block or unblock every key of a preset at once in the editor, and add a pause key that gives the keyboard back
+- A blocked key stays blocked in InputConfig's own windows, and holds its row for as long as it is held
+- A controller's light bar color and brightness are remembered and return when it reconnects
+
 ## 1.10
 
 - The preset editor is much faster, most of all in large presets

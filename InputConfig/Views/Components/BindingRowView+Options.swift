@@ -554,7 +554,7 @@ extension BindingRowView {
     /// everything else. The slider showed 25% on gyro pointer rows, and
     /// lowering it made slow tilts more damped, not less.
     var defaultDeadzone: Double {
-        binding.input.type == .motion && MappingEngine.drivesPointer(binding) ? 0.05 : 0.25
+        binding.input.type == .motion ? MappingEngine.motionDefaultDeadzone(binding) : 0.25
     }
 
     /// A zone on one axis's travel rather than on a stick's plane.

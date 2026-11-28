@@ -5,9 +5,10 @@ import SwiftUI
 enum FeatureDemoKind: String, CaseIterable, Identifiable {
     // Ordered as a guided tour: the core idea first, then tuning, then
     // advanced mapping, then alternate inputs, feedback, the controller LED,
-    // creative MIDI output, per-preset automation, and finally usage stats.
+    // creative MIDI output and per-preset automation.
     case keyboardMouse
     case controllers
+    case virtualController
     case voiceCommands
     case variableSensitivity
     case deadzone
@@ -33,7 +34,6 @@ enum FeatureDemoKind: String, CaseIterable, Identifiable {
     case midi
     case midiCC
     case autoLaunch
-    case stats
 
     var id: String { rawValue }
 
@@ -41,6 +41,7 @@ enum FeatureDemoKind: String, CaseIterable, Identifiable {
     var presetKey: String? {
         switch self {
         case .voiceCommands:       return "voice_commands"
+        case .virtualController:   return "virtual_controller"
         case .variableSensitivity: return "variable_sensitivity"
         case .deadzone:            return "deadzone"
         case .stickZones:          return "stick_zones"
@@ -66,24 +67,23 @@ enum FeatureDemoKind: String, CaseIterable, Identifiable {
         case .appAutoSwitch:       return "app_auto_switch"
         case .cursorRegions:       return "cursor_regions"
         case .lightBar:            return "light_bar"
-        // These two are not a preset: the controllers card opens a layout
-        // for whatever is connected, and the statistics card opens Statistics.
-        case .controllers, .stats: return nil
+        // Not a preset: the controllers card opens a layout for whatever
+        // is connected.
+        case .controllers: return nil
         }
     }
 
     /// What the demo's call-to-action button does. Every card lands on a
     /// preset that shows the feature, except the controllers card (a layout
-    /// for whatever is connected) and the statistics card.
+    /// for whatever is connected).
     enum CTA: Equatable {
         case preset(String)     // jump to the example preset with this display name
         case controllerPreset   // jump to the layout that matches the connected controller
-        case statistics         // open the Statistics dashboard
+        case statistics         // open the Statistics dashboard (nothing uses this now)
         case settings           // open Settings (nothing uses this now)
     }
     var cta: CTA {
         switch self {
-        case .stats:       return .statistics
         case .controllers: return .controllerPreset
         default:
             if let key = presetKey, let name = ExamplePresets.demoPresetNames[key] {
@@ -108,7 +108,6 @@ enum FeatureDemoKind: String, CaseIterable, Identifiable {
         case .touchpad:            return String(localized: "Touchpad Mouse")
         case .touchpadRegions:     return String(localized: "Touchpad Zones")
         case .gyro:                return String(localized: "Gyroscope Motion")
-        case .stats:               return String(localized: "Lifetime Statistics")
         case .toggleMode:          return String(localized: "Toggle Mode")
         case .stackedOutputs:      return String(localized: "Stacked Outputs")
         case .autoLaunch:          return String(localized: "Auto-Launch + Cursor Confine")
@@ -122,6 +121,7 @@ enum FeatureDemoKind: String, CaseIterable, Identifiable {
         case .holdDoubleTap:       return String(localized: "Hold & Double-Tap")
         case .appAutoSwitch:       return String(localized: "Per-App Auto-Switch")
         case .voiceCommands:       return String(localized: "Voice Commands")
+        case .virtualController:   return String(localized: "Virtual Controller")
         case .cursorRegions:       return String(localized: "Cursor Regions")
         }
     }
@@ -129,10 +129,10 @@ enum FeatureDemoKind: String, CaseIterable, Identifiable {
     /// The order of the cards on the home page, which is the order the
     /// demo sheet's arrows walk through.
     static let tourOrder: [FeatureDemoKind] = [
-        .keyboardMouse, .controllers, .voiceCommands, .midiInput, .midi, .systemControl,
+        .keyboardMouse, .controllers, .virtualController, .voiceCommands, .midiInput, .midi, .systemControl,
         .siriShortcuts, .inputRemap, .macTrackpad, .modifierHolds, .variableSensitivity, .deadzone, .stickZones, .toggleMode, .macros,
         .stackedOutputs, .holdDoubleTap, .appAutoSwitch, .autoLaunch, .touchpad, .touchpadRegions, .gyro,
-        .cursorRegions, .haptic, .speech, .midiCC, .stats, .lightBar,
+        .cursorRegions, .haptic, .speech, .midiCC, .lightBar,
     ]
 
     /// The explanation as short dash points, one sentence each.
@@ -181,8 +181,6 @@ enum FeatureDemoKind: String, CaseIterable, Identifiable {
             return String(localized: "Carve the DualSense touchpad into regions and each one is a soft button: touch it and a binding fires. Four corners for undo, redo, copy, and paste; three columns for flashcard ratings; a strip of hotbar slots. Regions carry every option a button does, including a haptic pulse so you can feel the one you hit. Draw them in the editor's Regions card and bind them like anything else.")
         case .gyro:
             return String(localized: "Controllers with motion sensors (DualSense, DualSense Edge, DualShock 4, Switch Pro Controller, Joy-Con, and both Steam Controllers) expose gyroscope rotation rate, accelerometer, and absolute attitude. Bind any of them like a half-axis. The classic recipe: gyro yaw drives mouse X, gyro pitch drives mouse Y: motion aim, free across every app.")
-        case .stats:
-            return String(localized: "Every button press, mouse motion, scroll tick, MIDI event, and macro execution is counted locally. The Statistics window shows your most-used inputs and presets, daily connection history, and total time spent mapping. Nothing is sent over the network; the entire dataset lives in your sandbox container.")
         case .toggleMode:
             return String(localized: "Flip a binding from 'hold while pressed' to 'press once to latch on, press again to release'. Perfect for sticky modifiers (Shift / Cmd that you can park), push-to-talk that you can leave on, or auto-run W in any game.")
         case .stackedOutputs:
@@ -201,6 +199,8 @@ enum FeatureDemoKind: String, CaseIterable, Identifiable {
             return String(localized: "Every binding can carry three actions: press, hold, and double-tap each fire their own outputs, with an adjustable hold threshold and double-tap window per binding. One controller button becomes jump on tap, sprint on hold, and inventory on double-tap.")
         case .appAutoSwitch:
             return String(localized: "Presets can activate themselves when a chosen app comes to the front: the game preset in the game, the DAW preset in your DAW, the browsing preset everywhere else. Add bundle identifiers in the editor's Utilities panel, flip the global toggle in Settings, and InputConfig does the switching for you.")
+        case .virtualController:
+            return String(localized: "A row can press a control on a game controller that InputConfig makes in software: a button, the D-pad, a stick or a trigger. macOS lists it like one that is plugged in, so a game that only takes a controller can be played from a keyboard, switches, a MIDI pad, your voice, or a controller the game does not read. Sticks and triggers follow a stick, a knob or the controller's tilt, or hold a set amount from a key. Macros can tap, hold and release its controls. A game that also reads your own controller sees both.")
         case .voiceCommands:
             return String(localized: "No controller needed: say a phrase and InputConfig fires any output. Show your windows, open search, start dictation or read a selection aloud without touching anything. Recognition runs on this Mac when the language allows it, and nothing is recorded or kept.")
         case .cursorRegions:
@@ -447,7 +447,6 @@ struct FeatureDemoView: View {
         case .touchpad:            return .mint
         case .touchpadRegions:     return .orange
         case .gyro:                return .teal
-        case .stats:               return .brown
         case .toggleMode:          return .orange
         case .stackedOutputs:      return .blue
         case .autoLaunch:          return .green
@@ -461,6 +460,7 @@ struct FeatureDemoView: View {
         case .holdDoubleTap:       return .blue
         case .appAutoSwitch:       return .green
         case .voiceCommands:       return .mint
+        case .virtualController:   return .green
         case .cursorRegions:       return .purple
         }
     }
@@ -480,7 +480,6 @@ struct FeatureDemoView: View {
         case .touchpad:            return "rectangle.and.hand.point.up.left.fill"
         case .touchpadRegions:     return "rectangle.split.2x2.fill"
         case .gyro:                return "gyroscope"
-        case .stats:               return "chart.bar.fill"
         case .toggleMode:          return "switch.2"
         case .stackedOutputs:      return "square.stack.3d.up.fill"
         case .autoLaunch:          return "app.badge.fill"
@@ -494,6 +493,7 @@ struct FeatureDemoView: View {
         case .holdDoubleTap:       return "hand.tap.fill"
         case .appAutoSwitch:       return "app.connected.to.app.below.fill"
         case .voiceCommands:       return "waveform"
+        case .virtualController:   return "gamecontroller"
         case .cursorRegions:       return "rectangle.dashed"
         }
     }
@@ -550,7 +550,6 @@ struct FeatureDemoView: View {
             // The horizon ball plus its three readouts run taller than the
             // surface; scaled to fit with room under the Z line.
             case .gyro:                GyroDemo()
-            case .stats:               StatsDemo()
             case .toggleMode:          ToggleModeDemo()
             case .stackedOutputs:      StackedOutputsDemo()
             case .autoLaunch:          AutoLaunchDemo()
@@ -564,6 +563,7 @@ struct FeatureDemoView: View {
             case .holdDoubleTap:       HoldDoubleTapDemo()
             case .appAutoSwitch:       AppAutoSwitchDemo()
             case .voiceCommands:       VoiceCommandsDemo()
+            case .virtualController:   VirtualControllerDemo()
             case .cursorRegions:       CursorRegionsDemo()
             }
             }
@@ -1718,101 +1718,6 @@ private struct TouchpadDemo: View {
     }
 }
 
-// MARK: - Demo: Lifetime Statistics
-
-private struct StatsDemo: View {
-    @Environment(\.appReduceMotion) private var appReduceMotion
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    private let labels = [String(localized: "Cross"), String(localized: "Square"), String(localized: "L Trig"), String(localized: "R Trig"), String(localized: "Stick"), String(localized: "D-Pad"), String(localized: "Touch")]
-
-    var body: some View {
-        TimelineView(.animation(paused: reduceMotion || appReduceMotion)) { context in
-            let t = context.date.timeIntervalSinceReferenceDate
-            let phase = t.truncatingRemainder(dividingBy: 8) / 8
-            let presses = Int(125_437 + phase * 4321)
-            let keys    = Int( 89_204 + phase * 3102)
-            let clicks  = Int( 21_018 + phase * 802)
-            let midi    = Int(  6_417 + phase * 92)
-
-            VStack(spacing: 10) {
-                // Top-row KPI tiles. Four counters that look like a real stats
-                // dashboard rather than a single floating number.
-                HStack(spacing: 8) {
-                    kpiTile(icon: "hand.tap.fill",        value: presses, label: "Button presses", tint: .brown)
-                    kpiTile(icon: "keyboard.fill",        value: keys,    label: "Key outputs",    tint: .orange)
-                    kpiTile(icon: "cursorarrow.click.2",  value: clicks,  label: "Mouse clicks",   tint: .blue)
-                    kpiTile(icon: "music.note",           value: midi,    label: "MIDI events",    tint: .pink)
-                }
-                .padding(.horizontal, 16)
-
-                // Bar chart + axis line below for "most-pressed inputs."
-                VStack(spacing: 2) {
-                    HStack(alignment: .bottom, spacing: 10) {
-                        ForEach(Array(labels.enumerated()), id: \.offset) { i, label in
-                            let lane = Double(i) / Double(labels.count)
-                            let local = (t * 0.6 + lane * 1.7).truncatingRemainder(dividingBy: 2 * .pi)
-                            let raw = (sin(local) + 1.2) / 2.4
-                            let height = max(10, CGFloat(raw) * 64)
-                            VStack(spacing: 4) {
-                                RoundedRectangle(cornerRadius: 3)
-                                    .fill(LinearGradient(
-                                        colors: [.brown.opacity(0.45),
-                                                 .brown.opacity(0.85)],
-                                        startPoint: .top, endPoint: .bottom))
-                                    .frame(width: 18, height: height)
-                                Text(label)
-                                    .font(.system(size: 9))
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                    }
-                    .frame(height: 80)
-                    Rectangle()
-                        .fill(Color.secondary.opacity(0.25))
-                        .frame(height: 0.5)
-                }
-                .padding(.horizontal, 16)
-
-                // Footer reassurance about privacy.
-                HStack(spacing: 4) {
-                    Image(systemName: "lock.shield.fill")
-                        .foregroundStyle(.secondary)
-                        .font(.caption2)
-                    Text("Stored locally, no telemetry")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                }
-            }
-        }
-    }
-
-    private func kpiTile(icon: String, value: Int, label: LocalizedStringKey, tint: Color) -> some View {
-        VStack(spacing: 2) {
-            HStack(spacing: 4) {
-                Image(systemName: icon)
-                    .font(.system(size: 11))
-                    .foregroundStyle(tint)
-                Text(value.formatted())
-                    .font(.callout.weight(.semibold))
-                    .monospacedDigit()
-            }
-            Text(label)
-                .font(.system(size: 9))
-                .foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 8)
-        .background(
-            RoundedRectangle(cornerRadius: 8)
-                .fill(tint.opacity(0.08))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 8)
-                .stroke(tint.opacity(0.25), lineWidth: 0.5)
-        )
-    }
-}
-
 // MARK: - Demo: Toggle Mode
 
 /// Animates a face button being pressed twice. First press latches the output
@@ -2670,6 +2575,107 @@ private struct AppAutoSwitchDemo: View {
         }
         .scaleEffect(front ? 1.08 : 1.0)
         .animation(.spring(duration: 0.3), value: front)
+    }
+}
+
+/// Virtual Controller demo: a key, a MIDI pad and a spoken word in turn,
+/// each pressing a control on a drawn controller: a button, the left
+/// stick, a trigger.
+private struct VirtualControllerDemo: View {
+    @Environment(\.appReduceMotion) private var appReduceMotion
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// What presses, and the control it presses.
+    private static let steps: [(source: String, symbol: Bool, control: GameControllerControl)] = [
+        ("G", false, .a),
+        ("W", false, .leftStickUp),
+        ("pianokeys", true, .rightTrigger),
+        ("waveform", true, .x),
+    ]
+    var body: some View {
+        TimelineView(.animation(paused: reduceMotion || appReduceMotion)) { context in
+            content(at: context.date.timeIntervalSinceReferenceDate)
+        }
+    }
+    @ViewBuilder private func content(at t: TimeInterval) -> some View {
+        let paused = reduceMotion || appReduceMotion
+        let span = 1.8
+        let index = paused ? 0 : Int(t / span) % Self.steps.count
+        let cycle = paused ? 0.9 : t.truncatingRemainder(dividingBy: span)
+        let down = cycle > 0.35 && cycle < 1.45
+        let step = Self.steps[index]
+        HStack(spacing: 22) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 9)
+                    .fill(down ? Color.green.opacity(0.35) : Color.secondary.opacity(0.16))
+                    .frame(width: 50, height: 46)
+                if step.symbol {
+                    Image(systemName: step.source)
+                        .font(.system(size: 19, weight: .semibold))
+                        .foregroundStyle(down ? Color.green : Color.secondary)
+                } else {
+                    Text(step.source)
+                        .font(.system(size: 19, weight: .semibold, design: .rounded))
+                        .foregroundStyle(down ? Color.green : Color.secondary)
+                }
+            }
+            .offset(y: down ? 2 : 0)
+            Image(systemName: "arrow.forward")
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(down ? Color.green : Color.secondary.opacity(0.5))
+            VStack(spacing: 8) {
+                pad(pressed: down ? step.control : nil)
+                Text(step.control.menuName)
+                    .font(.caption)
+                    .foregroundStyle(down ? .primary : .secondary)
+            }
+        }
+        .animation(.easeOut(duration: 0.12), value: down)
+    }
+
+    /// A controller in outline: two triggers, a stick, a D-pad and four
+    /// face buttons, with the pressed control lit.
+    private func pad(pressed: GameControllerControl?) -> some View {
+        let lit = Color.green
+        let rest = Color.secondary.opacity(0.35)
+        return VStack(spacing: 3) {
+            HStack(spacing: 78) {
+                RoundedRectangle(cornerRadius: 3).fill(pressed == .leftTrigger ? lit : rest).frame(width: 26, height: 8)
+                RoundedRectangle(cornerRadius: 3).fill(pressed == .rightTrigger ? lit : rest).frame(width: 26, height: 8)
+            }
+            ZStack {
+                RoundedRectangle(cornerRadius: 26, style: .continuous)
+                    .fill(Color.secondary.opacity(0.12))
+                RoundedRectangle(cornerRadius: 26, style: .continuous)
+                    .strokeBorder(Color.secondary.opacity(0.3), lineWidth: 1)
+                HStack(spacing: 0) {
+                    // The left stick: its cap moves the way it is pushed.
+                    ZStack {
+                        Circle().strokeBorder(rest, lineWidth: 1.5).frame(width: 30, height: 30)
+                        Circle()
+                            .fill(pressed == .leftStickUp ? lit : Color.secondary.opacity(0.5))
+                            .frame(width: 14, height: 14)
+                            .offset(y: pressed == .leftStickUp ? -8 : 0)
+                    }
+                    .frame(maxWidth: .infinity)
+                    // Face buttons in their diamond: Y on top, A at the bottom.
+                    ZStack {
+                        face(.y, pressed).offset(y: -11)
+                        face(.a, pressed).offset(y: 11)
+                        face(.x, pressed).offset(x: -11)
+                        face(.b, pressed).offset(x: 11)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .padding(.horizontal, 10)
+            }
+            .frame(width: 150, height: 58)
+        }
+    }
+
+    private func face(_ control: GameControllerControl, _ pressed: GameControllerControl?) -> some View {
+        Circle()
+            .fill(pressed == control ? Color.green : Color.secondary.opacity(0.4))
+            .frame(width: 11, height: 11)
     }
 }
 

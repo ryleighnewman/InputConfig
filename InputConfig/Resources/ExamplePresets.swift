@@ -82,6 +82,7 @@ struct ExamplePresets {
         "Stacked Outputs":        GroupName.showcase,
         "Tap the Mac":            GroupName.showcase,
         "Voice Commands":         GroupName.showcase,
+        "Virtual Controller":     GroupName.showcase,
         "Touchpad Zones":         GroupName.showcase,
         "Cursor Regions":         GroupName.showcase,
         "Stick Zones & Gestures": GroupName.showcase,
@@ -172,6 +173,7 @@ struct ExamplePresets {
         "Keyboard & Mouse Input": "The Mac's own keyboard and mouse as inputs, not just as outputs. F13, F14, and F15 run Mission Control, Spotlight, and play / pause; the two side buttons on a mouse go back and forward.\n\nThose keys were chosen because nothing else needs them, so running this preset never takes a key away from you. Scan any row and press the key or button you would rather use.",
         "Shortcuts & Apps": "Outputs that run something instead of pressing a key: Cross opens Safari, Circle opens inputconfig.com, Square and Triangle are Mission Control and Spotlight, and LB is set to Run Shortcut.\n\nOpen that row's menu to pick one of your own Shortcuts; the list is read from the Shortcuts app. Open App takes an app name, a bundle id, or a path, and Open URL takes anything the Mac has a handler for.",
         "Gyro Aim": "Aim by tilting: the pointer follows the controller's tilt, up and down and side to side, and the triggers click. Tilting back to level brings the pointer back to where it started.\n\nHold the left bumper (L1 or LB) to pause the motion while you swing the controller back to a comfortable angle, the way you lift a mouse off the desk, then let go and carry on. Press the right bumper (R1 or RB) to make the current tilt the new neutral and center the pointer. Both are App Action outputs, so you can move them to any control. Speed on the motion rows sets how far the pointer travels per degree of tilt.",
+        "Virtual Controller": "No controller needed: the keyboard and mouse play a game that only takes a controller. InputConfig makes a game controller in software, and games read it like one that is plugged in.\n\nW, A, S and D are the left stick, and the mouse is the right stick, as fast as it moves. Click for the right trigger and right-click for the left. Space, C, R and Q are A, B, X and Y, and the arrow keys are the D-pad.\n\nWhile this preset runs its keys go to the controller and not to the Mac, so W does not also type a W. Press fn F8 to pause: the keyboard types again and the controller rests. Press it again to play on.\n\nChange any row to suit the game: a stick row can be held to 50% for a walk. Any other input can press the same outputs, such as a controller the game does not read.",
         "Voice Commands": "No controller needed: say the words and it happens. The first start asks for the microphone and Speech Recognition. It listens only while this preset runs, and nothing is recorded or kept. To change the words, click Edit and open Voice Phrases.",
         "Tap the Mac": "No controller needed: knock on the MacBook. A double tap opens Mission Control, a triple tap starts or stops Dictation. Works only on some MacBooks: tested on M4 MacBooks; it did not work on an M1 Pro in our testing. The calibrator shows whether your MacBook's sensor is listening.\n\nMac settings: for the triple tap, Dictation must be on in System Settings, Keyboard, Dictation. Open Calibrate Taps in the editor to set how firm a tap has to be.",
         "Toggle Mode": "A showcase for Toggle: press once to hold a key, press again to release it. A holds Shift, B holds Command, X holds F10 (mute in many apps), Y holds W for auto-run in games. A, B and Y vibrate when they latch. Toggle is an option on every row.",
@@ -938,6 +940,7 @@ struct ExamplePresets {
     /// showcase preset. Key is a stable identifier; value is the preset name.
     static let demoPresetNames: [String: String] = [
         "voice_commands":       "Voice Commands",
+        "virtual_controller":   "Virtual Controller",
         "touchpad_regions":     "Touchpad Zones",
         "variable_sensitivity": "Variable Sensitivity",
         "deadzone":             "Deadzone Calibration",
@@ -1045,6 +1048,7 @@ struct ExamplePresets {
             showcaseStackedOutputs,
             showcaseMidiCC,
             showcaseVoiceCommands,
+            showcaseVirtualController,
             showcaseTouchpadZones,
             showcaseCursorRegions,
             showcaseStickZones,
@@ -2502,8 +2506,8 @@ struct ExamplePresets {
     /// Raised whenever a built-in preset is added, so existing libraries
     /// pick it up at the next launch even without a new build number
     /// (PresetStore.reseedExamplePresets). 2: the Auto Clicker. 3: the Stick
-    /// Zones & Gestures showcase.
-    static let seedRevision = 3
+    /// Zones & Gestures showcase. 4: Virtual Controller.
+    static let seedRevision = 4
 
     static var autoClicker: Preset {
         func click(_ input: String, button: Int, note: String, toggle: Bool, intervalMs: Int,
@@ -3004,6 +3008,60 @@ struct ExamplePresets {
                             filename: Preset.generateFilename())
         preset.lightBarColor = light
         return preset
+    }
+
+    /// Showcase: Virtual Controller. The Mac's keyboard and mouse as a game
+    /// controller, with no hardware: W, A, S and D are the left stick, the
+    /// mouse is the right stick as fast as it moves, the mouse buttons are
+    /// the triggers, and the keys around them are the buttons. Its keys are
+    /// blocked from the Mac, so W does not also type, and the first row
+    /// pauses the preset to give the keyboard back.
+    static var showcaseVirtualController: Preset {
+        func pad(_ control: GameControllerControl) -> [OutputAction] {
+            [OutputAction(type: .gameController, controllerControl: control)]
+        }
+        let keys: [(code: Int, control: GameControllerControl, note: String)] = [
+            (26, .leftStickUp, "Move forward"), (22, .leftStickDown, "Move back"),
+            (4, .leftStickLeft, "Move left"), (7, .leftStickRight, "Move right"),
+            (44, .a, "Jump"), (6, .b, "Crouch"), (21, .x, "Reload"), (20, .y, "Previous weapon"),
+            (9, .leftShoulder, "Ability 1"), (8, .rightShoulder, "Ability 2"),
+            (225, .leftStickClick, "Sprint"), (25, .rightStickClick, "Attack"),
+            (43, .view, "Inventory"), (41, .menu, "Menu"),
+            (82, .dpadUp, "Up"), (81, .dpadDown, "Down"), (80, .dpadLeft, "Left"), (79, .dpadRight, "Right"),
+        ]
+        // F8 (fn F8 on a Mac keyboard): no game on a controller needs it.
+        var pause = BindingModel(input: .extKey(hidCode: 65),
+                                 outputs: [OutputAction(type: .appAction, appActionKind: .togglePauseOutputs)],
+                                 note: "fn F8: gives the keyboard back to the Mac so you can type, and rests the controller. Press again to play.")
+        pause.section = "Keyboard"
+        pause.blockOriginal = true
+        var bindings = [pause] + keys.map { key in
+            var row = BindingModel(input: .extKey(hidCode: key.code), outputs: pad(key.control), note: key.note)
+            row.section = "Keyboard"
+            // Shift cannot be held back, and does nothing alone.
+            if MappingEngine.keyCanBlock(key.code) { row.blockOriginal = true }
+            return row
+        }
+        func move(_ kind: ExtMouseKind, _ direction: AxisDirection, _ control: GameControllerControl, _ note: String) -> BindingModel {
+            var row = BindingModel(input: InputEvent(type: .extMouse, index: 0, axisDirection: direction, extMouseKind: kind),
+                                   outputs: pad(control), note: note)
+            row.section = "Mouse"
+            return row
+        }
+        bindings += [
+            move(.moveX, .positive, .rightStickRight, "Look right"), move(.moveX, .negative, .rightStickLeft, "Look left"),
+            move(.moveY, .negative, .rightStickUp, "Look up"), move(.moveY, .positive, .rightStickDown, "Look down"),
+        ]
+        for (button, control, note) in [(0, GameControllerControl.rightTrigger, "Fire"), (1, .leftTrigger, "Aim")] {
+            var row = BindingModel(input: .extMouseButton(button), outputs: pad(control), note: note)
+            row.section = "Mouse"
+            bindings.append(row)
+        }
+        return makePreset(
+            name: "Virtual Controller",
+            tag: "A controller in software that games can read",
+            joystickTag: "Keyboard and mouse as a game controller: the keys are its buttons and left stick, the mouse is its right stick.",
+            bindings: bindings)
     }
 
     /// Showcase: Voice Commands. Needs no hardware at all: the input is the

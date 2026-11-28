@@ -238,6 +238,7 @@ extension BindingRowView {
                 Text("Scroll").tag(MacroStepChoice.scroll)
                 Text("Move pointer by").tag(MacroStepChoice.nudge)
                 Text("System function").tag(MacroStepChoice.system)
+                Text("Virtual Controller").tag(MacroStepChoice.controller)
                 Divider()
                 Text("Wait").tag(MacroStepChoice.wait)
                 Text("Move pointer").tag(MacroStepChoice.moveTo)
@@ -253,8 +254,9 @@ extension BindingRowView {
             .accessibilityLabel("Step \(index + 1)")
             .hoverHelp("What this step does: press a key or a mouse button, type text, scroll, run a system function, wait, move the pointer, or wait for something on the screen.")
 
-            // Only a key or a mouse button can be held across later steps.
-            if step.action.type == .key || step.action.type == .mouseButton, (step.eventKind ?? .tap).presses {
+            // Only a key, a mouse button or a control of the virtual
+            // controller can be held across later steps.
+            if Self.macroHoldableTypes.contains(step.action.type), (step.eventKind ?? .tap).presses {
                 Picker("Press", selection: macroStepKindBinding(at: index)) {
                     Text("Tap").tag(MacroStepKind.tap)
                     Text("Hold down").tag(MacroStepKind.down)
@@ -293,6 +295,54 @@ extension BindingRowView {
                 .labelsHidden()
                 .controlSize(.small)
                 .frame(width: 90 * max(1, textScale))
+            } else if step.action.type == .gameController {
+                Picker("Virtual Controller", selection: SwiftUI.Binding(
+                    get: { macroStep(at: index)?.action.resolvedControllerControl ?? .a },
+                    set: { control in
+                        guard var steps = binding.macroSteps, index < steps.count else { return }
+                        steps[index].action.controllerControl = control
+                        if !control.isAnalog { steps[index].action.controllerAmount = nil }
+                        binding.macroSteps = steps
+                    })) {
+                    Section("Buttons") {
+                        ForEach(GameControllerControl.buttons) { Text($0.menuName).tag($0) }
+                    }
+                    Section("D-pad") {
+                        ForEach(GameControllerControl.dpad) { Text($0.menuName).tag($0) }
+                    }
+                    Section("Left stick") {
+                        ForEach(GameControllerControl.leftStick) { Text($0.menuName).tag($0) }
+                    }
+                    Section("Right stick") {
+                        ForEach(GameControllerControl.rightStick) { Text($0.menuName).tag($0) }
+                    }
+                }
+                .labelsHidden()
+                .controlSize(.small)
+                .frame(width: 130 * max(1, textScale))
+                .accessibilityLabel("Step \(index + 1) control")
+                // How far the step tilts a stick or pulls a trigger. A
+                // release lets go of it wherever it was held.
+                if step.action.resolvedControllerControl.isAnalog, (step.eventKind ?? .tap) != .up {
+                    Picker("How far", selection: SwiftUI.Binding(
+                        get: { Int(((macroStep(at: index)?.action.resolvedControllerAmount ?? 1) * 100).rounded()) },
+                        set: { amount in
+                            guard var steps = binding.macroSteps, index < steps.count else { return }
+                            steps[index].action.controllerAmount = amount >= 100 ? nil : amount
+                            binding.macroSteps = steps
+                        })) {
+                        ForEach([25, 50, 75, 100], id: \.self) { amount in
+                            Text("\(amount)%").tag(amount)
+                        }
+                        let own = Int((step.action.resolvedControllerAmount * 100).rounded())
+                        if ![25, 50, 75, 100].contains(own) { Text("\(own)%").tag(own) }
+                    }
+                    .labelsHidden()
+                    .controlSize(.small)
+                    .frame(width: 70 * max(1, textScale))
+                    .accessibilityLabel("How far")
+                    .hoverHelp("How far the stick is tilted or the trigger pulled. A stick or trigger row pushes it at most this far.")
+                }
             } else if step.action.type == .typeText {
                 DraftTextField(macroStepTextBinding(at: index)) { text in
                     TextField("Text to type", text: text)
@@ -413,7 +463,7 @@ extension BindingRowView {
                 switch kind {
                 case .moveTo: fieldLabel("before it, then glide over")
                 case .waitFor: fieldLabel("before it, then wait up to")
-                case .tap where step.action.type == .key || step.action.type == .mouseButton: fieldLabel("before it, then hold for")
+                case .tap where Self.macroHoldableTypes.contains(step.action.type): fieldLabel("before it, then hold for")
                 default: fieldLabel("before it")
                 }
                 // What the step does after it starts.
@@ -430,7 +480,7 @@ extension BindingRowView {
                 .controlSize(.small)
                 .fixedSize()
                 .hoverHelp("What happens when the screen never shows it within the time: the rest of the macro is skipped, or plays regardless.")
-            case .tap where step.action.type == .key || step.action.type == .mouseButton:
+            case .tap where Self.macroHoldableTypes.contains(step.action.type):
                 // A hold means something only for a tapped key or button.
                 macroMsField(macroHoldBinding(at: index), label: "Hold this step, milliseconds", voiceName: "Hold")
             default:
@@ -857,7 +907,11 @@ extension BindingRowView {
     }
 
     /// What a step does, as the step menu lists it.
-    enum MacroStepChoice: Hashable { case key, mouseButton, typeText, scroll, nudge, system, wait, moveTo, waitFor, other }
+    enum MacroStepChoice: Hashable { case key, mouseButton, typeText, scroll, nudge, system, controller, wait, moveTo, waitFor, other }
+
+    /// The step types that can be held down across later steps and held
+    /// for a time: a key, a mouse button, a control of the virtual controller.
+    static let macroHoldableTypes: Set<OutputType> = [.key, .mouseButton, .gameController]
 
     private func macroStepChoice(for step: MacroStep) -> MacroStepChoice {
         switch step.eventKind ?? .tap {
@@ -873,6 +927,7 @@ extension BindingRowView {
         case .mouseWheelStep: return .scroll
         case .mouseStep: return .nudge
         case .systemAction: return .system
+        case .gameController: return .controller
         default: return .other
         }
     }
@@ -889,7 +944,7 @@ extension BindingRowView {
                 case .moveTo: macroStepKindBinding(at: index).wrappedValue = .moveTo
                 case .waitFor: macroStepKindBinding(at: index).wrappedValue = .waitFor
                 case .other: break
-                case .key, .mouseButton, .typeText, .scroll, .nudge, .system:
+                case .key, .mouseButton, .typeText, .scroll, .nudge, .system, .controller:
                     if !((macroStep(at: index)?.eventKind ?? .tap).presses) {
                         macroStepKindBinding(at: index).wrappedValue = .tap
                     }
@@ -899,6 +954,7 @@ extension BindingRowView {
                     case .typeText: .typeText
                     case .scroll: .mouseWheelStep
                     case .nudge: .mouseStep
+                    case .controller: .gameController
                     default: .systemAction
                     }
                     if macroStep(at: index)?.action.type != type {
@@ -920,7 +976,7 @@ extension BindingRowView {
                 // ignores: switched to a pressing kind, the type picker was
                 // blank and the step ran as nothing. It becomes the key the
                 // picker shows, as a new step does.
-                let stepTypes: Set<OutputType> = [.key, .mouseButton, .typeText, .mouseWheelStep, .mouseStep, .systemAction]
+                let stepTypes: Set<OutputType> = [.key, .mouseButton, .typeText, .mouseWheelStep, .mouseStep, .systemAction, .gameController]
                 if $0.presses, !stepTypes.contains(steps[index].action.type) {
                     steps[index].action.type = .key
                     steps[index].action.fillDefaultsForType()
@@ -942,7 +998,7 @@ extension BindingRowView {
                 // Hold down and Release are for keys and mouse buttons only
                 // (see the Step action picker): a step changed to Type Text,
                 // Scroll or System goes back to Tap, which is how it runs.
-                if $0 != .key, $0 != .mouseButton, let kind = steps[index].eventKind, kind == .down || kind == .up {
+                if !Self.macroHoldableTypes.contains($0), let kind = steps[index].eventKind, kind == .down || kind == .up {
                     steps[index].eventKind = nil
                 }
                 binding.macroSteps = steps

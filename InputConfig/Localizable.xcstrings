@@ -160030,6 +160030,806 @@
         }
       }
     },
+    "Virtual Controller" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ذراع تحكم افتراضي"
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Virtuální ovladač"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Virtuel controller"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Virtueller Controller"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mando virtual"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Virtuaalinen ohjain"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manette virtuelle"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "שלט וירטואלי"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Virtuális vezérlő"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pengontrol virtual"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controller virtuale"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仮想コントローラ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "가상 컨트롤러"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Virtuell kontroller"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Virtuele controller"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wirtualny kontroler"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controle virtual"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Виртуальный контроллер"
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Virtuálny ovládač"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Virtuell spelkontroll"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "คอนโทรลเลอร์เสมือน"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sanal kumanda"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Віртуальний контролер"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bộ điều khiển ảo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "虚拟控制器"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "虛擬控制器"
+          }
+        }
+      }
+    },
+    "Presses this control on a virtual controller that games read like a real one. A stick or trigger row moves it as far as the stick or trigger is pushed." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يضغط عنصر التحكم هذا على ذراع تحكم افتراضي تقرؤه الألعاب كأنه حقيقي. صف العصا أو الزناد يحرّكه بقدر ما تُدفع العصا أو يُضغط الزناد."
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stiskne tento prvek na virtuálním ovladači, který hry čtou jako skutečný. Řádek páčky nebo spouště jím pohne tak daleko, jak je páčka nebo spoušť stlačena."
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trykker på denne kontrol på en virtuel controller, som spil læser som en rigtig. En række med en stick eller trigger flytter den lige så langt, som sticken eller triggeren er trykket."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drückt dieses Bedienelement auf einem virtuellen Controller, den Spiele wie einen echten lesen. Eine Stick- oder Trigger-Zeile bewegt es so weit, wie der Stick oder Trigger gedrückt ist."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulsa este control en un mando virtual que los juegos leen como uno real. Una fila de stick o gatillo lo mueve tanto como se empuje el stick o el gatillo."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Painaa tätä säädintä virtuaalisessa ohjaimessa, jonka pelit lukevat kuin oikean. Sauvan tai liipaisimen rivi liikuttaa sitä yhtä pitkälle kuin sauvaa tai liipaisinta painetaan."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actionne cette commande sur une manette virtuelle que les jeux lisent comme une vraie. Une ligne de stick ou de gâchette la déplace autant que le stick ou la gâchette est poussé."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לוחץ על הפקד הזה בשלט וירטואלי שמשחקים קוראים כמו שלט אמיתי. שורה של ג׳ויסטיק או הדק מזיזה אותו באותה מידה שבה הג׳ויסטיק או ההדק נלחצים."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Megnyomja ezt a vezérlőelemet egy virtuális vezérlőn, amelyet a játékok valódiként olvasnak. Egy joystick- vagy ravaszsor annyira mozdítja el, amennyire a joystick vagy a ravasz ki van térítve."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menekan kontrol ini pada pengontrol virtual yang dibaca game seperti pengontrol asli. Baris stik atau pemicu menggerakkannya sejauh stik atau pemicu ditekan."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preme questo comando su un controller virtuale che i giochi leggono come uno vero. Una riga di stick o grilletto lo muove tanto quanto lo stick o il grilletto è premuto."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ゲームが本物と同じように読み取る仮想コントローラで、このコントロールを押します。スティックやトリガーの行では、スティックやトリガーを倒した分だけ動きます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "게임이 실제 컨트롤러처럼 읽는 가상 컨트롤러에서 이 컨트롤을 누릅니다. 스틱이나 트리거 행은 스틱이나 트리거를 누른 만큼 움직입니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trykker på denne kontrollen på en virtuell kontroller som spill leser som en ekte. En rad med en joystick eller avtrekker flytter den like langt som joysticken eller avtrekkeren er trykket."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drukt op deze bediening op een virtuele controller die games lezen als een echte. Een rij met een stick of trigger beweegt hem zo ver als de stick of trigger is ingedrukt."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Naciska ten element na wirtualnym kontrolerze, który gry odczytują jak prawdziwy. Wiersz drążka lub spustu przesuwa go tak daleko, jak wychylony jest drążek lub wciśnięty spust."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pressiona este controle em um controle virtual que os jogos leem como um real. Uma linha de stick ou gatilho o move tanto quanto o stick ou o gatilho é pressionado."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нажимает этот элемент на виртуальном контроллере, который игры читают как настоящий. Строка стика или триггера двигает его настолько, насколько отклонён стик или нажат триггер."
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stlačí tento prvok na virtuálnom ovládači, ktorý hry čítajú ako skutočný. Riadok páčky alebo spúšte ním pohne tak ďaleko, ako je páčka alebo spúšť stlačená."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trycker på den här kontrollen på en virtuell spelkontroll som spel läser som en riktig. En rad med en spak eller avtryckare flyttar den lika långt som spaken eller avtryckaren trycks."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "กดคอนโทรลนี้บนคอนโทรลเลอร์เสมือนที่เกมอ่านเหมือนของจริง แถวของจอยสติ๊กหรือทริกเกอร์จะขยับตามระยะที่ดันจอยสติ๊กหรือกดทริกเกอร์"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu denetime, oyunların gerçeği gibi okuduğu sanal bir kumandada basar. Bir çubuk veya tetik satırı onu, çubuğun veya tetiğin itildiği kadar hareket ettirir."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Натискає цей елемент на віртуальному контролері, який ігри читають як справжній. Рядок джойстика або тригера рухає його настільки, наскільки відхилено джойстик чи натиснуто тригер."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nhấn điều khiển này trên một bộ điều khiển ảo mà trò chơi đọc như bộ thật. Một hàng cần hoặc cò di chuyển nó xa bằng mức cần hoặc cò được đẩy."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在游戏当作真实设备读取的虚拟控制器上按下此控件。摇杆或扳机的行会按摇杆或扳机被推动的幅度移动它。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在遊戲當作真實裝置讀取的虛擬控制器上按下此控制項。搖桿或扳機的列會依搖桿或扳機被推動的幅度移動它。"
+          }
+        }
+      }
+    },
+    "Virtual controller connected" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم توصيل ذراع التحكم الافتراضي"
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Virtuální ovladač připojen"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Virtuel controller tilsluttet"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Virtueller Controller verbunden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mando virtual conectado"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Virtuaalinen ohjain yhdistetty"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manette virtuelle connectée"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "שלט וירטואלי מחובר"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Virtuális vezérlő csatlakoztatva"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pengontrol virtual tersambung"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controller virtuale collegato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仮想コントローラを接続しました"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "가상 컨트롤러 연결됨"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Virtuell kontroller tilkoblet"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Virtuele controller verbonden"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wirtualny kontroler podłączony"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controle virtual conectado"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Виртуальный контроллер подключён"
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Virtuálny ovládač pripojený"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Virtuell spelkontroll ansluten"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เชื่อมต่อคอนโทรลเลอร์เสมือนแล้ว"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sanal kumanda bağlandı"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Віртуальний контролер під’єднано"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã kết nối bộ điều khiển ảo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "虚拟控制器已连接"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "虛擬控制器已連接"
+          }
+        }
+      }
+    },
+    "The virtual controller could not be created, so this preset's Virtual Controller outputs do nothing" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر إنشاء ذراع التحكم الافتراضي، لذا لا تفعل مخرجات ذراع التحكم الافتراضي في هذا الإعداد المسبق شيئًا"
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Virtuální ovladač se nepodařilo vytvořit, takže výstupy Virtuální ovladač této předvolby nic nedělají"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Den virtuelle controller kunne ikke oprettes, så denne forudindstillings Virtuel controller-output gør ingenting"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der virtuelle Controller konnte nicht erstellt werden, daher bewirken die Ausgaben „Virtueller Controller“ dieses Presets nichts"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo crear el mando virtual, así que las salidas Mando virtual de este preajuste no hacen nada"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Virtuaalista ohjainta ei voitu luoda, joten tämän esiasetuksen Virtuaalinen ohjain -ulostulot eivät tee mitään"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La manette virtuelle n’a pas pu être créée, donc les sorties Manette virtuelle de ce préréglage ne font rien"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לא ניתן היה ליצור את השלט הווירטואלי, ולכן פלטי השלט הווירטואלי של הפריסט הזה לא עושים דבר"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A virtuális vezérlőt nem sikerült létrehozni, ezért ennek az előbeállításnak a Virtuális vezérlő kimenetei nem csinálnak semmit"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pengontrol virtual tidak dapat dibuat, jadi keluaran Pengontrol virtual preset ini tidak melakukan apa pun"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non è stato possibile creare il controller virtuale, quindi le uscite Controller virtuale di questo preset non fanno nulla"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仮想コントローラを作成できなかったため、このプリセットの「仮想コントローラ」出力は何もしません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "가상 컨트롤러를 만들 수 없어 이 프리셋의 가상 컨트롤러 출력은 아무 동작도 하지 않습니다"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Den virtuelle kontrolleren kunne ikke opprettes, så denne forhåndsinnstillingens Virtuell kontroller-utdata gjør ingenting"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De virtuele controller kon niet worden gemaakt, dus de uitvoer Virtuele controller van deze preset doet niets"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie udało się utworzyć wirtualnego kontrolera, więc wyjścia Wirtualny kontroler tego presetu nic nie robią"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível criar o controle virtual, então as saídas Controle virtual deste preset não fazem nada"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось создать виртуальный контроллер, поэтому выходы «Виртуальный контроллер» этого пресета ничего не делают"
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Virtuálny ovládač sa nepodarilo vytvoriť, takže výstupy Virtuálny ovládač tejto predvoľby nič nerobia"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Den virtuella spelkontrollen kunde inte skapas, så den här förinställningens utdata Virtuell spelkontroll gör ingenting"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "สร้างคอนโทรลเลอร์เสมือนไม่ได้ เอาต์พุตคอนโทรลเลอร์เสมือนของพรีเซ็ตนี้จึงไม่ทำอะไร"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sanal kumanda oluşturulamadı, bu yüzden bu ön ayarın Sanal kumanda çıkışları hiçbir şey yapmıyor"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не вдалося створити віртуальний контролер, тому виходи «Віртуальний контролер» цього пресета нічого не роблять"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể tạo bộ điều khiển ảo, nên các đầu ra Bộ điều khiển ảo của cài đặt sẵn này không làm gì"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法创建虚拟控制器，因此此预设的“虚拟控制器”输出不起作用"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法建立虛擬控制器，因此此預設的「虛擬控制器」輸出不會有作用"
+          }
+        }
+      }
+    },
+    "Controller: %@" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ذراع التحكم: %@"
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ovladač: %@"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controller: %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controller: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mando: %@"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ohjain: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manette : %@"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "שלט: %@"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vezérlő: %@"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pengontrol: %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controller: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コントローラ: %@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "컨트롤러: %@"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontroller: %@"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controller: %@"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontroler: %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controle: %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Контроллер: %@"
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ovládač: %@"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spelkontroll: %@"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "คอนโทรลเลอร์: %@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kumanda: %@"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Контролер: %@"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bộ điều khiển: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "控制器：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "控制器：%@"
+          }
+        }
+      }
+    },
     "Controller Profile, a new output: a row switches an Access controller to the next, previous, or a numbered profile" : {
       "localizations" : {
         "ar" : {
@@ -220770,166 +221570,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "每個按鈕都畫在它在控制器上的位置，按下時會亮起。"
-          }
-        }
-      }
-    },
-    "Every button press, mouse motion, scroll tick, MIDI event, and macro execution is counted locally. The Statistics window shows your most-used inputs and presets, daily connection history, and total time spent mapping. Nothing is sent over the network; the entire dataset lives in your sandbox container." : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "يُحتسب محليًا كل ضغطة زر وحركة ماوس وخطوة تمرير وحدث MIDI وتنفيذ ماكرو. تعرض نافذة الإحصاءات مدخلاتك وإعداداتك المسبقة الأكثر استخدامًا وسجل الاتصال اليومي وإجمالي الوقت المقضي في التعيين. لا يُرسل شيء عبر الشبكة؛ تعيش مجموعة البيانات كلها في حاوية الحماية (sandbox) الخاصة بك."
-          }
-        },
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Každý stisk tlačítka, pohyb myši, krok posunu, událost MIDI a spuštění makra se počítá místně. Okno Statistiky ukazuje nejpoužívanější vstupy a předvolby, denní historii připojení a celkový čas mapování. Nic se neodesílá po síti; celá datová sada žije ve vašem kontejneru sandboxu."
-          }
-        },
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hvert knaptryk, hver musebevægelse, hvert rulletrin, hver MIDI-hændelse og hver makrokørsel tælles lokalt. Vinduet Statistik viser dine mest brugte input og forudindstillinger, daglig forbindelseshistorik og den samlede tid brugt på tildeling. Intet sendes over netværket. Hele datasættet ligger i din sandbox-container."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jeder Tastendruck, jede Mausbewegung, jeder Scroll-Tick, jedes MIDI-Ereignis und jede Makroausführung wird lokal gezählt. Das Statistikfenster zeigt deine meistgenutzten Eingaben und Presets, den täglichen Verbindungsverlauf und die gesamte Zeit mit Zuordnen. Nichts wird über das Netzwerk gesendet; der gesamte Datensatz liegt in deinem Sandbox-Container."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cada pulsación de botón, movimiento del ratón, paso de desplazamiento, evento MIDI y ejecución de macro se cuenta localmente. La ventana Estadísticas muestra tus entradas y preajustes más usados, el historial de conexión diario y el tiempo total dedicado a asignar. No se envía nada por la red; todo el conjunto de datos vive en el contenedor de tu sandbox."
-          }
-        },
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jokainen painikkeen painallus, hiiren liike, vierityskerta, MIDI-tapahtuma ja makron suoritus lasketaan paikallisesti. Tilastot-ikkuna näyttää eniten käytetyt syötteet ja esiasetukset, päivittäisen yhteyshistorian ja määrittämiseen käytetyn kokonaisajan. Mitään ei lähetetä verkon yli; koko aineisto pysyy sandbox-säiliössäsi."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chaque appui sur un bouton, mouvement de souris, cran de défilement, événement MIDI et exécution de macro est compté localement. La fenêtre Statistiques affiche vos entrées et préréglages les plus utilisés, l’historique quotidien des connexions et le temps total passé à mapper. Rien n’est envoyé sur le réseau ; l’ensemble des données reste dans votre conteneur sandbox."
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "כל לחיצה על לחצן, תנועת עכבר, צעד גלילה, אירוע MIDI והרצת מאקרו נספרים מקומית. חלון הסטטיסטיקה מציג את הקלטים והפריסטים הנפוצים ביותר שלך, היסטוריית חיבור יומית וסך הזמן שהוקדש למיפוי. שום דבר לא נשלח ברשת; כל הנתונים נשארים במכל ה-sandbox שלך."
-          }
-        },
-        "hu" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Minden gombnyomás, egérmozgás, görgetési lépés, MIDI-esemény és makrófuttatás helyben számolódik. A Statisztika ablak megmutatja a leggyakrabban használt bemeneteket és előbeállításokat, a napi csatlakozási előzményeket és a leképezéssel töltött teljes időt. Semmi sem kerül át a hálózaton; a teljes adathalmaz a sandbox-tárolóban van."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Setiap penekanan tombol, gerakan tetikus, tik gulir, peristiwa MIDI, dan eksekusi makro dihitung secara lokal. Jendela Statistik menampilkan input dan preset yang paling sering Anda gunakan, riwayat koneksi harian, dan total waktu yang dihabiskan untuk memetakan. Tidak ada yang dikirim melalui jaringan; seluruh kumpulan data berada di kontainer sandbox Anda."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ogni pressione di pulsante, movimento del mouse, tacca di scorrimento, evento MIDI ed esecuzione di macro viene conteggiato localmente. La finestra Statistiche mostra gli input e i preset più usati, la cronologia giornaliera delle connessioni e il tempo totale dedicato alla mappatura. Niente viene inviato in rete; l’intero insieme di dati resta nel contenitore sandbox."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ボタンの押下、マウスの動き、スクロール、MIDIイベント、マクロの実行は、すべてローカルで集計されます。「統計」ウインドウには、最もよく使う入力とプリセット、日ごとの接続履歴、マッピングに費やした合計時間が表示されます。ネットワークには何も送信されません。データはすべてサンドボックスコンテナ内にあります。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "모든 버튼 누름, 마우스 움직임, 스크롤 틱, MIDI 이벤트, 매크로 실행이 로컬에서 집계됩니다. 통계 윈도우에는 가장 많이 쓴 입력과 프리셋, 일별 연결 기록, 매핑에 쓴 총 시간이 표시됩니다. 네트워크로 전송되는 것은 없으며, 전체 데이터는 샌드박스 컨테이너 안에 있습니다."
-          }
-        },
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hvert knappetrykk, musebevegelse, rulletikk, MIDI-hendelse og makrokjøring telles lokalt. Statistikkvinduet viser de mest brukte inndataene og forhåndsinnstillingene dine, daglig tilkoblingshistorikk og total tid brukt på tilordning. Ingenting sendes over nettverket. Hele datasettet ligger i sandkassebeholderen din."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Elke druk op een knop, muisbeweging, scrolstap, MIDI-gebeurtenis en macro-uitvoering wordt lokaal geteld. Het venster Statistieken toont je meestgebruikte ingangen en presets, de dagelijkse verbindingsgeschiedenis en de totale tijd die je aan toewijzen hebt besteed. Er wordt niets via het netwerk verzonden; de hele dataset blijft in je sandbox-container."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Każde naciśnięcie przycisku, ruch myszy, kliknięcie przewijania, zdarzenie MIDI i wykonanie makra jest liczone lokalnie. Okno Statystyki pokazuje najczęściej używane wejścia i presety, dzienną historię połączeń oraz łączny czas mapowania. Nic nie jest wysyłane przez sieć, cały zbiór danych znajduje się w kontenerze piaskownicy."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cada pressionamento de botão, movimento do mouse, tique de rolagem, evento MIDI e execução de macro é contado localmente. A janela Estatísticas mostra suas entradas e presets mais usados, o histórico diário de conexão e o tempo total gasto com mapeamento. Nada é enviado pela rede; todo o conjunto de dados fica no contêiner do seu sandbox."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Каждое нажатие кнопки, движение мыши, шаг прокрутки, событие MIDI и выполнение макроса считается локально. Окно «Статистика» показывает самые используемые входы и пресеты, ежедневную историю подключений и общее время назначения. Ничего не отправляется по сети; весь набор данных хранится в вашем песочном контейнере."
-          }
-        },
-        "sk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Každé stlačenie tlačidla, pohyb myši, krok posúvania, udalosť MIDI a vykonanie makra sa počíta lokálne. Okno Štatistiky ukazuje vaše najpoužívanejšie vstupy a predvoľby, dennú históriu pripojenia a celkový čas mapovania. Nič sa neposiela cez sieť; celá množina údajov žije vo vašom kontajneri sandboxu."
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Varje knapptryckning, musrörelse, rullningssteg, MIDI-händelse och makrokörning räknas lokalt. Fönstret Statistik visar dina mest använda indata och förinställningar, daglig anslutningshistorik och total tid som lagts på mappning. Ingenting skickas över nätverket. Hela datamängden finns i din sandlådebehållare."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "การกดปุ่ม การเคลื่อนเมาส์ การเลื่อน เหตุการณ์ MIDI และการเรียกใช้มาโครทุกครั้งถูกนับในเครื่อง หน้าต่างสถิติแสดงอินพุตและพรีเซ็ตที่ใช้มากที่สุด ประวัติการเชื่อมต่อรายวัน และเวลารวมที่ใช้แมป ไม่มีสิ่งใดถูกส่งผ่านเครือข่าย ข้อมูลทั้งหมดอยู่ในคอนเทนเนอร์แซนด์บอกซ์ของคุณ"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Her düğme basışı, fare hareketi, kaydırma adımı, MIDI olayı ve makro yürütme yerel olarak sayılır. İstatistikler penceresi en çok kullandığınız girişleri ve ön ayarları, günlük bağlantı geçmişini ve eşlemede geçirilen toplam süreyi gösterir. Ağ üzerinden hiçbir şey gönderilmez; tüm veri kümesi korumalı alan kapsayıcınızda durur."
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Кожне натискання кнопки, рух миші, крок прокручування, подія MIDI і виконання макросу рахується локально. Вікно «Статистика» показує найчастіше використовувані входи й пресети, щоденну історію підключень і загальний час зіставлення. Нічого не надсилається мережею; увесь набір даних живе у вашому контейнері пісочниці."
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mọi lần nhấn nút, chuyển động chuột, nấc cuộn, sự kiện MIDI và lần chạy macro đều được đếm cục bộ. Cửa sổ Thống kê hiển thị các đầu vào và cài đặt sẵn bạn dùng nhiều nhất, lịch sử kết nối theo ngày, và tổng thời gian dành cho ánh xạ. Không có gì được gửi qua mạng; toàn bộ dữ liệu nằm trong vùng chứa sandbox của bạn."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "每次按钮按下、鼠标移动、滚动刻度、MIDI 事件和宏执行都会在本地计数。“统计”窗口会显示你最常用的输入和预设、每日连接历史，以及映射所花的总时间。不会通过网络发送任何内容；整个数据集都保存在你的沙盒容器中。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "每次按鈕按下、滑鼠移動、捲動刻度、MIDI 事件和巨集執行都在本機計數。「統計資料」視窗會顯示你最常用的輸入和預設、每日連接記錄，以及對應的總時間。沒有任何內容透過網路傳送；整個資料集都存在你的沙箱容器中。"
           }
         }
       }
@@ -324746,166 +325386,6 @@
         }
       }
     },
-    "Lifetime Statistics" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "الإحصاءات الإجمالية"
-          }
-        },
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Celoživotní statistiky"
-          }
-        },
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Statistik for hele perioden"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gesamtstatistiken"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Estadísticas totales"
-          }
-        },
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Elinkaaren tilastot"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Statistiques globales"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "סטטיסטיקה לכל החיים"
-          }
-        },
-        "hu" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Élettartam-statisztika"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Statistik Seumur Hidup"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Statistiche complessive"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "累計統計"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "누적 통계"
-          }
-        },
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Statistikk for hele tiden"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Statistieken over de hele levensduur"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Statystyki z całego okresu"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Estatísticas de todo o período"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Статистика за всё время"
-          }
-        },
-        "sk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Štatistiky za celý čas"
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Livstidsstatistik"
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "สถิติตลอดอายุการใช้งาน"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Yaşam Boyu İstatistikler"
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Статистика за весь час"
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Thống kê trọn đời"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "终生统计"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "累計統計資料"
-          }
-        }
-      }
-    },
     "Lifetime counters, daily logs, and per-preset history will all return to zero. This cannot be undone." : {
       "localizations" : {
         "ar" : {
@@ -325062,166 +325542,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "累計計數、每日記錄和各預設的歷史記錄都將歸零。此操作無法復原。"
-          }
-        }
-      }
-    },
-    "Lifetime counts of presses, motion, scrolls, and MIDI events with most-used inputs and presets. All local, no telemetry." : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "أعداد إجمالية للضغطات والحركة والتمريرات وأحداث MIDI مع المدخلات والإعدادات المسبقة الأكثر استخدامًا. كلها محلية، بلا قياس عن بُعد."
-          }
-        },
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Celoživotní počty stisků, pohybu, posunů a událostí MIDI s nejpoužívanějšími vstupy a předvolbami. Vše místně, žádná telemetrie."
-          }
-        },
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tællere for hele perioden af tryk, bevægelse, rulning og MIDI-hændelser med de mest brugte input og forudindstillinger. Alt er lokalt, ingen telemetri."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gesamtzahlen von Tastendrücken, Bewegung, Scrollen und MIDI-Ereignissen mit den meistgenutzten Eingaben und Presets. Alles lokal, keine Telemetrie."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recuentos totales de pulsaciones, movimiento, desplazamientos y eventos MIDI con las entradas y preajustes más usados. Todo local, sin telemetría."
-          }
-        },
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Painallusten, liikkeen, vierityksen ja MIDI-tapahtumien elinkaarilaskurit sekä eniten käytetyt syötteet ja esiasetukset. Kaikki paikallista, ei telemetriaa."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Compteurs globaux des appuis, mouvements, défilements et événements MIDI, avec les entrées et préréglages les plus utilisés. Tout est local, sans télémétrie."
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ספירות לכל החיים של לחיצות, תנועה, גלילות ואירועי MIDI, עם הקלטים והפריסטים הנפוצים ביותר. הכול מקומי, בלי טלמטריה."
-          }
-        },
-        "hu" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Élettartam-számlálók a lenyomásokról, mozgásról, görgetésről és MIDI-eseményekről, a leggyakrabban használt bemenetekkel és előbeállításokkal. Mind helyi, telemetria nélkül."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hitungan seumur hidup untuk penekanan, gerakan, gulir, dan peristiwa MIDI dengan input dan preset yang paling sering digunakan. Semua lokal, tanpa telemetri."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conteggi complessivi di pressioni, movimento, scorrimenti ed eventi MIDI con gli input e i preset più usati. Tutto locale, nessuna telemetria."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "押下、動き、スクロール、MIDIイベントの累計回数と、よく使う入力とプリセット。すべてローカルで、テレメトリはありません。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "누르기, 움직임, 스크롤, MIDI 이벤트의 누적 횟수와 가장 많이 쓴 입력 및 프리셋. 모두 로컬에 저장되며 원격 측정은 없습니다."
-          }
-        },
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tellere for hele tiden for trykk, bevegelse, rulling og MIDI-hendelser med mest brukte inndata og forhåndsinnstillinger. Alt lokalt, ingen telemetri."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tellingen over de hele levensduur van drukken, beweging, scrolacties en MIDI-gebeurtenissen met meestgebruikte ingangen en presets. Alles lokaal, geen telemetrie."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Liczba naciśnięć, ruchów, przewinięć i zdarzeń MIDI z całego okresu, z najczęściej używanymi wejściami i presetami. Wszystko lokalnie, bez telemetrii."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Contagens de todo o período de pressionamentos, movimento, rolagens e eventos MIDI, com as entradas e presets mais usados. Tudo local, sem telemetria."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Счётчики нажатий, движений, прокруток и событий MIDI за всё время с самыми используемыми входами и пресетами. Всё локально, без телеметрии."
-          }
-        },
-        "sk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Počty stlačení, pohybu, posúvania a udalostí MIDI za celý čas s najpoužívanejšími vstupmi a predvoľbami. Všetko lokálne, žiadna telemetria."
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Livstidsantal för tryck, rörelse, rullningar och MIDI-händelser med mest använda indata och förinställningar. Allt lokalt, ingen telemetri."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "จำนวนการกด การเคลื่อนที่ การเลื่อน และเหตุการณ์ MIDI ตลอดอายุการใช้งาน พร้อมอินพุตและพรีเซ็ตที่ใช้มากที่สุด ทั้งหมดอยู่ในเครื่อง ไม่มีการวัดและส่งข้อมูล"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Basışların, hareketin, kaydırmaların ve MIDI olaylarının yaşam boyu sayıları; en çok kullanılan girişler ve ön ayarlarla. Hepsi yerel, telemetri yok."
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Лічильники натискань, рухів, прокручувань і подій MIDI за весь час з найчастіше використовуваними входами й пресетами. Усе локально, без телеметрії."
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Số lần nhấn, chuyển động, cuộn và sự kiện MIDI trọn đời cùng các đầu vào và cài đặt sẵn dùng nhiều nhất. Tất cả đều cục bộ, không đo từ xa."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "按下、移动、滚动和 MIDI 事件的终生计数，以及最常用的输入和预设。全部在本地，无遥测。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "按下、移動、捲動和 MIDI 事件的累計次數，以及最常用的輸入和預設。全部在本機，沒有遙測。"
           }
         }
       }
@@ -787661,6 +787981,3846 @@
     },
     "−" : {
 
+    },
+    "Step %lld control" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عنصر تحكم الخطوة %lld"
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ovládací prvek kroku %lld"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Betjening i trin %lld"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Steuerelement von Schritt %lld"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Control del paso %lld"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vaiheen %lld säädin"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Commande de l’étape %lld"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הפקד של שלב %lld"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A(z) %lld. lépés vezérlője"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontrol langkah %lld"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controllo del passo %lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ステップ %lld のコントロール"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld단계 컨트롤"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontroll i trinn %lld"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bediening van stap %lld"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Element sterujący kroku %lld"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controle do passo %lld"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Элемент управления шага %lld"
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ovládací prvok kroku %lld"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reglage i steg %lld"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ตัวควบคุมของขั้นตอน %lld"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld. adımın kontrolü"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Елемент керування кроку %lld"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nút điều khiển của bước %lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "步骤 %lld 的控件"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "步驟 %lld 的控制項"
+          }
+        }
+      }
+    },
+    "How far" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إلى أي مدى"
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jak daleko"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hvor langt"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie weit"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hasta dónde"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kuinka pitkälle"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jusqu’où"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "עד כמה"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Milyen messze"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seberapa jauh"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quanto"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "どこまで"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "얼마나"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hvor langt"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoe ver"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jak daleko"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Até onde"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Насколько"
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ako ďaleko"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hur långt"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ไกลแค่ไหน"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ne kadar"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Наскільки"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mức đẩy"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "推多远"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "推多遠"
+          }
+        }
+      }
+    },
+    "How far the stick is tilted or the trigger pulled. A stick or trigger row pushes it at most this far." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إلى أي مدى تُمال العصا أو يُضغط الزناد. صف العصا أو الزناد يدفعه إلى هذا الحد على الأكثر."
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jak daleko se páčka nakloní nebo spoušť stiskne. Řádek páčky nebo spouště ji zatlačí nejvýše sem."
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hvor langt pinden vippes, eller aftrækkeren trykkes. En pind- eller aftrækkerrække skubber den højst så langt."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie weit der Stick geneigt oder der Trigger gezogen wird. Eine Stick- oder Trigger-Zeile drückt höchstens so weit."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hasta dónde se inclina el stick o se aprieta el gatillo. Una fila de stick o de gatillo lo empuja como mucho hasta ahí."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kuinka pitkälle sauvaa kallistetaan tai liipaisinta painetaan. Sauva- tai liipaisinrivi työntää sitä enintään näin pitkälle."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jusqu’où le stick est incliné ou la gâchette enfoncée. Une ligne de stick ou de gâchette pousse au plus jusque-là."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "עד כמה הסטיק מוטה או ההדק לחוץ. שורת סטיק או הדק דוחפת אותו לכל היותר עד כאן."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Milyen messzire dől a kar, vagy mennyire van lenyomva a ravasz. Egy kar- vagy ravaszsor legfeljebb eddig tolja."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seberapa jauh stik dimiringkan atau pelatuk ditekan. Baris stik atau pelatuk mendorongnya paling jauh sampai di sini."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quanto viene inclinata la levetta o premuto il grilletto. Una riga di levetta o di grilletto lo spinge al massimo fin qui."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スティックを倒す量、またはトリガーを引く量です。スティックやトリガーの行は、最大でここまで押します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "스틱을 얼마나 기울이거나 트리거를 얼마나 당기는지입니다. 스틱 또는 트리거 행은 최대 여기까지 밉니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hvor langt stikken vippes eller avtrekkeren trykkes. En stikke- eller avtrekkerrad skyver den høyst så langt."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoe ver de stick wordt gekanteld of de trigger wordt ingedrukt. Een stick- of triggerrij duwt hem hooguit zo ver."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jak daleko drążek jest wychylony lub spust wciśnięty. Wiersz drążka lub spustu wciska go najwyżej do tego miejsca."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Até onde o direcional analógico é inclinado ou o gatilho é pressionado. Uma linha de analógico ou de gatilho empurra no máximo até aqui."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Насколько наклонён стик или нажат триггер. Строка стика или триггера нажимает его не дальше этого значения."
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ako ďaleko sa páčka nakloní alebo spúšť stlačí. Riadok páčky alebo spúšte ju zatlačí najviac sem."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hur långt spaken lutas eller avtryckaren trycks in. En spak- eller avtryckarrad trycker den högst så långt."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ก้านถูกเอียงหรือไกถูกกดไกลแค่ไหน แถวของก้านหรือไกจะดันได้มากสุดเท่านี้"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çubuğun ne kadar eğildiği veya tetiğin ne kadar çekildiği. Bir çubuk veya tetik satırı onu en fazla bu kadar iter."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Наскільки нахилено стік або натиснуто тригер. Рядок стіка чи тригера натискає його не далі цього значення."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cần được nghiêng hoặc cò được bóp đến mức nào. Một hàng cần hoặc cò đẩy nó nhiều nhất đến mức này."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "摇杆倾斜或扳机按下的幅度。摇杆或扳机行最多把它推到这里。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "搖桿傾斜或扳機按下的幅度。搖桿或扳機列最多把它推到這裡。"
+          }
+        }
+      }
+    },
+    "This preset sends a virtual controller, which games read like one that is plugged in. A game that also reads your own controller sees both." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يرسل هذا الإعداد المسبق ذراع تحكم افتراضيًا تقرؤه الألعاب كذراع موصول. اللعبة التي تقرأ ذراعك الخاص أيضًا ترى الاثنين."
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tato předvolba odesílá virtuální ovladač, který hry čtou jako připojený. Hra, která čte i váš vlastní ovladač, vidí oba."
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Denne forudindstilling sender en virtuel controller, som spil læser som en, der er tilsluttet. Et spil, der også læser din egen controller, ser begge."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Preset sendet einen virtuellen Controller, den Spiele wie einen angeschlossenen lesen. Ein Spiel, das auch deinen eigenen Controller liest, sieht beide."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este preajuste envía un mando virtual, que los juegos leen como uno conectado. Un juego que también lea tu propio mando verá los dos."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tämä esiasetus lähettää virtuaalisen ohjaimen, jonka pelit lukevat kuin kytketyn ohjaimen. Peli, joka lukee myös omaa ohjaintasi, näkee molemmat."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce préréglage envoie une manette virtuelle, que les jeux lisent comme une manette branchée. Un jeu qui lit aussi votre propre manette voit les deux."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הפריסט הזה שולח שלט וירטואלי, שמשחקים קוראים כמו שלט מחובר. משחק שקורא גם את השלט שלכם רואה את שניהם."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ez az előbeállítás virtuális vezérlőt küld, amelyet a játékok úgy olvasnak, mint egy csatlakoztatottat. Az a játék, amely a saját vezérlődet is olvassa, mindkettőt látja."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preset ini mengirim pengontrol virtual, yang dibaca game seperti pengontrol yang terpasang. Game yang juga membaca pengontrol Anda sendiri melihat keduanya."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo preset invia un controller virtuale, che i giochi leggono come uno collegato. Un gioco che legge anche il tuo controller li vede entrambi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このプリセットは仮想コントローラを送ります。ゲームは接続されたコントローラと同じように読み取ります。自分のコントローラも読み取るゲームには両方が見えます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 프리셋은 가상 컨트롤러를 보내며, 게임은 이를 연결된 컨트롤러처럼 읽습니다. 사용자의 컨트롤러도 읽는 게임에는 둘 다 보입니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Denne forhåndsinnstillingen sender en virtuell kontroller, som spill leser som en som er koblet til. Et spill som også leser din egen kontroller, ser begge."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze preset stuurt een virtuele controller, die games lezen als een aangesloten controller. Een game die ook je eigen controller leest, ziet ze allebei."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ten preset wysyła wirtualny kontroler, który gry odczytują jak podłączony. Gra, która odczytuje też twój własny kontroler, widzi oba."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este preset envia um controle virtual, que os jogos leem como um controle conectado. Um jogo que também lê o seu próprio controle vê os dois."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Этот пресет отправляет виртуальный контроллер, который игры читают как подключённый. Игра, которая читает и ваш собственный контроллер, видит оба."
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Táto predvoľba odosiela virtuálny ovládač, ktorý hry čítajú ako pripojený. Hra, ktorá číta aj váš vlastný ovládač, vidí oba."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Den här förinställningen skickar en virtuell spelkontroll, som spel läser som en ansluten. Ett spel som också läser din egen spelkontroll ser båda."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "พรีเซ็ตนี้ส่งคอนโทรลเลอร์เสมือน ซึ่งเกมอ่านเหมือนคอนโทรลเลอร์ที่เสียบอยู่ เกมที่อ่านคอนโทรลเลอร์ของคุณเองด้วยจะเห็นทั้งสองตัว"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu ön ayar, oyunların takılı bir kumanda gibi okuduğu sanal bir kumanda gönderir. Kendi kumandanızı da okuyan bir oyun ikisini de görür."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Цей пресет надсилає віртуальний контролер, який ігри читають як під’єднаний. Гра, що читає і ваш власний контролер, бачить обидва."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cài đặt sẵn này gửi một bộ điều khiển ảo, được trò chơi đọc như một bộ điều khiển đã cắm. Trò chơi cũng đọc bộ điều khiển của chính bạn sẽ thấy cả hai."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此预设会发送一个虚拟控制器，游戏会像读取已接入的控制器一样读取它。同时读取你自己控制器的游戏会看到两个。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此預設會傳送一個虛擬控制器，遊戲會像讀取已接上的控制器一樣讀取它。同時讀取你自己控制器的遊戲會看到兩個。"
+          }
+        }
+      }
+    },
+    "Virtual Controller, a new output: InputConfig becomes a game controller that games read like one that is plugged in" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ذراع تحكم افتراضي، مخرج جديد: يصبح InputConfig ذراع ألعاب تقرؤه الألعاب كذراع موصول"
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Virtuální ovladač, nový výstup: InputConfig se stane herním ovladačem, který hry čtou jako připojený"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Virtuel controller, et nyt output: InputConfig bliver en spilcontroller, som spil læser som en, der er tilsluttet"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Virtueller Controller, ein neuer Ausgang: InputConfig wird zu einem Gamecontroller, den Spiele wie einen angeschlossenen lesen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mando virtual, una salida nueva: InputConfig se convierte en un mando que los juegos leen como uno conectado"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Virtuaalinen ohjain, uusi lähtö: InputConfigista tulee peliohjain, jonka pelit lukevat kuin kytketyn ohjaimen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manette virtuelle, une nouvelle sortie : InputConfig devient une manette que les jeux lisent comme une manette branchée"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "שלט וירטואלי, פלט חדש: InputConfig הופך לשלט משחק שמשחקים קוראים כמו שלט מחובר"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Virtuális vezérlő, új kimenet: az InputConfig játékvezérlővé válik, amelyet a játékok úgy olvasnak, mint egy csatlakoztatottat"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pengontrol virtual, keluaran baru: InputConfig menjadi pengontrol game yang dibaca game seperti pengontrol yang terpasang"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controller virtuale, una nuova uscita: InputConfig diventa un controller che i giochi leggono come uno collegato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仮想コントローラ、新しい出力: InputConfig が、接続されたコントローラと同じようにゲームに読み取られるゲームコントローラになります"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "가상 컨트롤러, 새로운 출력: InputConfig가 게임이 연결된 컨트롤러처럼 읽는 게임 컨트롤러가 됩니다"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Virtuell kontroller, en ny utgang: InputConfig blir en spillkontroller som spill leser som en som er koblet til"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Virtuele controller, een nieuwe uitvoer: InputConfig wordt een gamecontroller die games lezen als een aangesloten controller"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wirtualny kontroler, nowe wyjście: InputConfig staje się kontrolerem, który gry odczytują jak podłączony"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controle virtual, uma nova saída: o InputConfig vira um controle que os jogos leem como um controle conectado"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Виртуальный контроллер, новый выход: InputConfig становится игровым контроллером, который игры читают как подключённый"
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Virtuálny ovládač, nový výstup: InputConfig sa stane herným ovládačom, ktorý hry čítajú ako pripojený"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Virtuell spelkontroll, en ny utgång: InputConfig blir en spelkontroll som spel läser som en ansluten"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "คอนโทรลเลอร์เสมือน เอาต์พุตใหม่: InputConfig กลายเป็นคอนโทรลเลอร์เกมที่เกมอ่านเหมือนคอนโทรลเลอร์ที่เสียบอยู่"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sanal kumanda, yeni bir çıkış: InputConfig, oyunların takılı bir kumanda gibi okuduğu bir oyun kumandası olur"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Віртуальний контролер, новий вихід: InputConfig стає ігровим контролером, який ігри читають як під’єднаний"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bộ điều khiển ảo, một đầu ra mới: InputConfig trở thành tay cầm mà trò chơi đọc như một tay cầm đã cắm"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "虚拟控制器，新的输出：InputConfig 变成一个游戏控制器，游戏会像读取已接入的控制器一样读取它"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "虛擬控制器，新的輸出：InputConfig 變成一個遊戲控制器，遊戲會像讀取已接上的控制器一樣讀取它"
+          }
+        }
+      }
+    },
+    "Play controller games from a keyboard, switches, MIDI, your voice, or a controller the game does not read" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "العب ألعاب ذراع التحكم من لوحة مفاتيح أو مفاتيح تبديل أو MIDI أو بصوتك أو من ذراع لا تقرؤه اللعبة"
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hrajte hry pro ovladač z klávesnice, spínačů, MIDI, hlasem nebo z ovladače, který hra nečte"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spil controllerspil fra et tastatur, kontakter, MIDI, din stemme eller en controller, spillet ikke læser"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spiele Controller-Spiele mit Tastatur, Schaltern, MIDI, deiner Stimme oder einem Controller, den das Spiel nicht liest"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Juega a juegos de mando desde un teclado, pulsadores, MIDI, tu voz o un mando que el juego no lee"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pelaa ohjainpelejä näppäimistöllä, kytkimillä, MIDIllä, äänelläsi tai ohjaimella, jota peli ei lue"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jouez aux jeux à la manette depuis un clavier, des contacteurs, le MIDI, votre voix ou une manette que le jeu ne lit pas"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "שחקו במשחקי שלט ממקלדת, ממתגים, מ-MIDI, בקול שלכם או משלט שהמשחק לא קורא"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Játssz vezérlős játékokkal billentyűzetről, kapcsolókról, MIDI-ről, a hangoddal vagy olyan vezérlővel, amelyet a játék nem olvas"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mainkan game pengontrol dari papan ketik, sakelar, MIDI, suara Anda, atau pengontrol yang tidak dibaca game"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gioca ai giochi per controller da una tastiera, da sensori, dal MIDI, con la voce o da un controller che il gioco non legge"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キーボード、スイッチ、MIDI、声、またはゲームが読み取らないコントローラで、コントローラ用のゲームをプレイできます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "키보드, 스위치, MIDI, 음성 또는 게임이 읽지 않는 컨트롤러로 컨트롤러 게임을 플레이하세요"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spill kontrollerspill fra et tastatur, brytere, MIDI, stemmen din eller en kontroller spillet ikke leser"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speel controllergames met een toetsenbord, schakelaars, MIDI, je stem of een controller die de game niet leest"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Graj w gry na kontroler z klawiatury, przełączników, MIDI, głosem lub z kontrolera, którego gra nie odczytuje"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jogue jogos de controle com teclado, acionadores, MIDI, sua voz ou um controle que o jogo não lê"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Играйте в игры для контроллера с клавиатуры, переключателей, MIDI, голосом или с контроллера, который игра не читает"
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hrajte hry pre ovládač z klávesnice, spínačov, MIDI, hlasom alebo z ovládača, ktorý hra nečíta"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spela kontrollspel från ett tangentbord, brytare, MIDI, din röst eller en spelkontroll som spelet inte läser"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เล่นเกมที่ใช้คอนโทรลเลอร์จากแป้นพิมพ์ สวิตช์ MIDI เสียงของคุณ หรือคอนโทรลเลอร์ที่เกมไม่อ่าน"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kumanda oyunlarını klavyeden, anahtarlardan, MIDI ile, sesinizle veya oyunun okumadığı bir kumandadan oynayın"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Грайте в ігри для контролера з клавіатури, перемикачів, MIDI, голосом або з контролера, який гра не читає"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chơi trò chơi dùng tay cầm bằng bàn phím, công tắc, MIDI, giọng nói của bạn hoặc một tay cầm mà trò chơi không đọc"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用键盘、开关、MIDI、你的声音或游戏不读取的控制器来玩手柄游戏"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用鍵盤、開關、MIDI、你的聲音或遊戲不讀取的控制器來玩控制器遊戲"
+          }
+        }
+      }
+    },
+    "Virtual sticks and triggers follow what drives them, or hold a set amount such as 50% for a walk" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "العصي والزنادات الافتراضية تتبع ما يحركها، أو تثبت على مقدار محدد مثل 50% للمشي"
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Virtuální páčky a spouště sledují to, co je ovládá, nebo drží pevnou hodnotu, například 50% pro chůzi"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Virtuelle pinde og aftrækkere følger det, der styrer dem, eller holder en fast mængde som 50% til at gå"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Virtuelle Sticks und Trigger folgen dem, was sie antreibt, oder halten einen festen Wert wie 50% zum Gehen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los sticks y gatillos virtuales siguen a lo que los mueve, o mantienen una cantidad fija como 50% para caminar"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Virtuaaliset sauvat ja liipaisimet seuraavat sitä, mikä niitä ohjaa, tai pitävät kiinteän määrän, kuten 50% kävelyyn"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les sticks et gâchettes virtuels suivent ce qui les pilote, ou tiennent une valeur fixe comme 50% pour marcher"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "סטיקים והדקים וירטואליים עוקבים אחרי מה שמניע אותם, או מחזיקים כמות קבועה כמו 50% להליכה"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A virtuális karok és ravaszok követik azt, ami hajtja őket, vagy rögzített értéket tartanak, például 50% a sétához"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stik dan pelatuk virtual mengikuti apa yang menggerakkannya, atau menahan jumlah tetap seperti 50% untuk berjalan"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Levette e grilletti virtuali seguono ciò che li muove, oppure tengono un valore fisso come 50% per camminare"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仮想スティックとトリガーは動かす入力に追従し、歩き用の 50% のような一定量で保持することもできます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "가상 스틱과 트리거는 자신을 움직이는 입력을 따르거나, 걷기용 50%처럼 정해진 양을 유지합니다"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Virtuelle stikker og avtrekkere følger det som styrer dem, eller holder en fast mengde som 50% for å gå"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Virtuele sticks en triggers volgen wat ze aanstuurt, of houden een vaste waarde vast zoals 50% om te lopen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wirtualne drążki i spusty podążają za tym, co nimi steruje, albo trzymają stałą wartość, na przykład 50% do chodzenia"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analógicos e gatilhos virtuais seguem o que os move, ou mantêm um valor fixo como 50% para andar"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Виртуальные стики и триггеры следуют за тем, что ими управляет, или держат заданное значение, например 50% для ходьбы"
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Virtuálne páčky a spúšte sledujú to, čo ich ovláda, alebo držia pevnú hodnotu, napríklad 50% na chôdzu"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Virtuella spakar och avtryckare följer det som styr dem, eller håller en fast mängd som 50% för att gå"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ก้านและไกเสมือนเคลื่อนตามสิ่งที่ขับมัน หรือค้างไว้ที่ค่าคงที่ เช่น 50% สำหรับการเดิน"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sanal çubuklar ve tetikler onları süren şeyi izler veya yürümek için 50% gibi sabit bir miktarda tutulur"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Віртуальні стіки й тригери йдуть за тим, що ними керує, або тримають задане значення, наприклад 50% для ходьби"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cần và cò ảo đi theo thứ điều khiển chúng, hoặc giữ một mức cố định như 50% để đi bộ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "虚拟摇杆和扳机跟随驱动它们的输入，也可以保持固定幅度，例如用 50% 来行走"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "虛擬搖桿和扳機跟隨驅動它們的輸入，也可以保持固定幅度，例如用 50% 來行走"
+          }
+        }
+      }
+    },
+    "Macros can tap, hold and release the virtual controller, in steps or as text such as hold controller a" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يمكن لوحدات الماكرو النقر على ذراع التحكم الافتراضي وإبقاؤه مضغوطًا وتحريره، بخطوات أو كنص مثل hold controller a"
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Makra umí virtuální ovladač stisknout, podržet a uvolnit, v krocích nebo jako text, například hold controller a"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Makroer kan trykke, holde og slippe den virtuelle controller, i trin eller som tekst som hold controller a"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Makros können den virtuellen Controller antippen, halten und loslassen, in Schritten oder als Text wie hold controller a"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las macros pueden tocar, mantener y soltar el mando virtual, en pasos o como texto, por ejemplo hold controller a"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Makrot voivat napauttaa, pitää ja vapauttaa virtuaalista ohjainta, vaiheina tai tekstinä, kuten hold controller a"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les macros peuvent toucher, maintenir et relâcher la manette virtuelle, par étapes ou en texte comme hold controller a"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מאקרואים יכולים להקיש על השלט הווירטואלי, להחזיק ולשחרר אותו, בשלבים או כטקסט כמו hold controller a"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A makrók megnyomhatják, lenyomva tarthatják és elengedhetik a virtuális vezérlőt, lépésekben vagy szövegként, például hold controller a"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Makro dapat mengetuk, menahan, dan melepas pengontrol virtual, dalam langkah atau sebagai teks seperti hold controller a"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le macro possono toccare, tenere e rilasciare il controller virtuale, a passi o come testo, ad esempio hold controller a"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "マクロで仮想コントローラをタップ、ホールド、リリースできます。ステップでも、hold controller a のようなテキストでも書けます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "매크로가 가상 컨트롤러를 탭하고 누르고 놓을 수 있습니다. 단계로 또는 hold controller a 같은 텍스트로 작성합니다"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Makroer kan trykke, holde og slippe den virtuelle kontrolleren, i trinn eller som tekst som hold controller a"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macro's kunnen de virtuele controller aantikken, vasthouden en loslaten, in stappen of als tekst zoals hold controller a"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Makra mogą stuknąć, przytrzymać i zwolnić wirtualny kontroler, w krokach lub jako tekst, na przykład hold controller a"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macros podem tocar, segurar e soltar o controle virtual, em passos ou como texto, por exemplo hold controller a"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Макросы могут нажимать, удерживать и отпускать виртуальный контроллер, по шагам или текстом, например hold controller a"
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Makrá dokážu virtuálny ovládač stlačiť, podržať a uvoľniť, v krokoch alebo ako text, napríklad hold controller a"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Makron kan trycka, hålla och släppa den virtuella spelkontrollen, i steg eller som text som hold controller a"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "มาโครแตะ กดค้าง และปล่อยคอนโทรลเลอร์เสมือนได้ ทั้งแบบขั้นตอนหรือแบบข้อความ เช่น hold controller a"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Makrolar sanal kumandaya dokunabilir, basılı tutabilir ve bırakabilir, adımlarla veya hold controller a gibi metinle"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Макроси можуть натискати, утримувати й відпускати віртуальний контролер, кроками або текстом, наприклад hold controller a"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macro có thể chạm, giữ và nhả bộ điều khiển ảo, theo từng bước hoặc bằng văn bản như hold controller a"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "宏可以轻点、按住和松开虚拟控制器，可用步骤编写，也可写成 hold controller a 这样的文本"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "巨集可以點一下、按住和放開虛擬控制器，可用步驟編寫，也可寫成 hold controller a 這樣的文字"
+          }
+        }
+      }
+    },
+    "A controller's light bar color and brightness are remembered and return when it reconnects" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يُحفظ لون شريط الإضاءة في ذراع التحكم وسطوعه ويعودان عند إعادة الاتصال"
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Barva a jas světelného pruhu ovladače se pamatují a vrátí se po opětovném připojení"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Farven og lysstyrken på en controllers lysbjælke huskes og vender tilbage, når den tilsluttes igen"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Farbe und Helligkeit der Lichtleiste eines Controllers werden gemerkt und kehren beim erneuten Verbinden zurück"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El color y el brillo de la barra de luz de un mando se recuerdan y vuelven al reconectarlo"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ohjaimen valopalkin väri ja kirkkaus muistetaan, ja ne palaavat, kun ohjain yhdistetään uudelleen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La couleur et la luminosité de la barre lumineuse d’une manette sont mémorisées et reviennent à la reconnexion"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הצבע והבהירות של פס התאורה בשלט נזכרים וחוזרים כשהוא מתחבר מחדש"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A vezérlő fénysávjának színe és fényereje megjegyződik, és visszatér, amikor újra csatlakozik"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warna dan kecerahan bilah lampu pengontrol diingat dan kembali saat tersambung lagi"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Colore e luminosità della barra luminosa di un controller vengono ricordati e tornano alla riconnessione"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コントローラのライトバーの色と明るさを記憶し、再接続時に戻します"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "컨트롤러 라이트 바의 색상과 밝기를 기억하고 다시 연결하면 되돌립니다"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fargen og lysstyrken på lysstripen til en kontroller huskes og kommer tilbake når den kobles til igjen"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De kleur en helderheid van de lichtbalk van een controller worden onthouden en keren terug bij opnieuw verbinden"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kolor i jasność paska świetlnego kontrolera są zapamiętywane i wracają po ponownym połączeniu"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A cor e o brilho da barra de luz de um controle são lembrados e voltam quando ele reconecta"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Цвет и яркость световой панели контроллера запоминаются и возвращаются при повторном подключении"
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Farba a jas svetelného pruhu ovládača sa pamätajú a vrátia sa po opätovnom pripojení"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Färgen och ljusstyrkan på en spelkontrolls ljusrad koms ihåg och återkommer när den ansluts igen"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "สีและความสว่างของแถบไฟบนคอนโทรลเลอร์ถูกจำไว้และกลับมาเมื่อเชื่อมต่อใหม่"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir kumandanın ışık çubuğunun rengi ve parlaklığı hatırlanır ve yeniden bağlandığında geri gelir"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Колір і яскравість світлової панелі контролера запам’ятовуються й повертаються після повторного під’єднання"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Màu và độ sáng thanh đèn của bộ điều khiển được ghi nhớ và trở lại khi kết nối lại"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "控制器灯条的颜色和亮度会被记住，并在重新连接时恢复"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "控制器燈條的顏色和亮度會被記住，並在重新連接時恢復"
+          }
+        }
+      }
+    },
+    "Tilt a controller to steer or turn it to aim: motion rows move the virtual sticks" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أمِل ذراع التحكم للتوجيه أو أدِره للتصويب: صفوف الحركة تحرك العصي الافتراضية"
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nakloněním ovladače řiďte, otáčením miřte: řádky pohybu hýbou virtuálními páčkami"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vip en controller for at styre, eller drej den for at sigte: bevægelsesrækker flytter de virtuelle pinde"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neige einen Controller zum Lenken oder drehe ihn zum Zielen: Bewegungszeilen bewegen die virtuellen Sticks"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inclina un mando para girar o gíralo para apuntar: las filas de movimiento mueven los sticks virtuales"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kallista ohjainta ohjataksesi tai käännä sitä tähdätäksesi: liikerivit liikuttavat virtuaalisia sauvoja"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inclinez une manette pour diriger ou tournez-la pour viser : les lignes de mouvement déplacent les sticks virtuels"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הטו שלט כדי להיגות או סובבו אותו כדי לכוון: שורות תנועה מזיזות את הסטיקים הווירטואליים"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Döntsd meg a vezérlőt a kormányzáshoz, vagy forgasd a célzáshoz: a mozgássorok mozgatják a virtuális karokat"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Miringkan pengontrol untuk menyetir atau putar untuk membidik: baris gerakan menggerakkan stik virtual"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inclina un controller per sterzare o ruotalo per mirare: le righe di movimento muovono le levette virtuali"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コントローラを傾けて操舵、回して照準: モーションの行が仮想スティックを動かします"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "컨트롤러를 기울여 조향하거나 돌려서 조준하세요. 모션 행이 가상 스틱을 움직입니다"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vipp en kontroller for å styre, eller vri den for å sikte: bevegelsesrader flytter de virtuelle stikkene"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kantel een controller om te sturen of draai hem om te richten: bewegingsrijen bewegen de virtuele sticks"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przechyl kontroler, aby skręcać, albo obróć go, aby celować: wiersze ruchu poruszają wirtualnymi drążkami"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Incline um controle para dirigir ou gire-o para mirar: as linhas de movimento movem os analógicos virtuais"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Наклоняйте контроллер, чтобы рулить, или поворачивайте его, чтобы целиться: строки движения двигают виртуальные стики"
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Naklonením ovládača riaďte, otáčaním mierte: riadky pohybu hýbu virtuálnymi páčkami"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Luta en spelkontroll för att styra eller vrid den för att sikta: rörelserader flyttar de virtuella spakarna"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เอียงคอนโทรลเลอร์เพื่อบังคับเลี้ยว หรือหมุนเพื่อเล็ง: แถวการเคลื่อนไหวขยับก้านเสมือน"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yönlendirmek için kumandayı eğin, nişan almak için çevirin: hareket satırları sanal çubukları hareket ettirir"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нахиляйте контролер, щоб кермувати, або повертайте його, щоб цілитися: рядки руху рухають віртуальні стіки"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nghiêng tay cầm để lái hoặc xoay để ngắm: các hàng chuyển động di chuyển cần ảo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "倾斜控制器来转向，转动它来瞄准：运动行会移动虚拟摇杆"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "傾斜控制器來轉向，轉動它來瞄準：動態列會移動虛擬搖桿"
+          }
+        }
+      }
+    },
+    "New built-in preset: Virtual Controller" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إعداد مسبق مضمّن جديد: ذراع تحكم افتراضي"
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nová vestavěná předvolba: Virtuální ovladač"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ny indbygget forudindstilling: Virtuel controller"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neues integriertes Preset: Virtueller Controller"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuevo preajuste integrado: Mando virtual"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uusi sisäänrakennettu esiasetus: Virtuaalinen ohjain"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nouveau préréglage intégré : Manette virtuelle"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "פריסט מובנה חדש: שלט וירטואלי"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Új beépített előbeállítás: Virtuális vezérlő"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preset bawaan baru: Pengontrol virtual"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuovo preset integrato: Controller virtuale"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新しい内蔵プリセット: 仮想コントローラ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "새로운 내장 프리셋: 가상 컨트롤러"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ny innebygd forhåndsinnstilling: Virtuell kontroller"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nieuwe ingebouwde preset: Virtuele controller"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nowy wbudowany preset: Wirtualny kontroler"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Novo preset integrado: Controle virtual"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Новый встроенный пресет: Виртуальный контроллер"
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nová vstavaná predvoľba: Virtuálny ovládač"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ny inbyggd förinställning: Virtuell spelkontroll"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "พรีเซ็ตในตัวใหม่: คอนโทรลเลอร์เสมือน"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yeni yerleşik ön ayar: Sanal kumanda"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Новий вбудований пресет: Віртуальний контролер"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cài đặt sẵn tích hợp mới: Bộ điều khiển ảo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新的内建预设：虚拟控制器"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新的內建預設：虛擬控制器"
+          }
+        }
+      }
+    },
+    "A game controller made in software that games read like a real one. Play controller games from a keyboard, switches, MIDI or your voice." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ذراع ألعاب مصنوع برمجيًا تقرؤه الألعاب كذراع حقيقي. العب ألعاب ذراع التحكم من لوحة مفاتيح أو مفاتيح تبديل أو MIDI أو بصوتك."
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Softwarový herní ovladač, který hry čtou jako skutečný. Hrajte hry pro ovladač z klávesnice, spínačů, MIDI nebo hlasem."
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En spilcontroller lavet i software, som spil læser som en rigtig. Spil controllerspil fra et tastatur, kontakter, MIDI eller din stemme."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Gamecontroller in Software, den Spiele wie einen echten lesen. Spiele Controller-Spiele mit Tastatur, Schaltern, MIDI oder deiner Stimme."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un mando de juego hecho por software que los juegos leen como uno real. Juega a juegos de mando desde un teclado, pulsadores, MIDI o tu voz."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ohjelmistolla tehty peliohjain, jonka pelit lukevat kuin oikean. Pelaa ohjainpelejä näppäimistöllä, kytkimillä, MIDIllä tai äänelläsi."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une manette de jeu logicielle que les jeux lisent comme une vraie. Jouez aux jeux à la manette depuis un clavier, des contacteurs, le MIDI ou votre voix."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "שלט משחק שנעשה בתוכנה, שמשחקים קוראים כמו שלט אמיתי. שחקו במשחקי שלט ממקלדת, ממתגים, מ-MIDI או בקול שלכם."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Szoftverben készült játékvezérlő, amelyet a játékok úgy olvasnak, mint egy igazit. Játssz vezérlős játékokkal billentyűzetről, kapcsolókról, MIDI-ről vagy a hangoddal."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pengontrol game yang dibuat dalam perangkat lunak dan dibaca game seperti pengontrol asli. Mainkan game pengontrol dari papan ketik, sakelar, MIDI, atau suara Anda."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un controller di gioco software che i giochi leggono come uno vero. Gioca ai giochi per controller da una tastiera, da sensori, dal MIDI o con la voce."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ソフトウェアで作られたゲームコントローラで、ゲームは本物と同じように読み取ります。キーボード、スイッチ、MIDI、声でコントローラ用のゲームをプレイできます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "소프트웨어로 만든 게임 컨트롤러로, 게임은 이를 실제 컨트롤러처럼 읽습니다. 키보드, 스위치, MIDI 또는 음성으로 컨트롤러 게임을 플레이하세요."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En spillkontroller laget i programvare, som spill leser som en ekte. Spill kontrollerspill fra et tastatur, brytere, MIDI eller stemmen din."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Een gamecontroller in software die games lezen als een echte. Speel controllergames met een toetsenbord, schakelaars, MIDI of je stem."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Programowy kontroler do gier, który gry odczytują jak prawdziwy. Graj w gry na kontroler z klawiatury, przełączników, MIDI lub głosem."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um controle de jogo feito em software que os jogos leem como um de verdade. Jogue jogos de controle com teclado, acionadores, MIDI ou sua voz."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Программный игровой контроллер, который игры читают как настоящий. Играйте в игры для контроллера с клавиатуры, переключателей, MIDI или голосом."
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Softvérový herný ovládač, ktorý hry čítajú ako skutočný. Hrajte hry pre ovládač z klávesnice, spínačov, MIDI alebo hlasom."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En spelkontroll gjord i programvara som spel läser som en riktig. Spela kontrollspel från ett tangentbord, brytare, MIDI eller din röst."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "คอนโทรลเลอร์เกมที่สร้างด้วยซอฟต์แวร์ ซึ่งเกมอ่านเหมือนของจริง เล่นเกมที่ใช้คอนโทรลเลอร์จากแป้นพิมพ์ สวิตช์ MIDI หรือเสียงของคุณ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oyunların gerçeği gibi okuduğu, yazılımla yapılmış bir oyun kumandası. Kumanda oyunlarını klavyeden, anahtarlardan, MIDI ile veya sesinizle oynayın."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Програмний ігровий контролер, який ігри читають як справжній. Грайте в ігри для контролера з клавіатури, перемикачів, MIDI або голосом."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Một tay cầm chơi game làm bằng phần mềm mà trò chơi đọc như tay cầm thật. Chơi trò chơi dùng tay cầm bằng bàn phím, công tắc, MIDI hoặc giọng nói của bạn."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用软件做成的游戏控制器，游戏会像读取真实控制器一样读取它。用键盘、开关、MIDI 或你的声音来玩手柄游戏。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用軟體做成的遊戲控制器，遊戲會像讀取真實控制器一樣讀取它。用鍵盤、開關、MIDI 或你的聲音來玩控制器遊戲。"
+          }
+        }
+      }
+    },
+    "A row can press a control on a game controller that InputConfig makes in software: a button, the D-pad, a stick or a trigger. macOS lists it like one that is plugged in, so a game that only takes a controller can be played from a keyboard, switches, a MIDI pad, your voice, or a controller the game does not read. Sticks and triggers follow a stick, a knob or the controller's tilt, or hold a set amount from a key. Macros can tap, hold and release its controls. A game that also reads your own controller sees both." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يمكن لصف أن يضغط عنصرًا في ذراع ألعاب يصنعه InputConfig برمجيًا: زرًا أو لوحة الاتجاهات أو عصا أو زنادًا. يدرجه macOS كذراع موصول، فيمكن لعب لعبة لا تقبل إلا ذراع تحكم من لوحة مفاتيح أو مفاتيح تبديل أو لوحة MIDI أو بصوتك أو من ذراع لا تقرؤه اللعبة. العصي والزنادات تتبع عصا أو مقبضًا أو إمالة ذراع التحكم، أو تثبت على مقدار محدد من مفتاح. يمكن لوحدات الماكرو النقر على عناصره وإبقاؤها مضغوطة وتحريرها. اللعبة التي تقرأ ذراعك الخاص أيضًا ترى الاثنين."
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Řádek může stisknout prvek na herním ovladači, který InputConfig vytvoří softwarově: tlačítko, směrový kříž, páčku nebo spoušť. macOS jej uvádí jako připojený, takže hru, která přijímá jen ovladač, lze hrát z klávesnice, spínačů, MIDI padu, hlasem nebo z ovladače, který hra nečte. Páčky a spouště sledují páčku, knoflík nebo náklon ovladače, nebo drží pevnou hodnotu z klávesy. Makra umí jeho prvky stisknout, podržet a uvolnit. Hra, která čte i váš vlastní ovladač, vidí oba."
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En række kan trykke en betjening på en spilcontroller, som InputConfig laver i software: en knap, D-pad, en pind eller en aftrækker. macOS viser den som en, der er tilsluttet, så et spil, der kun tager en controller, kan spilles fra et tastatur, kontakter, en MIDI-pad, din stemme eller en controller, spillet ikke læser. Pinde og aftrækkere følger en pind, en knap eller controllerens hældning, eller holder en fast mængde fra en tast. Makroer kan trykke, holde og slippe dens betjeninger. Et spil, der også læser din egen controller, ser begge."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Zeile kann ein Steuerelement an einem Gamecontroller drücken, den InputConfig in Software erzeugt: eine Taste, das Steuerkreuz, einen Stick oder einen Trigger. macOS führt ihn wie einen angeschlossenen, sodass ein Spiel, das nur einen Controller annimmt, mit Tastatur, Schaltern, einem MIDI-Pad, deiner Stimme oder einem Controller gespielt werden kann, den das Spiel nicht liest. Sticks und Trigger folgen einem Stick, einem Regler oder der Neigung des Controllers, oder halten einen festen Wert von einer Taste. Makros können seine Steuerelemente antippen, halten und loslassen. Ein Spiel, das auch deinen eigenen Controller liest, sieht beide."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una fila puede pulsar un control de un mando de juego que InputConfig crea por software: un botón, la cruceta, un stick o un gatillo. macOS lo lista como uno conectado, así que un juego que solo acepta mando se puede jugar desde un teclado, pulsadores, un pad MIDI, tu voz o un mando que el juego no lee. Los sticks y gatillos siguen a un stick, un potenciómetro o la inclinación del mando, o mantienen una cantidad fija desde una tecla. Las macros pueden tocar, mantener y soltar sus controles. Un juego que también lea tu propio mando verá los dos."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rivi voi painaa säädintä peliohjaimessa, jonka InputConfig tekee ohjelmistolla: painiketta, ristiohjainta, sauvaa tai liipaisinta. macOS näyttää sen kuin kytketyn ohjaimen, joten peliä, joka hyväksyy vain ohjaimen, voi pelata näppäimistöllä, kytkimillä, MIDI-padilla, äänelläsi tai ohjaimella, jota peli ei lue. Sauvat ja liipaisimet seuraavat sauvaa, säädintä tai ohjaimen kallistusta, tai pitävät kiinteän määrän näppäimestä. Makrot voivat napauttaa, pitää ja vapauttaa sen säätimiä. Peli, joka lukee myös omaa ohjaintasi, näkee molemmat."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une ligne peut presser une commande sur une manette de jeu qu’InputConfig crée par logiciel : un bouton, la croix directionnelle, un stick ou une gâchette. macOS la liste comme une manette branchée : un jeu qui n’accepte qu’une manette peut donc se jouer depuis un clavier, des contacteurs, un pad MIDI, votre voix ou une manette que le jeu ne lit pas. Les sticks et gâchettes suivent un stick, un potentiomètre ou l’inclinaison de la manette, ou tiennent une valeur fixe depuis une touche. Les macros peuvent toucher, maintenir et relâcher ses commandes. Un jeu qui lit aussi votre propre manette voit les deux."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "שורה יכולה ללחוץ על פקד בשלט משחק ש-InputConfig יוצר בתוכנה: כפתור, צלב הכיוונים, סטיק או הדק. macOS מציג אותו כמו שלט מחובר, כך שמשחק שמקבל רק שלט אפשר לשחק ממקלדת, ממתגים, מפד MIDI, בקול שלכם או משלט שהמשחק לא קורא. סטיקים והדקים עוקבים אחרי סטיק, כפתור סיבוב או הטיית השלט, או מחזיקים כמות קבועה ממקש. מאקרואים יכולים להקיש על הפקדים שלו, להחזיק ולשחרר אותם. משחק שקורא גם את השלט שלכם רואה את שניהם."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Egy sor megnyomhat egy vezérlőt azon a játékvezérlőn, amelyet az InputConfig szoftverben hoz létre: egy gombot, a D-padot, egy kart vagy egy ravaszt. A macOS úgy listázza, mint egy csatlakoztatottat, így a csak vezérlőt elfogadó játék játszható billentyűzetről, kapcsolókról, MIDI-padról, a hangoddal vagy olyan vezérlőről, amelyet a játék nem olvas. A karok és ravaszok egy kart, egy gombot vagy a vezérlő dőlését követik, vagy rögzített értéket tartanak egy billentyűről. A makrók megnyomhatják, lenyomva tarthatják és elengedhetik a vezérlőit. Az a játék, amely a saját vezérlődet is olvassa, mindkettőt látja."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sebuah baris dapat menekan kontrol pada pengontrol game yang dibuat InputConfig dalam perangkat lunak: tombol, D-pad, stik, atau pelatuk. macOS mencantumkannya seperti pengontrol yang terpasang, sehingga game yang hanya menerima pengontrol dapat dimainkan dari papan ketik, sakelar, pad MIDI, suara Anda, atau pengontrol yang tidak dibaca game. Stik dan pelatuk mengikuti stik, kenop, atau kemiringan pengontrol, atau menahan jumlah tetap dari sebuah tombol. Makro dapat mengetuk, menahan, dan melepas kontrolnya. Game yang juga membaca pengontrol Anda sendiri melihat keduanya."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una riga può premere un controllo su un controller di gioco che InputConfig crea via software: un pulsante, la croce direzionale, una levetta o un grilletto. macOS lo elenca come uno collegato, quindi un gioco che accetta solo un controller si può giocare da una tastiera, da sensori, da un pad MIDI, con la voce o da un controller che il gioco non legge. Levette e grilletti seguono una levetta, una manopola o l’inclinazione del controller, oppure tengono un valore fisso da un tasto. Le macro possono toccare, tenere e rilasciare i suoi controlli. Un gioco che legge anche il tuo controller li vede entrambi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "行は、InputConfig がソフトウェアで作るゲームコントローラのコントロールを押せます。ボタン、十字キー、スティック、トリガーです。macOS は接続されたコントローラと同じように一覧に表示するため、コントローラしか受け付けないゲームを、キーボード、スイッチ、MIDI パッド、声、またはゲームが読み取らないコントローラでプレイできます。スティックとトリガーは、スティック、ノブ、コントローラの傾きに追従するか、キーから一定量で保持されます。マクロでコントロールをタップ、ホールド、リリースできます。自分のコントローラも読み取るゲームには両方が見えます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "행은 InputConfig가 소프트웨어로 만드는 게임 컨트롤러의 컨트롤을 누를 수 있습니다. 버튼, D패드, 스틱 또는 트리거입니다. macOS가 이를 연결된 컨트롤러처럼 나열하므로, 컨트롤러만 받는 게임을 키보드, 스위치, MIDI 패드, 음성 또는 게임이 읽지 않는 컨트롤러로 플레이할 수 있습니다. 스틱과 트리거는 스틱, 노브 또는 컨트롤러의 기울기를 따르거나, 키로 정해진 양을 유지합니다. 매크로는 그 컨트롤을 탭하고 누르고 놓을 수 있습니다. 사용자의 컨트롤러도 읽는 게임에는 둘 다 보입니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En rad kan trykke en kontroll på en spillkontroller som InputConfig lager i programvare: en knapp, D-pad, en stikke eller en avtrekker. macOS viser den som en som er koblet til, så et spill som bare tar en kontroller, kan spilles fra et tastatur, brytere, en MIDI-pad, stemmen din eller en kontroller spillet ikke leser. Stikker og avtrekkere følger en stikke, en knott eller helningen på kontrolleren, eller holder en fast mengde fra en tast. Makroer kan trykke, holde og slippe kontrollene. Et spill som også leser din egen kontroller, ser begge."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Een rij kan een bediening indrukken op een gamecontroller die InputConfig in software maakt: een knop, de D-pad, een stick of een trigger. macOS toont hem als een aangesloten controller, zodat een game die alleen een controller accepteert te spelen is met een toetsenbord, schakelaars, een MIDI-pad, je stem of een controller die de game niet leest. Sticks en triggers volgen een stick, een knop of de kanteling van de controller, of houden een vaste waarde vast vanaf een toets. Macro's kunnen de bedieningen aantikken, vasthouden en loslaten. Een game die ook je eigen controller leest, ziet ze allebei."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wiersz może nacisnąć element na kontrolerze do gier, który InputConfig tworzy programowo: przycisk, krzyżak, drążek lub spust. macOS pokazuje go jak podłączony, więc w grę, która przyjmuje tylko kontroler, można grać z klawiatury, przełączników, pada MIDI, głosem lub z kontrolera, którego gra nie odczytuje. Drążki i spusty podążają za drążkiem, pokrętłem lub przechyłem kontrolera albo trzymają stałą wartość z klawisza. Makra mogą stuknąć, przytrzymać i zwolnić jego elementy. Gra, która odczytuje też twój własny kontroler, widzi oba."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uma linha pode pressionar um controle em um controle de jogo que o InputConfig cria em software: um botão, o direcional, um analógico ou um gatilho. O macOS o lista como um controle conectado, então um jogo que só aceita controle pode ser jogado com teclado, acionadores, um pad MIDI, sua voz ou um controle que o jogo não lê. Analógicos e gatilhos seguem um analógico, um botão giratório ou a inclinação do controle, ou mantêm um valor fixo a partir de uma tecla. Macros podem tocar, segurar e soltar os controles dele. Um jogo que também lê o seu próprio controle vê os dois."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Строка может нажать элемент на игровом контроллере, который InputConfig создаёт программно: кнопку, крестовину, стик или триггер. macOS показывает его как подключённый, поэтому в игру, которая принимает только контроллер, можно играть с клавиатуры, переключателей, MIDI-пэда, голосом или с контроллера, который игра не читает. Стики и триггеры следуют за стиком, ручкой или наклоном контроллера либо держат заданное значение от клавиши. Макросы могут нажимать, удерживать и отпускать его элементы. Игра, которая читает и ваш собственный контроллер, видит оба."
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Riadok môže stlačiť prvok na hernom ovládači, ktorý InputConfig vytvorí softvérovo: tlačidlo, smerový kríž, páčku alebo spúšť. macOS ho uvádza ako pripojený, takže hru, ktorá prijíma iba ovládač, možno hrať z klávesnice, spínačov, MIDI padu, hlasom alebo z ovládača, ktorý hra nečíta. Páčky a spúšte sledujú páčku, gombík alebo náklon ovládača, alebo držia pevnú hodnotu z klávesu. Makrá dokážu jeho prvky stlačiť, podržať a uvoľniť. Hra, ktorá číta aj váš vlastný ovládač, vidí oba."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En rad kan trycka ett reglage på en spelkontroll som InputConfig gör i programvara: en knapp, styrkorset, en spak eller en avtryckare. macOS listar den som en ansluten, så ett spel som bara tar en spelkontroll kan spelas från ett tangentbord, brytare, en MIDI-pad, din röst eller en spelkontroll som spelet inte läser. Spakar och avtryckare följer en spak, en ratt eller spelkontrollens lutning, eller håller en fast mängd från en tangent. Makron kan trycka, hålla och släppa dess reglage. Ett spel som också läser din egen spelkontroll ser båda."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "แถวหนึ่งกดตัวควบคุมบนคอนโทรลเลอร์เกมที่ InputConfig สร้างด้วยซอฟต์แวร์ได้: ปุ่ม D-pad ก้าน หรือไก macOS แสดงมันเหมือนคอนโทรลเลอร์ที่เสียบอยู่ เกมที่รับเฉพาะคอนโทรลเลอร์จึงเล่นได้จากแป้นพิมพ์ สวิตช์ แพด MIDI เสียงของคุณ หรือคอนโทรลเลอร์ที่เกมไม่อ่าน ก้านและไกเคลื่อนตามก้าน ปุ่มหมุน หรือการเอียงของคอนโทรลเลอร์ หรือค้างไว้ที่ค่าคงที่จากปุ่ม มาโครแตะ กดค้าง และปล่อยตัวควบคุมของมันได้ เกมที่อ่านคอนโทรลเลอร์ของคุณเองด้วยจะเห็นทั้งสองตัว"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir satır, InputConfig'in yazılımla oluşturduğu bir oyun kumandasındaki bir kontrole basabilir: bir düğme, yön tuşları, bir çubuk veya bir tetik. macOS onu takılı bir kumanda gibi listeler; böylece yalnızca kumanda kabul eden bir oyun klavyeden, anahtarlardan, bir MIDI pedinden, sesinizle veya oyunun okumadığı bir kumandadan oynanabilir. Çubuklar ve tetikler bir çubuğu, bir düğmeyi veya kumandanın eğimini izler ya da bir tuştan sabit bir miktarda tutulur. Makrolar kontrollerine dokunabilir, onları basılı tutabilir ve bırakabilir. Kendi kumandanızı da okuyan bir oyun ikisini de görür."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Рядок може натиснути елемент на ігровому контролері, який InputConfig створює програмно: кнопку, хрестовину, стік або тригер. macOS показує його як під’єднаний, тож у гру, яка приймає лише контролер, можна грати з клавіатури, перемикачів, MIDI-педа, голосом або з контролера, який гра не читає. Стіки й тригери йдуть за стіком, ручкою чи нахилом контролера або тримають задане значення від клавіші. Макроси можуть натискати, утримувати й відпускати його елементи. Гра, що читає і ваш власний контролер, бачить обидва."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Một hàng có thể nhấn một nút trên tay cầm chơi game mà InputConfig tạo bằng phần mềm: một nút bấm, D-pad, một cần hoặc một cò. macOS liệt kê nó như một tay cầm đã cắm, nên trò chơi chỉ nhận tay cầm có thể chơi bằng bàn phím, công tắc, pad MIDI, giọng nói của bạn hoặc một tay cầm mà trò chơi không đọc. Cần và cò đi theo một cần, một núm hoặc độ nghiêng của tay cầm, hoặc giữ một mức cố định từ một phím. Macro có thể chạm, giữ và nhả các nút của nó. Trò chơi cũng đọc bộ điều khiển của chính bạn sẽ thấy cả hai."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一行可以按下 InputConfig 用软件做成的游戏控制器上的控件：按钮、方向键、摇杆或扳机。macOS 会像列出已接入的控制器一样列出它，因此只接受控制器的游戏可以用键盘、开关、MIDI 打击垫、你的声音或游戏不读取的控制器来玩。摇杆和扳机跟随摇杆、旋钮或控制器的倾斜，也可以由按键保持固定幅度。宏可以轻点、按住和松开它的控件。同时读取你自己控制器的游戏会看到两个。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一列可以按下 InputConfig 用軟體做成的遊戲控制器上的控制項：按鈕、方向鍵、搖桿或扳機。macOS 會像列出已接上的控制器一樣列出它，因此只接受控制器的遊戲可以用鍵盤、開關、MIDI 打擊墊、你的聲音或遊戲不讀取的控制器來玩。搖桿和扳機跟隨搖桿、旋鈕或控制器的傾斜，也可以由按鍵保持固定幅度。巨集可以點一下、按住和放開它的控制項。同時讀取你自己控制器的遊戲會看到兩個。"
+          }
+        }
+      }
+    },
+    "The keys in this preset also do their own actions on the Mac." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مفاتيح هذا الإعداد المسبق تنفّذ إجراءاتها الأصلية على Mac أيضًا."
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klávesy v této předvolbě provádějí na Macu i své vlastní akce."
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tasterne i denne forudindstilling udfører også deres egne handlinger på Mac."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Tasten in diesem Preset führen auf dem Mac auch ihre eigenen Aktionen aus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las teclas de este preajuste también hacen sus propias acciones en el Mac."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tämän esiasetuksen näppäimet tekevät Macissa myös omat toimintonsa."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les touches de ce préréglage effectuent aussi leurs propres actions sur le Mac."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "המקשים בפריסט הזה מבצעים גם את הפעולות שלהם עצמם ב-Mac."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Az előbeállítás billentyűi a Macen a saját műveletüket is elvégzik."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tombol-tombol di preset ini juga menjalankan tindakan aslinya di Mac."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I tasti di questo preset eseguono anche le proprie azioni sul Mac."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このプリセットのキーは、Mac 上でキー本来の動作も行います。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 프리셋의 키는 Mac에서 키 본래 동작도 수행합니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tastene i denne forhåndsinnstillingen utfører også sine egne handlinger på Mac."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De toetsen in deze preset voeren op de Mac ook hun eigen acties uit."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klawisze w tym presecie wykonują na Macu także swoje własne akcje."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As teclas deste preset também fazem suas próprias ações no Mac."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Клавиши в этом пресете выполняют на Mac и свои собственные действия."
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klávesy v tejto predvoľbe vykonávajú na Macu aj svoje vlastné akcie."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tangenterna i den här förinställningen utför också sina egna åtgärder på Mac."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ปุ่มในพรีเซ็ตนี้ยังทำงานเดิมของมันบน Mac ด้วย"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu ön ayardaki tuşlar Mac’te kendi işlemlerini de yapar."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Клавіші в цьому пресеті виконують на Mac і свої власні дії."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Các phím trong cài đặt sẵn này cũng thực hiện hành động gốc của chúng trên Mac."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此预设中的按键在 Mac 上也会执行按键本身的操作。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此預設中的按鍵在 Mac 上也會執行按鍵本身的動作。"
+          }
+        }
+      }
+    },
+    "This preset blocks the own action of some keys while it runs, so they do not also type." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يحظر هذا الإعداد المسبق الإجراء الأصلي لبعض المفاتيح أثناء تشغيله، فلا تكتب أيضًا."
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tato předvolba za běhu blokuje vlastní akci některých kláves, takže zároveň nepíší."
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Denne forudindstilling blokerer nogle tasters egen handling, mens den kører, så de ikke også skriver."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Preset blockiert, solange es läuft, die eigene Aktion einiger Tasten, sodass sie nicht zusätzlich tippen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este preajuste bloquea la acción propia de algunas teclas mientras está activo, así que no escriben también."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tämä esiasetus estää käynnissä ollessaan joidenkin näppäinten oman toiminnon, joten ne eivät myös kirjoita."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce préréglage bloque l’action propre de certaines touches tant qu’il est actif, donc elles ne tapent pas aussi."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הפריסט הזה חוסם את הפעולה של חלק מהמקשים עצמם כל עוד הוא פועל, ולכן הם לא מקלידים גם."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ez az előbeállítás futás közben letiltja néhány billentyű saját műveletét, így azok nem gépelnek is."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preset ini memblokir tindakan asli beberapa tombol selama berjalan, sehingga tombol itu tidak ikut mengetik."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo preset blocca l’azione propria di alcuni tasti mentre è attivo, quindi non scrivono anche."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このプリセットは実行中、一部のキー本来の動作をブロックするため、それらのキーでは入力されません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 프리셋은 실행되는 동안 일부 키의 본래 동작을 차단하므로 그 키로는 입력되지 않습니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Denne forhåndsinnstillingen blokkerer noen tasters egen handling mens den kjører, så de ikke også skriver."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze preset blokkeert de eigen actie van sommige toetsen zolang hij actief is, dus ze typen niet ook."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ten preset podczas działania blokuje własną akcję niektórych klawiszy, więc nie wpisują one także znaków."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este preset bloqueia a ação própria de algumas teclas enquanto está ativo, então elas não digitam também."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Этот пресет во время работы блокирует собственное действие некоторых клавиш, поэтому они не печатают."
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Táto predvoľba počas behu blokuje vlastnú akciu niektorých klávesov, takže zároveň nepíšu."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Den här förinställningen blockerar vissa tangenters egen åtgärd medan den körs, så de skriver inte också."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "พรีเซ็ตนี้บล็อกการทำงานเดิมของบางปุ่มขณะทำงาน ปุ่มเหล่านั้นจึงไม่พิมพ์ด้วย"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu ön ayar çalışırken bazı tuşların kendi işlemini engeller, böylece ayrıca yazmazlar."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Цей пресет під час роботи блокує власну дію деяких клавіш, тому вони не друкують."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cài đặt sẵn này chặn hành động gốc của một số phím khi đang chạy, nên chúng không gõ thêm."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此预设运行时会阻止部分按键本身的操作，所以它们不会同时输入。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此預設執行時會阻擋部分按鍵本身的動作，所以它們不會同時輸入。"
+          }
+        }
+      }
+    },
+    "%@ gives the keyboard back at a press." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ يعيد لوحة المفاتيح بضغطة واحدة."
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ vrátí klávesnici jedním stisknutím."
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ giver tastaturet tilbage med et tryk."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ gibt die Tastatur mit einem Druck zurück."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ devuelve el teclado con una pulsación."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ palauttaa näppäimistön yhdellä painalluksella."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ rend le clavier d’un appui."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ מחזיר את המקלדת בלחיצה אחת."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ egy lenyomással visszaadja a billentyűzetet."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ mengembalikan papan ketik dengan sekali tekan."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ restituisce la tastiera con una pressione."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ をひと押しするとキーボードが戻ります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: 한 번 누르면 키보드를 돌려줍니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ gir tastaturet tilbake med ett trykk."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ geeft het toetsenbord met één druk terug."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ oddaje klawiaturę jednym naciśnięciem."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ devolve o teclado com um toque."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ возвращает клавиатуру одним нажатием."
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ vráti klávesnicu jedným stlačením."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ger tangentbordet tillbaka med ett tryck."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ คืนแป้นพิมพ์ได้ด้วยการกดครั้งเดียว"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ klavyeyi tek basışla geri verir."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ повертає клавіатуру одним натисканням."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ trả lại bàn phím chỉ bằng một lần nhấn."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按一下 %@ 即可把键盘交还。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按一下 %@ 即可把鍵盤交還。"
+          }
+        }
+      }
+    },
+    "Add a pause key" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إضافة مفتاح إيقاف مؤقت"
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Přidat klávesu pozastavení"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tilføj en pausetast"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausentaste hinzufügen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir una tecla de pausa"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lisää taukonäppäin"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter une touche de pause"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הוספת מקש השהיה"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Szünet billentyű hozzáadása"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tambah tombol jeda"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiungi un tasto di pausa"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一時停止キーを追加"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "일시 정지 키 추가"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Legg til en pausetast"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pauzetoets toevoegen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodaj klawisz pauzy"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adicionar uma tecla de pausa"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Добавить клавишу паузы"
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pridať kláves pozastavenia"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lägg till en paustangent"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เพิ่มปุ่มหยุดชั่วคราว"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duraklatma tuşu ekle"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Додати клавішу паузи"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thêm phím tạm dừng"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加暂停键"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加入暫停鍵"
+          }
+        }
+      }
+    },
+    "Adds a row on %@ with Pause / Resume Outputs: a press gives the keyboard back to the Mac, and another carries on." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يضيف صفًا على %@ مع «إيقاف / استئناف المخرجات مؤقتًا»: ضغطة تعيد لوحة المفاتيح إلى Mac، وضغطة أخرى تتابع."
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Přidá řádek na %@ s akcí Pozastavit / Obnovit výstupy: stisknutí vrátí klávesnici Macu a další pokračuje."
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tilføjer en række på %@ med Sæt outputs på pause / genoptag: et tryk giver tastaturet tilbage til Mac, og et til fortsætter."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fügt eine Zeile auf %@ mit Ausgaben pausieren / fortsetzen hinzu: Ein Druck gibt die Tastatur an den Mac zurück, ein weiterer macht weiter."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añade una fila en %@ con Pausar / Reanudar salidas: una pulsación devuelve el teclado al Mac y otra continúa."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lisää näppäimelle %@ rivin, jolla on Keskeytä / Jatka ulostuloja: painallus palauttaa näppäimistön Macille ja toinen jatkaa."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajoute une ligne sur %@ avec Suspendre / reprendre les sorties : un appui rend le clavier au Mac, un autre reprend."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מוסיף שורה על %@ עם השהה / המשך פלטים: לחיצה מחזירה את המקלדת ל-Mac, ולחיצה נוספת ממשיכה."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sort ad hozzá ide: %@, Kimenetek szüneteltetése / folytatása művelettel: egy lenyomás visszaadja a billentyűzetet a Macnek, egy újabb folytatja."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menambahkan baris pada %@ dengan Jeda / Lanjutkan Output: satu tekanan mengembalikan papan ketik ke Mac, dan tekanan berikutnya melanjutkan."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiunge una riga su %@ con Metti in pausa / Riprendi uscite: una pressione restituisce la tastiera al Mac, un’altra riprende."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ に「出力を一時停止 / 再開」の行を追加します。ひと押しでキーボードが Mac に戻り、もう一度押すと続行します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@에 출력 일시 정지 / 재개 행을 추가합니다. 한 번 누르면 키보드를 Mac에 돌려주고, 다시 누르면 계속합니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Legger til en rad på %@ med Sett utdata på pause / gjenoppta: ett trykk gir tastaturet tilbake til Mac, og ett til fortsetter."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voegt een rij toe op %@ met Pauzeer / hervat uitvoer: één druk geeft het toetsenbord terug aan de Mac, nog een druk gaat verder."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodaje wiersz na %@ z akcją Wstrzymaj / Wznów wyjścia: naciśnięcie oddaje klawiaturę Macowi, a kolejne wznawia."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adiciona uma linha em %@ com Pausar/Retomar saídas: um toque devolve o teclado ao Mac, e outro continua."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Добавляет строку на %@ с действием Приостановить / возобновить выводы: одно нажатие возвращает клавиатуру Mac, ещё одно продолжает."
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pridá riadok na %@ s akciou Pozastaviť / Obnoviť výstupy: stlačenie vráti klávesnicu Macu a ďalšie pokračuje."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lägger till en rad på %@ med Pausa / återuppta utdata: ett tryck ger tangentbordet tillbaka till Mac, och ett till fortsätter."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เพิ่มแถวบน %@ ที่มี หยุดชั่วคราว / กลับมาเอาต์พุต: กดหนึ่งครั้งคืนแป้นพิมพ์ให้ Mac และกดอีกครั้งเพื่อทำต่อ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ üzerine Çıkışları Duraklat / Sürdür içeren bir satır ekler: bir basış klavyeyi Mac’e geri verir, bir sonraki sürdürür."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Додає рядок на %@ із дією Призупинити / відновити виходи: одне натискання повертає клавіатуру Mac, ще одне продовжує."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thêm một hàng trên %@ với Tạm dừng / Tiếp tục đầu ra: một lần nhấn trả bàn phím lại cho Mac, lần nhấn nữa sẽ tiếp tục."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 %@ 上添加带有“暂停 / 恢复输出”的一行：按一下把键盘交还给 Mac，再按一下继续。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 %@ 上加入帶有「暫停 / 恢復輸出」的一列：按一下把鍵盤交還給 Mac，再按一下繼續。"
+          }
+        }
+      }
+    },
+    "Gives the keyboard back to the Mac so you can type. Press again to carry on." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يعيد لوحة المفاتيح إلى Mac لتتمكن من الكتابة. اضغط مرة أخرى للمتابعة."
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vrátí klávesnici Macu, abyste mohli psát. Dalším stisknutím pokračujete."
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Giver tastaturet tilbage til Mac, så du kan skrive. Tryk igen for at fortsætte."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gibt die Tastatur an den Mac zurück, damit du tippen kannst. Zum Fortfahren erneut drücken."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Devuelve el teclado al Mac para que puedas escribir. Pulsa de nuevo para continuar."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Palauttaa näppäimistön Macille, jotta voit kirjoittaa. Jatka painamalla uudelleen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rend le clavier au Mac pour que vous puissiez taper. Appuyez de nouveau pour reprendre."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מחזיר את המקלדת ל-Mac כדי שתוכלו להקליד. לחצו שוב כדי להמשיך."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visszaadja a billentyűzetet a Macnek, hogy gépelhess. A folytatáshoz nyomd meg újra."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mengembalikan papan ketik ke Mac agar Anda bisa mengetik. Tekan lagi untuk melanjutkan."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restituisce la tastiera al Mac per poter scrivere. Premi di nuovo per riprendere."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キーボードを Mac に戻して入力できるようにします。もう一度押すと続行します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "입력할 수 있도록 키보드를 Mac에 돌려줍니다. 다시 누르면 계속합니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gir tastaturet tilbake til Mac så du kan skrive. Trykk igjen for å fortsette."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geeft het toetsenbord terug aan de Mac zodat je kunt typen. Druk opnieuw om verder te gaan."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oddaje klawiaturę Macowi, aby można było pisać. Naciśnij ponownie, aby kontynuować."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Devolve o teclado ao Mac para você digitar. Pressione de novo para continuar."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Возвращает клавиатуру Mac, чтобы можно было печатать. Нажмите ещё раз, чтобы продолжить."
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vráti klávesnicu Macu, aby ste mohli písať. Ďalším stlačením pokračujete."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ger tangentbordet tillbaka till Mac så att du kan skriva. Tryck igen för att fortsätta."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "คืนแป้นพิมพ์ให้ Mac เพื่อให้คุณพิมพ์ได้ กดอีกครั้งเพื่อทำต่อ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yazabilmeniz için klavyeyi Mac’e geri verir. Sürdürmek için yeniden basın."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Повертає клавіатуру Mac, щоб можна було друкувати. Натисніть ще раз, щоб продовжити."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trả bàn phím lại cho Mac để bạn gõ. Nhấn lần nữa để tiếp tục."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "把键盘交还给 Mac 以便输入。再按一次继续。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "把鍵盤交還給 Mac 以便輸入。再按一次繼續。"
+          }
+        }
+      }
+    },
+    "Pause row added on %@" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أُضيف صف الإيقاف المؤقت على %@"
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Řádek pozastavení přidán na %@"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pauserække tilføjet på %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausenzeile auf %@ hinzugefügt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fila de pausa añadida en %@"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taukorivi lisätty näppäimelle %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ligne de pause ajoutée sur %@"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "שורת השהיה נוספה על %@"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Szünet sor hozzáadva: %@"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Baris jeda ditambahkan pada %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Riga di pausa aggiunta su %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ に一時停止の行を追加しました"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@에 일시 정지 행을 추가했습니다"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pauserad lagt til på %@"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pauzerij toegevoegd op %@"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodano wiersz pauzy na %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linha de pausa adicionada em %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Строка паузы добавлена на %@"
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Riadok pozastavenia pridaný na %@"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausrad tillagd på %@"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เพิ่มแถวหยุดชั่วคราวบน %@ แล้ว"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duraklatma satırı %@ üzerine eklendi"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Рядок паузи додано на %@"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã thêm hàng tạm dừng trên %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已在 %@ 上添加暂停行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已在 %@ 上加入暫停列"
+          }
+        }
+      }
+    },
+    "The mouse can be a virtual stick: it pushes as far as the mouse moves fast, with its own speed setting" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يمكن للماوس أن يكون عصا افتراضية: يدفعها بقدر سرعة حركته، مع إعداد سرعة خاص به"
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Myš může být virtuální páčkou: tlačí ji tak daleko, jak rychle se pohybuje, s vlastním nastavením rychlosti"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Musen kan være en virtuel pind: den skubber så langt, som musen bevæger sig hurtigt, med sin egen hastighedsindstilling"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Maus kann ein virtueller Stick sein: Sie drückt ihn so weit, wie schnell sie sich bewegt, mit eigener Geschwindigkeitseinstellung"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El ratón puede ser un stick virtual: lo empuja tanto como rápido se mueve, con su propio ajuste de velocidad"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hiiri voi olla virtuaalinen sauva: se työntää sauvaa sitä pidemmälle, mitä nopeammin hiiri liikkuu, omalla nopeusasetuksellaan"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La souris peut être un stick virtuel : elle le pousse d’autant plus loin qu’elle va vite, avec son propre réglage de vitesse"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "העכבר יכול להיות סטיק וירטואלי: הוא דוחף אותו לפי מהירות התנועה שלו, עם הגדרת מהירות משלו"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Az egér virtuális kar is lehet: annyira tolja, amilyen gyorsan mozog, saját sebességbeállítással"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tetikus bisa menjadi stik virtual: ia mendorong sejauh kecepatan geraknya, dengan pengaturan kecepatannya sendiri"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il mouse può essere una levetta virtuale: la spinge tanto quanto si muove veloce, con una propria impostazione di velocità"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "マウスを仮想スティックにできます。マウスを動かす速さに応じて倒れ、専用の速度設定があります"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "마우스를 가상 스틱으로 쓸 수 있습니다. 마우스가 움직이는 속도만큼 기울어지며 자체 속도 설정이 있습니다"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Musen kan være en virtuell stikke: den skyver så langt som musen beveger seg raskt, med sin egen hastighetsinnstilling"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De muis kan een virtuele stick zijn: hij duwt zo ver als de muis snel beweegt, met een eigen snelheidsinstelling"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mysz może być wirtualnym drążkiem: wychyla go tym dalej, im szybciej się porusza, z własnym ustawieniem szybkości"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O mouse pode ser um analógico virtual: ele empurra tanto quanto se move rápido, com um ajuste de velocidade próprio"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Мышь может быть виртуальным стиком: она наклоняет его тем дальше, чем быстрее движется, со своей настройкой скорости"
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Myš môže byť virtuálnou páčkou: tlačí ju tak ďaleko, ako rýchlo sa pohybuje, s vlastným nastavením rýchlosti"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Musen kan vara en virtuell spak: den trycker så långt som musen rör sig snabbt, med en egen hastighetsinställning"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เมาส์เป็นก้านเสมือนได้: ดันก้านมากเท่ากับความเร็วที่เมาส์เคลื่อน พร้อมการตั้งค่าความเร็วของตัวเอง"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fare sanal bir çubuk olabilir: hareket ettiği hız kadar iter ve kendi hız ayarı vardır"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Миша може бути віртуальним стіком: вона нахиляє його тим далі, чим швидше рухається, із власним налаштуванням швидкості"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chuột có thể làm cần ảo: nó đẩy cần theo tốc độ chuột di chuyển, với cài đặt tốc độ riêng"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "鼠标可以当作虚拟摇杆：鼠标移动多快，摇杆就倾斜多少，并有自己的速度设置"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "滑鼠可以當作虛擬搖桿：滑鼠移動多快，搖桿就傾斜多少，並有自己的速度設定"
+          }
+        }
+      }
+    },
+    "Block or unblock every key of a preset at once in the editor, and add a pause key that gives the keyboard back" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "احظر كل مفاتيح الإعداد المسبق أو ألغِ حظرها دفعة واحدة في المحرر، وأضف مفتاح إيقاف مؤقت يعيد لوحة المفاتيح"
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zablokujte nebo odblokujte v editoru všechny klávesy předvolby najednou a přidejte klávesu pozastavení, která vrátí klávesnici"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bloker eller frigiv alle taster i en forudindstilling på én gang i editoren, og tilføj en pausetast, der giver tastaturet tilbage"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blockiere oder entsperre im Editor alle Tasten eines Presets auf einmal und füge eine Pausentaste hinzu, die die Tastatur zurückgibt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bloquea o desbloquea de una vez todas las teclas de un preajuste en el editor y añade una tecla de pausa que devuelve el teclado"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estä tai vapauta esiasetuksen kaikki näppäimet kerralla editorissa ja lisää taukonäppäin, joka palauttaa näppäimistön"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bloquez ou débloquez d’un coup toutes les touches d’un préréglage dans l’éditeur, et ajoutez une touche de pause qui rend le clavier"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "חסמו או שחררו בעורך את כל המקשים של פריסט בבת אחת, והוסיפו מקש השהיה שמחזיר את המקלדת"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A szerkesztőben egyszerre tilthatod le vagy oldhatod fel egy előbeállítás összes billentyűjét, és hozzáadhatsz egy szünet billentyűt, amely visszaadja a billentyűzetet"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blokir atau buka blokir semua tombol preset sekaligus di editor, dan tambahkan tombol jeda yang mengembalikan papan ketik"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blocca o sblocca in una volta tutti i tasti di un preset nell’editor e aggiungi un tasto di pausa che restituisce la tastiera"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "エディタでプリセットのすべてのキーを一度にブロックまたは解除でき、キーボードを戻す一時停止キーも追加できます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "편집기에서 프리셋의 모든 키를 한 번에 차단하거나 해제하고, 키보드를 돌려주는 일시 정지 키를 추가할 수 있습니다"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blokker eller frigi alle tastene i en forhåndsinnstilling på én gang i redigeringen, og legg til en pausetast som gir tastaturet tilbake"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blokkeer of deblokkeer in de editor alle toetsen van een preset in één keer, en voeg een pauzetoets toe die het toetsenbord teruggeeft"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zablokuj lub odblokuj w edytorze wszystkie klawisze presetu naraz i dodaj klawisz pauzy, który oddaje klawiaturę"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bloqueie ou desbloqueie de uma vez todas as teclas de um preset no editor e adicione uma tecla de pausa que devolve o teclado"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Блокируйте или разблокируйте в редакторе все клавиши пресета сразу и добавьте клавишу паузы, которая возвращает клавиатуру"
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zablokujte alebo odblokujte v editore všetky klávesy predvoľby naraz a pridajte kláves pozastavenia, ktorý vráti klávesnicu"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blockera eller frigör alla tangenter i en förinställning på en gång i redigeraren, och lägg till en paustangent som ger tangentbordet tillbaka"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "บล็อกหรือเลิกบล็อกทุกปุ่มของพรีเซ็ตพร้อมกันในตัวแก้ไข และเพิ่มปุ่มหยุดชั่วคราวที่คืนแป้นพิมพ์"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Düzenleyicide bir ön ayarın tüm tuşlarını tek seferde engelleyin veya serbest bırakın ve klavyeyi geri veren bir duraklatma tuşu ekleyin"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Блокуйте або розблоковуйте в редакторі всі клавіші пресета одразу та додайте клавішу паузи, яка повертає клавіатуру"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chặn hoặc bỏ chặn mọi phím của một cài đặt sẵn cùng lúc trong trình chỉnh sửa, và thêm phím tạm dừng để trả lại bàn phím"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在编辑器中一次阻止或取消阻止预设的所有按键，并添加一个把键盘交还的暂停键"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在編輯器中一次阻擋或取消阻擋預設的所有按鍵，並加入一個把鍵盤交還的暫停鍵"
+          }
+        }
+      }
+    },
+    "A blocked key stays blocked in InputConfig's own windows, and holds its row for as long as it is held" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المفتاح المحظور يبقى محظورًا في نوافذ InputConfig نفسها، ويُبقي صفه مضغوطًا ما دام مضغوطًا"
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blokovaná klávesa zůstává blokovaná i ve vlastních oknech InputConfigu a drží svůj řádek, dokud je stisknutá"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En blokeret tast forbliver blokeret i InputConfigs egne vinduer og holder sin række, så længe den holdes nede"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine blockierte Taste bleibt auch in den eigenen Fenstern von InputConfig blockiert und hält ihre Zeile, solange sie gehalten wird"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una tecla bloqueada sigue bloqueada en las propias ventanas de InputConfig y mantiene su fila mientras está pulsada"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estetty näppäin pysyy estettynä InputConfigin omissa ikkunoissa ja pitää rivinsä pohjassa niin kauan kuin sitä pidetään"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une touche bloquée reste bloquée dans les fenêtres d’InputConfig et maintient sa ligne tant qu’elle est enfoncée"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מקש חסום נשאר חסום גם בחלונות של InputConfig עצמו, ומחזיק את השורה שלו כל עוד הוא לחוץ"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A letiltott billentyű az InputConfig saját ablakaiban is letiltva marad, és addig tartja a sorát, amíg lenyomva van"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tombol yang diblokir tetap diblokir di jendela InputConfig sendiri, dan menahan barisnya selama tombol ditahan"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un tasto bloccato resta bloccato anche nelle finestre di InputConfig e tiene premuta la sua riga finché è premuto"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ブロックしたキーは InputConfig 自身のウインドウでもブロックされたままで、押している間は行を押し続けます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "차단된 키는 InputConfig 자체 윈도우에서도 차단된 상태로 유지되며, 누르고 있는 동안 행을 계속 누릅니다"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En blokkert tast forblir blokkert i InputConfigs egne vinduer og holder raden sin så lenge den holdes nede"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Een geblokkeerde toets blijft geblokkeerd in de eigen vensters van InputConfig en houdt zijn rij vast zolang hij wordt ingedrukt"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zablokowany klawisz pozostaje zablokowany także w oknach InputConfig i trzyma swój wiersz tak długo, jak jest wciśnięty"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uma tecla bloqueada continua bloqueada nas janelas do próprio InputConfig e mantém a linha dela enquanto estiver pressionada"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Заблокированная клавиша остаётся заблокированной и в собственных окнах InputConfig и удерживает свою строку, пока нажата"
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blokovaný kláves zostáva blokovaný aj vo vlastných oknách InputConfigu a drží svoj riadok, kým je stlačený"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En blockerad tangent förblir blockerad i InputConfigs egna fönster och håller sin rad så länge den hålls ned"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ปุ่มที่ถูกบล็อกยังคงถูกบล็อกในหน้าต่างของ InputConfig เอง และกดแถวของมันค้างไว้ตราบเท่าที่ยังกดอยู่"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Engellenen bir tuş InputConfig’in kendi pencerelerinde de engelli kalır ve basılı tutulduğu sürece satırını basılı tutar"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Заблокована клавіша лишається заблокованою і у власних вікнах InputConfig та утримує свій рядок, доки натиснута"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phím bị chặn vẫn bị chặn trong các cửa sổ của chính InputConfig, và giữ hàng của nó chừng nào phím còn được giữ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "被阻止的按键在 InputConfig 自己的窗口中同样保持阻止，并在按住期间一直按住它的行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "被阻擋的按鍵在 InputConfig 自己的視窗中同樣保持阻擋，並在按住期間一直按住它的列"
+          }
+        }
+      }
+    },
+    "How fast the mouse pushes the stick: higher reaches all the way with a slower move." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مدى سرعة دفع الماوس للعصا: القيمة الأعلى تصل إلى النهاية بحركة أبطأ."
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jak rychle myš tlačí páčku: vyšší hodnota dojde až na doraz pomalejším pohybem."
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hvor hurtigt musen skubber pinden: en højere værdi når helt ud med en langsommere bevægelse."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie schnell die Maus den Stick drückt: Ein höherer Wert erreicht den Anschlag mit einer langsameren Bewegung."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo rápido que el ratón empuja el stick: un valor más alto llega al tope con un movimiento más lento."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kuinka nopeasti hiiri työntää sauvaa: suurempi arvo pääsee ääriasentoon hitaammalla liikkeellä."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La vitesse à laquelle la souris pousse le stick : une valeur plus élevée atteint la butée avec un mouvement plus lent."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "באיזו מהירות העכבר דוחף את הסטיק: ערך גבוה יותר מגיע עד הסוף בתנועה איטית יותר."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Milyen gyorsan tolja az egér a kart: nagyobb értéknél lassabb mozdulattal is eléri a végállást."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seberapa cepat tetikus mendorong stik: nilai lebih tinggi mencapai ujung dengan gerakan yang lebih lambat."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quanto velocemente il mouse spinge la levetta: un valore più alto arriva a fondo corsa con un movimento più lento."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "マウスがスティックを倒す速さ。値を大きくすると、ゆっくりした動きでもいっぱいまで倒れます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "마우스가 스틱을 미는 속도입니다. 값이 높을수록 더 느린 움직임으로 끝까지 닿습니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hvor raskt musen skyver stikken: en høyere verdi når helt ut med en langsommere bevegelse."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoe snel de muis de stick duwt: een hogere waarde bereikt het einde met een langzamere beweging."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jak szybko mysz wychyla drążek: wyższa wartość dochodzi do końca przy wolniejszym ruchu."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A rapidez com que o mouse empurra o analógico: um valor maior chega ao fim com um movimento mais lento."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Насколько быстро мышь наклоняет стик: при большем значении до упора хватает более медленного движения."
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ako rýchlo myš tlačí páčku: vyššia hodnota dôjde až na doraz pomalším pohybom."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hur snabbt musen trycker spaken: ett högre värde når hela vägen med en långsammare rörelse."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ความเร็วที่เมาส์ดันก้าน: ค่าที่สูงกว่าจะไปจนสุดได้ด้วยการเคลื่อนที่ช้ากว่า"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Farenin çubuğu ne kadar hızlı ittiği: daha yüksek değer, daha yavaş bir hareketle sonuna kadar ulaşır."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Наскільки швидко миша нахиляє стік: за більшого значення до упору вистачає повільнішого руху."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chuột đẩy cần nhanh đến mức nào: giá trị cao hơn chạm hết hành trình với chuyển động chậm hơn."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "鼠标推动摇杆的快慢：数值越高，较慢的移动就能推到底。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "滑鼠推動搖桿的快慢：數值越高，較慢的移動就能推到底。"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

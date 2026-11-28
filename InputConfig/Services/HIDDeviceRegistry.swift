@@ -528,6 +528,8 @@ final class HIDDeviceRegistry: ObservableObject {
 
     private func attached(_ device: IOHIDDevice) {
         func prop(_ key: String) -> Any? { IOHIDDeviceGetProperty(device, key as CFString) }
+        // The app's own virtual controller is not a device to connect.
+        if VirtualGamepad.isOwn(serial: prop(kIOHIDSerialNumberKey) as? String) { return }
         let builtIn = (prop("Built-In") as? Bool) ?? false
         let transportRaw = (prop(kIOHIDTransportKey) as? String) ?? ""
         let vid = (prop(kIOHIDVendorIDKey) as? NSNumber)?.int32Value ?? 0
