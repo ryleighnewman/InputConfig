@@ -997,12 +997,9 @@ class GameControllerService: ObservableObject {
         let busInterval = LaunchSignpost.begin("BusServices")
         defer { LaunchSignpost.end("BusServices", busInterval) }
         // Spin up the Steam Controller helper so the device is detected
-        // immediately on plug-in. The helper does nothing until a physical
-        // Steam Controller appears, then disables lizard mode and starts
-        // streaming raw input reports. Re-running detection at 2 Hz
-        // updates the virtual slot's ControllerInfo as the helper connects.
-        // Its arrival and departure start and stop the slot watches (see
-        // updatePadWatches); the slot is synced on that edge at once.
+        // immediately on plug-in. The opt-in BLE reader feeds the same slot.
+        // Connection changes start and stop the slot watches and sync the
+        // slot immediately.
         SteamControllerService.shared.setConnectionChangeHandler { [weak self] in
             MainActor.assumeIsolated {
                 guard let self else { return }
@@ -1011,6 +1008,8 @@ class GameControllerService: ObservableObject {
             }
         }
         SteamControllerService.shared.retain()
+        SteamControllerBluetoothService.shared.setEnabled(
+            UserDefaults.standard.bool(forKey: SteamControllerBluetoothService.enabledKey))
 
         // Boot the raw HID gamepad layer. Covers controllers that
         // Apple's GameController framework doesn't see (8BitDo Ultimate

@@ -109,9 +109,8 @@ struct DevicesMenuContent: View {
         let ownedBySystem = !reading && !controllers.connectedControllers.isEmpty
             && device.map { gamepads.isListedByGameController($0) } == true
         if let reason = entry.unreadableReason {
-            // Nothing can read it (a Steam Controller on its Bluetooth
-            // firmware): listed as the non-HID USB pads are, disabled, with
-            // what to do instead, not as the keyboard its lizard mode shows.
+            // These HID interfaces are the Steam Controller's keyboard and
+            // mouse. The Bluetooth reader gets its gamepad reports over GATT.
             Button("\(entry.name) (\(reason))") { }
                 .disabled(true)
         } else if !reading, gamepads.isAwaitingInputMonitoring(anyOf: interfaces) {

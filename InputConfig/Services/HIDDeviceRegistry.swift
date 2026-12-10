@@ -352,18 +352,15 @@ final class HIDDeviceRegistry: ObservableObject {
         }
     }
 
-    /// The original Steam Controller on Valve's Bluetooth LE firmware. Its
-    /// controller reports over Bluetooth are a different format from the
-    /// wired and dongle ones the helper reads, and nothing here reads them
-    /// yet; what macOS shows of it is only the keyboard and mouse of
-    /// lizard mode.
+    /// macOS exposes the original Steam Controller's lizard-mode keyboard
+    /// and mouse over HID. InputConfig reads its gamepad data over GATT.
     nonisolated static let steamControllerBLEProductID: Int32 = 0x1106
 
     /// Why a HID device cannot be connected from the menus, or nil when it
     /// can (see `Entry.unreadableReason`).
     nonisolated static func unreadableReason(vendorID: Int32, productID: Int32) -> String? {
         if vendorID == 0x28DE && productID == steamControllerBLEProductID {
-            return String(localized: "Steam Controller in Bluetooth mode: connect it with its USB cable or the wireless dongle to use it in InputConfig")
+            return String(localized: "Read through Original Steam Controller over Bluetooth in Settings → Devices")
         }
         return nil
     }
@@ -641,7 +638,7 @@ final class HIDDeviceRegistry: ObservableObject {
         if let reason = entry.unreadableReason {
             let logKey = Self.pairKey(vendorID: vid, productID: pid)
             if loggedUnreadable.insert(logKey).inserted {
-                ActivityLog.shared.warning("Devices", "\(displayName) (\(logKey)) cannot be read. \(reason)")
+                ActivityLog.shared.info("Devices", "\(displayName) (\(logKey)): \(reason)")
             }
         }
 

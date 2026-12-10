@@ -2690,7 +2690,7 @@ struct ExamplePresets {
         var preset = makePreset(
             name: "Steam Controller",
             tag: "Right trackpad drives the mouse, face buttons + grips type keys",
-            joystickTag: "Plug in a Steam Controller (wired or wireless dongle); it appears as a virtual slot just past your MFi controllers",
+            joystickTag: "Connect a Steam Controller by USB, wireless dongle, or Bluetooth LE. For Bluetooth, enable the original Steam Controller in Settings → Devices.",
             bindings: sectioned)
         // Reads the Steam Controller by name: on Auto-detect it read slot 0,
         // which is any other pad connected, and fired these rows from it.

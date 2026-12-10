@@ -4598,6 +4598,8 @@ final class TestBenchService: ObservableObject {
     private func runSteamControllerSimulationTest() async {
         let svc = SteamControllerService.shared
 
+        runSteamControllerBluetoothReportTest()
+
         // Make sure no leftover simulation is active from a previous run so
         // diagnostics reflect real-helper state, not test injection.
         svc.endSimulation()
@@ -4622,6 +4624,40 @@ final class TestBenchService: ObservableObject {
             return
         }
         await runSteamControllerSimulation(svc)
+    }
+
+    private func runSteamControllerBluetoothReportTest() {
+        var reports = SteamControllerBluetoothReports()
+        let capturedButtons: [(UInt8, SteamControllerButton)] = [(0x80, .a), (0x20, .b), (0x40, .x), (0x10, .y)]
+        let faceButtons = capturedButtons.allSatisfy { byte, button in
+            let press = Data([0xC0, 0x14, 0x00, byte] + Array(repeating: 0, count: 15))
+            let idle = Data([0xC0, 0x04, 0x00] + Array(repeating: 0, count: 16))
+            let release = Data([0xC0, 0x14, 0x00] + Array(repeating: 0, count: 16))
+            return reports.receive(press) && reports.state.buttons == button.hardwareMask
+                && !reports.receive(idle) && reports.state.buttons == button.hardwareMask
+                && reports.receive(release) && reports.state.buttons == 0
+        }
+        record("Steam Controller BLE", "Captured face buttons and heartbeat",
+               pass: faceButtons, detail: "A, B, X and Y press and release; heartbeat preserves the held button.")
+
+        // All five input chunks together occupy 19 payload bytes, one more
+        // than fits in a single notification.
+        let start = Data([0x80, 0xB4, 0x03, 0x80, 0x01, 0x58, 0x11, 0xEE,
+                          0x00, 0x40, 0x00, 0xC0, 0x01, 0x00, 0xFF, 0xFF,
+                          0x02, 0x00, 0xFE])
+        let end = Data([0xC1, 0xFF])
+        let rejected = !reports.receive(end) && !reports.receive(start)
+            && !reports.receive(Data([0xC2, 0xFF])) && reports.state.buttons == 0
+        let complete = !reports.receive(start) && reports.receive(end)
+        let controls = reports.state.buttons == 0x58_01_80
+            && reports.state.leftTrigger == 0x11 && reports.state.rightTrigger == 0xEE
+            && reports.stick == (16384, -16384) && reports.leftPad == (1, -1)
+            && (reports.state.rightX, reports.state.rightY) == (2, -2)
+        let truncated = !reports.receive(Data([0xC0, 0x34, 0x00, 0x00, 0x00, 0x00]))
+            && reports.state.buttons == 0x58_01_80
+        record("Steam Controller BLE", "Fragmented input and malformed reports",
+               pass: rejected && complete && controls && truncated,
+               detail: "Fragment order, independent stick and pad coordinates, and atomic updates on truncated input.")
     }
 
     /// Pass 1 of the Steam Controller test: start the helper and report
