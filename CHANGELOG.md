@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.12
+
+- New Accessibility menu, first in the output list: turn VoiceOver, Voice Control, the Accessibility Keyboard and 23 more features on or off from any button
+- On macOS 27.3 and later, InputConfig guides you step by step through allowing it in System Settings
+- The Virtual Controller can be an Xbox, PlayStation 5, PlayStation 4 or Switch Pro controller, chosen in the preset editor
+- Up to four Virtual Controllers at once, one for each player or way of playing
+- What the game sees: a preset's page shows its Virtual Controller live while it runs
+- Aim by pointing: a screen region or touchpad region works as a Virtual Controller stick, and a touchpad swipe pushes one like a mouse
+- Your controller's motion can pass through to a PlayStation or Switch Pro Virtual Controller, and its touchpad to a PlayStation one
+- Ramp-up for Virtual Controller sticks and triggers: a key or button eases them in and out, like a pedal
+- Game deadzone: the smallest stick push still moves a game that ignores the first part of the stick
+- Sticks and triggers passed to the Virtual Controller keep nearly all their travel, and diagonals stay round
+- Opposite stick directions on the Virtual Controller: the last key pressed wins
+- The Virtual Controller stays connected when you switch to a preset that uses the same kind
+- Send every control to the Virtual Controller in one step, from an input device's menu
+- Broader Virtual Controller compatibility, including games and apps built on SDL 3
+- New startup option: open in the menu bar or the Dock at login, without the main window
+- A button holding Shift, Control, Option or Command now works with stick scrolling, as the keyboard does
+- Macro text accepts PlayStation button names, such as controller cross
+- The output list is easier to scan: Vibrate is under Controller, and Speak a phrase under System
+
 ## 1.11
 
 - Virtual Controller, a new output: InputConfig becomes a game controller that games read like one that is plugged in

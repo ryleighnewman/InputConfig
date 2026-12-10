@@ -328,7 +328,7 @@ final class RawHIDGamepadService: ObservableObject {
     // MARK: - 8BitDo motors (SDL_hidapi_8bitdo.c)
 
     /// 8BitDo pads whose motors take output report 0x05 as macOS reads them,
-    /// from SDL's 8BitDo driver (libsdl-org/SDL main, 2026-11-07): the
+    /// from SDL's 8BitDo driver (libsdl-org/SDL): the
     /// Ultimate 2 Wireless in its Bluetooth mode, 2DC8:6012. Only its v1.03
     /// firmware and later has the motors there; that firmware sends 34 byte
     /// input reports and v1.02 sends 12, which is how SDL tells them apart,
@@ -2630,13 +2630,13 @@ struct HIDDeviceHandoff: @unchecked Sendable { let device: IOHIDDevice }
 /// Each is nonisolated on purpose. A closure written in main actor code and
 /// handed to the standard library (filter, map, forEach) carries a run time
 /// check that it is on the main thread, and traps on the report thread
-/// (seen Nov 5: debugRemoveSyntheticPads). Written here, the closures are
+/// (seen in debugRemoveSyntheticPads). Written here, the closures are
 /// nonisolated and the check is not emitted. Keep report thread bodies here.
 extension RawHIDGamepadService {
     /// The manager on the report thread, with its attach and removal
     /// callbacks. Written here, not in start(): IOKit calls them on that
-    /// thread, and callbacks written in main actor code trap there (V2a,
-    /// Nov 5: any pad connected at launch or plugged in quit the app).
+    /// thread, and callbacks written in main actor code trap there (any
+    /// pad connected at launch or plugged in quit the app).
     nonisolated func scheduleManagerOnReportThread(_ mgr: IOHIDManager, context: UnsafeMutableRawPointer) {
         IOHIDManagerScheduleWithRunLoop(mgr,
                                         RawHIDReportThread.shared.loop,

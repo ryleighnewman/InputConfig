@@ -4,7 +4,14 @@ import Combine
 /// A joystick group showing its header and list of bindings.
 /// Rows light from LiveRowLights, so live input never re-runs the group.
 struct JoystickGroupView: View {
-    @SwiftUI.Binding var joystick: JoystickMapping
+    /// The group's data, in a box and not a `@Binding` for the reason
+    /// given at BindingRowView's `source`: the editor makes this view anew
+    /// whenever the preset changes, and that is what redraws it.
+    let source: UntrackedBinding<JoystickMapping>
+    var joystick: JoystickMapping {
+        get { source.binding.wrappedValue }
+        nonmutating set { source.binding.wrappedValue = newValue }
+    }
     /// Settings' Face button names: the rows read it through
     /// FaceLetters.current, so a change re-renders them.
     @AppStorage(FaceLetters.defaultsKey) private var faceChoice = FaceLetters.automatic.rawValue
@@ -173,6 +180,8 @@ struct JoystickGroupView: View {
     var body: some View {
         #if DEBUG
         let _ = BodyRuns.note("JoystickGroupView")
+        let _ = BodyRuns.printChangesIfAsked() ? Self._printChanges() : ()
+        let _ = RowEcho.sawGroup(joystickIndex, joystick)
         #endif
         VStack(alignment: .leading, spacing: 10) {
         VStack(spacing: 0) {
@@ -236,7 +245,7 @@ struct JoystickGroupView: View {
                 // A group with no zone rows has no zone that takes a
                 // direction row over: the walk below would only find none.
                 let hasZoneRows = rows.contains { $0.input.type == .stickRegion }
-                let group = $joystick
+                let group = source.binding
                 let frames = rowHeights
                 // Shared by every row's closures, so a row's closures hold
                 // these and its id, not a copy of this whole view each.
@@ -321,6 +330,8 @@ struct JoystickGroupView: View {
                 }
                 .padding(.horizontal, Self.rowInset)
                 .padding(.vertical, Self.rowGap)
+                // Play once presses this group's virtual controller.
+                .environment(\.groupVirtualPlayer, joystick.virtualPlayer ?? 1)
                 // Suppress implicit transitions on row insertion/removal so
                 // scrolling does not trigger animation work for new rows.
                 .animation(nil, value: joystick.bindings.count)
@@ -657,7 +668,7 @@ struct JoystickGroupView: View {
             // What it sends, short: the note is said in the row itself.
             let output = OutputAction.names(b.outputs).joined(separator: " + ")
             return RegionPartRow(id: b.id, number: i + 1, title: title, output: output,
-                                 regionID: regionID, deadzone: Double(b.deadzone ?? 0.25),
+                                 regionID: regionID, deadzone: Double(b.deadzone ?? MappingEngine.axisDefaultDeadzone(b)),
                                  fullPush: Double(b.outerDeadzone ?? 1))
         }
     }
@@ -791,7 +802,7 @@ struct JoystickGroupView: View {
                             .lineLimit(1)
                     }
                 }
-                DraftTextField(.shippedText($joystick.tag)) { text in
+                DraftTextField(.shippedText(source.binding.tag)) { text in
                     TextField("What this device does in the preset (optional)", text: text)
                         .font(.callout)
                         .textFieldStyle(.plain)
@@ -924,6 +935,24 @@ struct JoystickGroupView: View {
                 }
             }
             .disabled(controls.isEmpty)
+            // Offered once a row of the group sends to the Virtual Controller:
+            // the rest of the controls follow it in one step, if wanted.
+            if sendsToVirtualController && !virtualControllerRows(for: controls).isEmpty {
+                Button("Send every control to the Virtual Controller") { addVirtualControllerRows() }
+            }
+            // Which virtual controller this group's rows press: another one
+            // gives another player, or another way of playing, a pad of
+            // their own.
+            if sendsToVirtualController {
+                Picker("Virtual Controller", selection: SwiftUI.Binding(
+                    get: { joystick.virtualPlayer ?? 1 },
+                    set: { joystick.virtualPlayer = $0 > 1 ? $0 : nil })) {
+                    ForEach(1...VirtualGamepad.maxPlayers, id: \.self) { player in
+                        Text("Controller \(player)").tag(player)
+                    }
+                }
+                .help("Which virtual controller this group's rows press. Give each player's group its own, and a game sees a controller for each, up to four.")
+            }
             Button("New section…") {
                 newSectionName = ""
                 newSectionPopoverOpen = true
@@ -948,10 +977,16 @@ struct JoystickGroupView: View {
             }
             Divider()
             Button("Stick settings…") {
-                if let dz = joystick.bindings.first(where: {
-                    $0.input.type == .axis && $0.deadzone != nil
-                })?.deadzone {
+                // Opens at a value a row really uses: its own, or else the
+                // first axis row's default (6 or 3 percent on a Virtual
+                // Controller stick or trigger row, 25 elsewhere).
+                let axisRows = joystick.bindings.filter { $0.input.type == .axis }
+                if let dz = axisRows.first(where: { $0.deadzone != nil })?.deadzone {
                     bulkDeadzone = Double(dz)
+                } else if let row = axisRows.first {
+                    bulkDeadzone = Double(MappingEngine.axisDefaultDeadzone(row))
+                } else {
+                    bulkDeadzone = 0.25
                 }
                 showStickSettings = true
             }
@@ -1003,8 +1038,28 @@ struct JoystickGroupView: View {
         .padding(14)
     }
 
+    /// Whether any row of this group presses the Virtual Controller.
+    private var sendsToVirtualController: Bool {
+        joystick.bindings.contains(where: MappingEngine.pressesVirtualController)
+    }
+
+    /// The rows that would pass this device to the Virtual Controller,
+    /// for the inputs the group does not have yet.
+    private var virtualControllerRows: [BindingModel] { virtualControllerRows(for: scaffoldControls) }
+
+    private func virtualControllerRows(for controls: [ControllerScaffold.Control]) -> [BindingModel] {
+        ControllerScaffold.virtualControllerRows(for: controls, caps: scaffoldCapabilities, existing: joystick.bindings)
+    }
+
+    private func addVirtualControllerRows() {
+        addRows(virtualControllerRows)
+    }
+
     private func addScaffold(_ controls: [ControllerScaffold.Control]) {
-        let rows = ControllerScaffold.bindings(for: controls, existing: joystick.bindings)
+        addRows(ControllerScaffold.bindings(for: controls, existing: joystick.bindings))
+    }
+
+    private func addRows(_ rows: [BindingModel]) {
         guard !rows.isEmpty else { return }
         var t = Transaction(); t.disablesAnimations = true
         // Opened, so the new rows show: added to a folded group, nothing on
@@ -1733,7 +1788,7 @@ private struct EquatableBindingRow: View, Equatable {
 
     var body: some View {
         BindingRowView(
-            binding: $binding,
+            source: UntrackedBinding($binding),
             onScan: onScan,
             onScanModifier: onScanModifier,
             onRemove: onRemove,

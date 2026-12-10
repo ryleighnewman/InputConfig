@@ -177,6 +177,7 @@ final class MacroRecorderService {
             && a.systemActionKind == b.systemActionKind && a.lightColor == b.lightColor
             && a.lightMode == b.lightMode && a.profileAction == b.profileAction
             && a.controllerControl == b.controllerControl && a.controllerAmount == b.controllerAmount && a.controllerMouseSpeed == b.controllerMouseSpeed
+            && a.controllerRampMs == b.controllerRampMs
     }
 
     @ObservationIgnored private var subscription: AnyCancellable?

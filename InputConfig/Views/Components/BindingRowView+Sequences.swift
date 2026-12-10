@@ -375,6 +375,8 @@ extension BindingRowView {
             MicrophoneOutputPicker(parameter: output(at: index, in: list)?.text) { parameter in
                 updateOutput(index, in: list) { $0.text = parameter }
             }
+        case let kind where kind.shortcutWord != nil:
+            AccessibilityShortcutStatus()
         default:
             // Never .fixedSize() horizontally: that lets a long explainer
             // force the row wider than the editor sheet, which pushes the
@@ -406,11 +408,13 @@ extension BindingRowView {
         case .startDictation:
             return String(localized: "Presses the dictation key, same as F5")
         case .speakSelection: return String(localized: "Speaks the selected text (Option+Esc)")
-        case .zoomToggle: return String(localized: "Turns screen zoom on and off (Option+Cmd+8)")
         case .zoomIn: return String(localized: "Zooms the screen in (Option+Cmd+=)")
         case .zoomOut: return String(localized: "Zooms the screen out (Option+Cmd+-)")
         case .runShortcut, .openApp, .openURL: return ""
         case .microphoneToggle, .microphoneOnWhileHeld, .microphoneMutedWhileHeld: return ""
+        default:
+            // The Accessibility outputs that go through the shortcut.
+            return String(localized: "Runs through the InputConfig Accessibility shortcut")
         }
     }
 
@@ -701,5 +705,56 @@ struct MicrophoneOutputPicker: View {
             return String(localized: "System default (\(device.name))")
         }
         return String(localized: "System default")
+    }
+}
+
+/// An Accessibility output's line in a row: Add Shortcut while the shortcut
+/// it runs is not in Shortcuts, and Show in Shortcuts once it is. Looks
+/// when the row appears, whenever InputConfig comes back to the front (a
+/// shortcut added or deleted in Shortcuts shows at once), and every two
+/// seconds while the shortcut is missing.
+struct AccessibilityShortcutStatus: View {
+    @State private var installed: Bool?
+    @State private var checks = 0
+
+    /// What the line means, on hover and to VoiceOver: written out beside the
+    /// button it was cut short and only repeated it.
+    private func infoIcon(_ text: String) -> some View {
+        Image(systemName: "info.circle")
+            .foregroundStyle(.secondary)
+            .help(text)
+            .accessibilityLabel(text)
+            .accessibilityAddTraits(.isStaticText)
+    }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            if installed == false {
+                Button("Add Shortcut") { AccessibilityShortcut.offerToAdd() }
+                    .buttonStyle(.solidCompact)
+                    .fixedSize()
+                    .help("Opens Shortcuts to add InputConfig Accessibility, the shortcut the Accessibility outputs run.")
+                infoIcon(String(localized: "Needs its shortcut in Shortcuts"))
+            } else {
+                if installed == true {
+                    Button("Show in Shortcuts") { AccessibilityShortcut.show() }
+                        .buttonStyle(.solidSecondaryCompact)
+                        .fixedSize()
+                        .help("Opens the shortcut in Shortcuts, where you can see it or delete it.")
+                }
+                infoIcon(String(localized: "Runs through the InputConfig Accessibility shortcut"))
+            }
+        }
+        .task(id: checks) {
+            while !Task.isCancelled {
+                let found = await Task.detached(priority: .utility) { AccessibilityShortcut.isInstalled() }.value
+                if installed != found { installed = found }
+                if found { return }
+                try? await Task.sleep(for: .seconds(2))
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            checks += 1
+        }
     }
 }

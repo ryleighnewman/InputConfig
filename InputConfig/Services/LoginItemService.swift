@@ -1,5 +1,69 @@
+import AppKit
 import Foundation
 import ServiceManagement
+
+/// Starting at login without the main window: whether macOS started this
+/// copy as a login item, and whether the person asked for no window then.
+@MainActor
+enum LoginLaunch {
+    /// The setting. Absent or true, the window opens at login as it always
+    /// has; false keeps a login launch in the menu bar.
+    nonisolated static let opensWindowKey = "InputConfig.openWindowAtLogin"
+
+    /// Whether macOS started this copy as a login item. macOS says so in
+    /// the event that opens the app, so this is read while that event is
+    /// the current one, as the app finishes launching.
+    private(set) static var startedAtLogin = false
+
+    /// Reads the launch event. Called from both ends of launching: the
+    /// event is current at one of them.
+    static func noteLaunchEvent() {
+        guard let event = NSAppleEventManager.shared().currentAppleEvent,
+              event.eventClass == kCoreEventClass, event.eventID == kAEOpenApplication,
+              event.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem else { return }
+        startedAtLogin = true
+    }
+
+    /// True when this launch leaves the main window closed.
+    static var keepsWindowClosed: Bool {
+        startedAtLogin && (UserDefaults.standard.object(forKey: opensWindowKey) as? Bool) == false
+    }
+
+    /// Closes the main window of a login launch that should have none, now
+    /// and as it first shows: SwiftUI may not have made it yet. Stops
+    /// watching after a few seconds (by the uptime clock, which a time
+    /// sync at login cannot stretch), and at once when the person opens
+    /// the window from the Dock or the menu bar, so that window stays.
+    static func closeWindowIfAsked() {
+        guard keepsWindowClosed else { return }
+        MenuBarController.mainWindow?.close()
+        stopWatching()
+        watchToken = NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { MenuBarController.mainWindow?.close() }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { stopWatching() }
+    }
+
+    /// Ends the watch: the time is up, or the person asked for the window.
+    static func stopWatching() {
+        if let token = watchToken { NotificationCenter.default.removeObserver(token) }
+        watchToken = nil
+    }
+
+    private static var watchToken: NSObjectProtocol?
+
+    #if DEBUG
+    /// A line of the launch for the tests: tmp/loginlaunch.txt.
+    static func debugNote(_ stage: String) {
+        let url = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("loginlaunch.txt")
+        let event = NSAppleEventManager.shared().currentAppleEvent
+        let window = MenuBarController.mainWindow
+        let line = "\(stage): event \(event.map { String(format: "%08x %08x prop %08x", $0.eventClass, $0.eventID, $0.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue ?? 0) } ?? "none"), at login \(startedAtLogin), keeps closed \(keepsWindowClosed), window \(window == nil ? "none" : (window!.isVisible ? "visible" : "hidden")), on screen \(window?.occlusionState.contains(.visible) == true), number \(window?.windowNumber ?? 0)\n"
+        let old = stage == "willFinish" ? "" : ((try? String(contentsOf: url, encoding: .utf8)) ?? "")
+        try? (old + line).write(to: url, atomically: true, encoding: .utf8)
+    }
+    #endif
+}
 
 /// Wraps `SMAppService.mainApp` so the rest of the app can register or
 /// unregister InputConfig as a login item with a simple toggle. Apple

@@ -8,7 +8,7 @@ import CoreAudio
 /// AVAudioEngine's input node follows the system default input. It accepts
 /// `kAudioOutputUnitProperty_CurrentDevice`, but keeps the default's format
 /// and goes back to the default device at its first configuration change
-/// (measured in YapToText, Sep and Nov 2026). A bare HALOutput unit binds to
+/// (measured). A bare HALOutput unit binds to
 /// the device it is told, reports that device's real format, and stays on it.
 final class DirectMicInput: @unchecked Sendable {
     private var unit: AudioUnit?

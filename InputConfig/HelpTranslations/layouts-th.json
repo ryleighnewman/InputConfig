@@ -960,6 +960,6 @@
 "Read on its own, by its number, whatever the profile maps it to; it also lights when its assigned function fires.": "อ่านแยกตามหมายเลขของมันไม่ว่าโปรไฟล์จะแมปไว้อย่างไร และจะสว่างขึ้นเมื่อฟังก์ชันที่กำหนดไว้ทำงานด้วย",
 "Square maps buttons on the controller itself, with L4, R4, PL or PR; it is not sent to the Mac": "Square ใช้กำหนดปุ่มในตัวคอนโทรลเลอร์เอง ร่วมกับ L4, R4, PL หรือ PR และไม่ถูกส่งไปยัง Mac",
 "Star sets turbo on the controller itself; it is not sent to the Mac": "Star ใช้ตั้งเทอร์โบในตัวคอนโทรลเลอร์เอง และไม่ถูกส่งไปยัง Mac",
-"Turns the trigger between Hall effect and tactile; it sends nothing": "สลับไกระหว่างแบบ Hall effect และแบบสัมผัส ไม่ส่งข้อมูลใดๆ",
+"Turns the trigger between Hall effect and tactile; it sends nothing": "สลับทริกเกอร์ระหว่างแบบ Hall effect และแบบสัมผัส ไม่ส่งข้อมูลใดๆ",
 "With the mode switch on BT every button but Square and Star reaches the Mac. In 2.4G mode the adapter is an XInput device macOS does not read.": "เมื่อสวิตช์โหมดอยู่ที่ BT ทุกปุ่มยกเว้น Square และ Star จะส่งถึง Mac ในโหมด 2.4G อะแดปเตอร์เป็นอุปกรณ์ XInput ที่ macOS ไม่อ่าน"
 }

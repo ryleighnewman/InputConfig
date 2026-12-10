@@ -10,6 +10,8 @@ struct MacroRecorderView: View {
 
     @Bindable private var recorder = MacroRecorderService.shared
     @ObservedObject private var accessibility = AccessibilityPermissionService.shared
+    /// From macOS 27.3 the permission button shows the steps sheet.
+    @State private var showingAccessibilitySteps = false
     @Environment(\.dismiss) private var dismiss
     @State private var keepTiming = true
     /// A pause longer than a second (reading a dialog, finding a window)
@@ -35,10 +37,15 @@ struct MacroRecorderView: View {
             Text("Record macro steps")
                 .font(.title3.weight(.semibold))
                 .accessibilityAddTraits(.isHeader)
-            Text("Click Start (Command R) and InputConfig steps aside, so the app behind it comes forward. Press the keys and mouse buttons in order; the first click, which only picks the window, is not a step. A small panel at the top of the screen has Pause and Stop; Escape twice or your stop key stops too, and brings you back here. Nothing is recorded while InputConfig is in front.")
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            // What to do, in the order it is done.
+            VStack(alignment: .leading, spacing: 4) {
+                Text("1. Click Start Recording. InputConfig steps aside so the app behind it comes forward; nothing is recorded while InputConfig is in front.")
+                Text("2. Press the keys and mouse buttons in order. With Skip the first click on, the first click only picks the window and is left out.")
+                Text("3. To stop, click Stop on the small panel at the top of the screen or press Escape twice. You come back here.")
+            }
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
 
             if !accessibility.isTrusted {
                 permissionCard
@@ -65,25 +72,10 @@ struct MacroRecorderView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.updatesFrequently)
             }
-
-            HStack(spacing: 14) {
-                Toggle("Keep the recorded timing", isOn: $keepTiming)
-                    .toggleStyle(.checkbox)
-                    .controlSize(.small)
-                    .hoverHelp("On: each step waits and holds as long as you did. Off: every step waits 50 ms and holds 50 ms.")
-                Toggle("Cap waits at 1 s", isOn: $capLongWaits)
-                    .toggleStyle(.checkbox)
-                    .controlSize(.small)
-                    .disabled(!keepTiming)
-                    .hoverHelp("A pause longer than a second before a step, such as reading a dialog, is cut to one second. Holds are kept as made.")
-                Toggle("Skip the first click", isOn: $recorder.skipFirstClick)
-                    .toggleStyle(.checkbox)
-                    .controlSize(.small)
-                    .disabled(recorder.isRecording)
-                    .hoverHelp("The first click after InputConfig steps aside only picks the window to work in, so it is left out. Turn off when that click is the macro's first step.")
-            }
+            // How a take stops, beside the controls that start it, not
+            // under Timing.
             HStack(spacing: 8) {
-                Toggle("Stop key", isOn: SwiftUI.Binding(
+                Toggle("Also stop with a key", isOn: SwiftUI.Binding(
                     get: { recorder.stopKeyCode >= 0 },
                     set: { recorder.stopKeyCode = $0 ? 69 : -1 }))   // F12 to begin with
                     .toggleStyle(.checkbox)
@@ -96,28 +88,43 @@ struct MacroRecorderView: View {
                         .accessibilityLabel("Stop key")
                 }
             }
-            HStack(spacing: 14) {
-                Toggle("Click positions", isOn: $recorder.recordClickPositions)
-                    .toggleStyle(.checkbox)
-                    .controlSize(.small)
-                    .disabled(recorder.isRecording)
-                    .hoverHelp("Each click is played where it was made: a Move pointer step goes before it.")
-                Toggle("Pointer path", isOn: $recorder.recordPointerPath)
-                    .toggleStyle(.checkbox)
-                    .controlSize(.small)
-                    .disabled(recorder.isRecording)
-                    .hoverHelp("The pointer's movement between clicks, as glides, ten samples a second. Off, the pointer jumps to each click. A recording holds 200 steps; the path's samples are the first to go.")
-                Toggle("Scrolling", isOn: $recorder.recordScrolling)
-                    .toggleStyle(.checkbox)
-                    .controlSize(.small)
-                    .disabled(recorder.isRecording)
-                    .hoverHelp("Scroll wheel and trackpad scrolling, as Scroll steps.")
-            }
 
-            Text("Steps")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
-                .accessibilityAddTraits(.isHeader)
+            // What the take records, then its timing, each under its name.
+            sectionTitle("What to record")
+            // Two to a row, so no checkbox's name is squeezed or cut in a
+            // longer language.
+            Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 6) {
+                GridRow {
+                    Toggle("Click positions", isOn: $recorder.recordClickPositions)
+                        .hoverHelp("Each click is played where it was made: a Move pointer step goes before it.")
+                    Toggle("Pointer movement", isOn: $recorder.recordPointerPath)
+                        .hoverHelp("The pointer's movement between clicks, as glides, ten samples a second. Off, the pointer jumps to each click. A recording holds 200 steps; the path's samples are the first to go.")
+                }
+                GridRow {
+                    Toggle("Scrolling", isOn: $recorder.recordScrolling)
+                        .hoverHelp("Scroll wheel and trackpad scrolling, as Scroll steps.")
+                    Toggle("Skip the first click", isOn: $recorder.skipFirstClick)
+                        .hoverHelp("The first click after InputConfig steps aside only picks the window to work in, so it is left out. Turn off when that click is the macro's first step.")
+                }
+            }
+            .toggleStyle(.checkbox)
+            .controlSize(.small)
+            .disabled(recorder.isRecording)
+            sectionTitle("Timing")
+            Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 6) {
+                GridRow {
+                    Toggle("Keep the recorded timing", isOn: $keepTiming)
+                        .hoverHelp("On: each step waits and holds as long as you did. Off: every step waits 50 ms and holds 50 ms.")
+                    Toggle("Shorten pauses over 1 s", isOn: $capLongWaits)
+                        .disabled(!keepTiming)
+                        .hoverHelp("A pause longer than a second before a step, such as reading a dialog, is cut to one second. Holds are kept as made.")
+                }
+            }
+            .toggleStyle(.checkbox)
+            .controlSize(.small)
+
+
+            sectionTitle("Steps")
             ScrollView {
                 VStack(alignment: .leading, spacing: 3) {
                     if shown.isEmpty {
@@ -182,6 +189,15 @@ struct MacroRecorderView: View {
         }
     }
 
+    /// A group's name over its checkboxes, as the steps list has one.
+    private func sectionTitle(_ title: LocalizedStringKey) -> some View {
+        Text(title)
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(.secondary)
+            .padding(.top, 2)
+            .accessibilityAddTraits(.isHeader)
+    }
+
     private func status(stepCount: Int) -> String {
         if !recorder.isRecording {
             if !recorder.hasEdges { return String(localized: "Not recording.") }
@@ -196,15 +212,28 @@ struct MacroRecorderView: View {
 
     private var permissionCard: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Label("Accessibility is not allowed for InputConfig", systemImage: "exclamationmark.triangle.fill")
+            Label(AccessibilityPermissionService.usesProtectionOverride
+                  ? String(localized: "InputConfig is not allowed in System Settings")
+                  : String(localized: "Accessibility is not allowed for InputConfig"), systemImage: "exclamationmark.triangle.fill")
                 .foregroundStyle(.orange)
                 .font(.callout.weight(.medium))
-            Text("Seeing the keys and mouse buttons you press needs Accessibility under Privacy & Security, the same permission the preset's outputs use.")
+            Text(AccessibilityPermissionService.usesProtectionOverride
+                 ? String(localized: "Seeing the keys and mouse buttons you press needs InputConfig allowed under Privacy & Security, \(accessibility.paneName), the same permission the preset's outputs use.")
+                 : String(localized: "Seeing the keys and mouse buttons you press needs Accessibility under Privacy & Security, the same permission the preset's outputs use."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            Button("Open Accessibility Settings") { accessibility.requestAccess() }
+            Button(AccessibilityPermissionService.usesProtectionOverride
+                   ? String(localized: "Show Steps")
+                   : String(localized: "Open Accessibility Settings")) {
+                if AccessibilityPermissionService.usesProtectionOverride {
+                    showingAccessibilitySteps = true
+                } else {
+                    accessibility.requestAccess()
+                }
+            }
                 .buttonStyle(.solidCompact)
+                .accessibilityStepsSheet(isPresented: $showingAccessibilitySteps)
         }
         .padding(12)
         .background(RoundedRectangle(cornerRadius: 10).fill(Color.orange.opacity(0.08)))

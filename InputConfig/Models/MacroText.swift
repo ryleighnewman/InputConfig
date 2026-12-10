@@ -603,7 +603,7 @@ enum MacroText {
         }
         finish(&ctx)
         return MacroTextResult(steps: ctx.steps, options: ctx.options, issues: ctx.issues,
-                               needsSecondClick: ctx.steps.contains { $0.action.opensSomething } || SpotlightChord.inMacro(ctx.steps),
+                               needsSecondClick: ctx.steps.contains { $0.presses && $0.action.opensSomething } || SpotlightChord.inMacro(ctx.steps),
                                summary: summary(ctx.steps))
     }
 
@@ -715,6 +715,8 @@ enum MacroText {
         default:
             if let click = clickWords(tokens[0...]) {
                 parseWordAction(.tap, verb: click.verb, args: click.args, tokens[click.end...], line: line, ctx: &ctx)
+            } else if word == "controller" {
+                ctx.error(line, controllerMessage(tokens[0...], line: line))
             } else if let system = systemWords(tokens[0...]), endsSystemWords(tokens[system.end...]) {
                 parseSystem(.tap, system.word, kind: system.kind, tokens[system.end...], line: line, ctx: &ctx)
             } else if isKeyStart(word) {
@@ -725,7 +727,7 @@ enum MacroText {
             } else if let suggestion = nearest(word, in: allKeyWords) {
                 ctx.error(line, String(localized: "Line \(line): no key called \(word). Did you mean \(suggestion)?"))
             } else {
-                ctx.error(line, String(localized: "Line \(line): \(word) is not a step. Lines start with tap, hold, release, wait, wait for, move to, click, scroll, type, open app, open url, run shortcut, a key or a system function."))
+                ctx.error(line, String(localized: "Line \(line): \(word) is not a step. Lines start with tap, hold, release, wait, wait for, move to, click, scroll, type, open app, open url, run shortcut, controller, a key or a system function."))
             }
         }
     }
@@ -945,7 +947,8 @@ enum MacroText {
                 }
                 return
             } else {
-                let alternatives = matches.map { "wait for #\($0.offset + 1)" }.joined(separator: " or ")
+                // The macro words stay as written; the joining word is the language's own.
+                let alternatives = LocalizedList.or(matches.map { "wait for #\($0.offset + 1)" })
                 ctx.error(line, String(localized: "Line \(line): \(matches.count) watches are called \(wanted); write \(alternatives)."))
                 return
             }
@@ -1087,6 +1090,20 @@ enum MacroText {
 
     /// A click or a System Function with its words already read.
     private static func parseWordAction(_ kind: MacroStepKind, verb: String, args: [String], _ tokens: ArraySlice<Token>, line: Int, ctx: inout Context) {
+        var args = args
+        if verb == "controller" {
+            // How far (5 to 100 percent) and Ramp-up (25 ms to 5 s) are brought
+            // into range with a note, as every other number in a macro is: 3%
+            // was raised to 5% without a word, and ramp 6s was refused.
+            args = args.enumerated().map { index, arg in
+                guard index > 0 else { return arg }
+                if arg.hasPrefix("r"), let ms = Int(arg.dropFirst()) {
+                    return "r\(clampNoted(ms, 25...5000, what: "ramp", line: line, ctx: &ctx))"
+                }
+                if let amount = Int(arg) { return String(clampNoted(amount, 5...100, what: "controller", line: line, ctx: &ctx)) }
+                return arg
+            }
+        }
         guard let action = OutputAction.fromMacroText(verb: verb, args: args) else {
             ctx.error(line, String(localized: "Line \(line): mouse needs a button number, 0 to 31: mouse 4."))
             return
@@ -1139,6 +1156,8 @@ enum MacroText {
         }
         if let click = clickWords(tokens) {
             parseWordAction(kind, verb: click.verb, args: click.args, tokens[click.end...], line: line, ctx: &ctx)
+        } else if word == "controller" {
+            ctx.error(line, controllerMessage(tokens, line: line))
         } else if word == "key" {
             parseKeyMarked(kind, tokens.dropFirst(), verb: verb, line: line, ctx: &ctx)
         } else if kind != .tap, ["scroll", "type", "nudge"].contains(word) {
@@ -1474,22 +1493,53 @@ enum MacroText {
             guard second == "click" else { return nil }
             return ("\(first) click", [], tokens.startIndex + 2)
         case "mouse":
-            guard let second else { return nil }
+            // With no button number the line still reads as a mouse step, so
+            // the message is the mouse one, not "no key called mouse".
+            guard let second else { return ("mouse", [], tokens.startIndex + 1) }
             return ("mouse", [second], tokens.startIndex + 2)
         case "controller":
             // A control of the virtual controller: controller a, controller
-            // left stick up, and how far for a stick or trigger: controller
-            // rt 50%.
+            // left stick up, how far for a stick or trigger, controller rt
+            // 50%, and its Ramp-up, controller rt 50% ramp 0.5s.
             let words = tokens.dropFirst().prefix(3).prefix { $0.word != nil }.compactMap(\.word)
             guard let found = GameControllerControl.fromMacroWords(words) else { return nil }
-            let end = tokens.startIndex + 1 + found.count
+            var end = tokens.startIndex + 1 + found.count
+            var args = [found.control.rawValue]
             if found.control.isAnalog, end < tokens.endIndex, let amount = tokens[end].word.flatMap(GameControllerControl.macroAmount) {
-                return ("controller", [found.control.rawValue, String(amount)], end + 1)
+                args.append(String(amount))
+                end += 1
             }
-            return ("controller", [found.control.rawValue], end)
+            // Any time that reads: one out of range is brought into range with
+            // a note where the step is made (parseWordAction), not refused as
+            // an unreadable word.
+            if found.control.isAnalog, end + 1 < tokens.endIndex, tokens[end].word == "ramp",
+               let ms = tokens[end + 1].word.flatMap(parseDuration) {
+                args.append("r\(ms)")
+                end += 2
+            }
+            return ("controller", args, end)
         default:
             return nil
         }
+    }
+
+    /// A line that starts with controller but names no control either
+    /// controller's words know: the control is the problem, not the step.
+    private static func controllerMessage(_ tokens: ArraySlice<Token>, line: Int) -> String {
+        var named: [String] = []
+        for token in tokens.dropFirst() {
+            // Up to what can only follow a control: an amount, a time, a
+            // repeat, a number; a name such as l3 is the control.
+            guard named.count < 3, let word = token.word, !suffixStarters.contains(word), word != "ramp",
+                  !word.hasSuffix("%"), parseDuration(word) == nil, repeatSuffix(word) == nil,
+                  !(word.first.map { $0.isNumber || $0 == "." || $0 == "-" } ?? true) else { break }
+            named.append(word)
+        }
+        guard !named.isEmpty else {
+            return String(localized: "Line \(line): controller needs a control, as in controller a or controller left stick up.")
+        }
+        let control = named.joined(separator: " ")
+        return String(localized: "Line \(line): no Virtual Controller control called \(control). Write controller a, controller rt 50% or controller left stick up.")
     }
 
     /// Whether what follows a System Function's words can belong to it: the

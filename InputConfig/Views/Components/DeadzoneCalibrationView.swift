@@ -440,6 +440,11 @@ struct DeadzoneCalibrationView: View {
         v.formatted(.percent.precision(.fractionLength(0)))
     }
 
+    /// The same with a set number of decimals ("12,5 %" in German).
+    static func percent(_ v: Double, decimals: Int) -> String {
+        v.formatted(.percent.precision(.fractionLength(decimals)))
+    }
+
     /// Each reading is drawn over unseen room for its widest value, so a
     /// reading that changes 60 times a second never lays the sheet out again.
     @ViewBuilder

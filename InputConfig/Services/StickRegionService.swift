@@ -197,7 +197,7 @@ final class StickRegionService: ObservableObject {
         var out: [Int] = []
         for (i, row) in rows.enumerated() where row.input.type == .axis && row.id != zoneRow.id {
             let axis = row.input.index
-            let t = Double(row.deadzone ?? 0.25)
+            let t = Double(row.deadzone ?? MappingEngine.axisDefaultDeadzone(row))
             // The range the row's axis covers inside the zone, as the app
             // reads the axis (-1...1, stick Y down positive; 0...1 triggers).
             var lo: Double, hi: Double

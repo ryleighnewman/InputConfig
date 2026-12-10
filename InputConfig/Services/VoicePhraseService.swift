@@ -536,7 +536,7 @@ final class VoicePhraseService: ObservableObject {
     }
 
     /// Off. Apple's voice processing failed on every buffer on macOS 27
-    /// ("failed to run downlink DSP (I/O fault)", Nov 7 2026), so phrases
+    /// ("failed to run downlink DSP (I/O fault)"), so phrases
     /// went unheard, and while it ran it turned other audio down and
     /// switched the speaker's mute. The app's own spoken output is kept out
     /// in software instead: words heard while it speaks do not fire

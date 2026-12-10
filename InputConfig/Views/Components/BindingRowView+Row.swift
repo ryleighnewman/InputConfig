@@ -431,7 +431,11 @@ extension BindingRowView {
         .clipShape(RoundedRectangle(cornerRadius: 8))
         .contentShape(Rectangle())
         .debugExpandOptions($showAdvanced)
-        .modifier(DebugToggleOptionsModifier(displayNumber: displayNumber, toggle: toggleOptions, adjustLive: { showDeadzoneCalibration = true }))
+        .modifier(DebugToggleOptionsModifier(displayNumber: displayNumber, toggle: toggleOptions, adjustLive: { showDeadzoneCalibration = true },
+                                             write: {
+                                                 binding.repeatDelayMs = (binding.repeatDelayMs ?? 100) + 23
+                                                 binding.turboRate = (binding.turboRate ?? 10) + 1
+                                             }))
         .sheet(isPresented: $showDeadzoneCalibration) {
             DeadzoneCalibrationView(
                 axisIndex: binding.input.type == .stickRegion ? zoneRowAxis : binding.input.index,

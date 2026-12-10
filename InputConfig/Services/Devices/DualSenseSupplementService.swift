@@ -225,6 +225,8 @@ final class DualSenseSupplementService: @unchecked Sendable {
     // MARK: - Device lifecycle (called from IOKit callbacks - any thread)
 
     private func handleAttached(_ device: IOHIDDevice) {
+        // The app's own virtual controller is not a pad to read.
+        if VirtualGamepad.isOwn(serial: IOHIDDeviceGetProperty(device, kIOHIDSerialNumberKey as CFString) as? String) { return }
         guard let locRef = IOHIDDeviceGetProperty(device, kIOHIDLocationIDKey as CFString) as? NSNumber else { return }
         let location = locRef.uint64Value
         let pid = (IOHIDDeviceGetProperty(device, kIOHIDProductIDKey as CFString) as? NSNumber)?.int32Value ?? 0

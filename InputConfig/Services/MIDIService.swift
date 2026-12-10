@@ -1268,7 +1268,8 @@ final class MIDIInputService: @unchecked Sendable {
             }
         case 0xE:                   // pitch bend: 14-bit, center 8192
             let raw = (data2 << 7) | data1
-            pitchBend[deviceID, default: [:]][channel] = Float(raw - 8192) / 8192.0
+            // 8191 steps above center, 8192 below: each end reads exactly 1.
+            pitchBend[deviceID, default: [:]][channel] = raw >= 8192 ? Float(raw - 8192) / 8191.0 : Float(raw - 8192) / 8192.0
             arrivalCounter &+= 1
             bendStamps[deviceID, default: [:]][channel] = arrivalCounter
             if abs(raw - 8192) > 2048 {

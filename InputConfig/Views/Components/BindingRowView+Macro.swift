@@ -11,87 +11,38 @@ extension BindingRowView {
     var macroEditorSection: some View {
         VStack(alignment: .leading, spacing: 6) {
             // When it runs comes first: it is part of what the macro is, not
-            // a detail tucked beside the Add button.
-            HStack(spacing: 8) {
-                Text("When it runs")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                Picker("When it runs", selection: macroRunModeBinding) {
-                    Text("Every step, each time it is pressed").tag(0)
-                    // Not on a control that is never held (a spoken phrase,
-                    // a gesture, a tap, a knob turn, a sequence): its release
-                    // lands a poll or two after the press and cut the chain
-                    // after its first step. Not on a toggle either: the
-                    // engine's toggle branch never reads the flag.
-                    if macroHoldStopOffered {
-                        Text("Only while held; letting go stops it").tag(1)
-                    }
-                    Text("Again and again, until pressed again").tag(2)
+            // a detail tucked beside the Add button. The steps' File menu and
+            // List or Text sit at its right when they fit, on their own line
+            // when they do not.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    macroRunModeControl
+                    Spacer(minLength: 16)
+                    macroFileAndViewControls
                 }
-                .labelsHidden()
-                .pickerStyle(.menu)
-                .fixedSize()
-                .hoverHelp("Each time it is pressed: one press plays every step. Only while held: letting go stops the rest of the steps and releases any held keys. Until pressed again: the steps play over and over, with the Repeat wait between passes, and the next press stops them.")
-                Spacer()
+                VStack(alignment: .leading, spacing: 6) {
+                    macroRunModeControl
+                    HStack(spacing: 8) {
+                        Spacer(minLength: 0)
+                        macroFileAndViewControls
+                    }
+                }
             }
 
-            HStack(spacing: 8) {
-                Text("Playback")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                Picker("Playback speed", selection: macroSpeedBinding) {
-                    Text("Quarter speed").tag(0.25)
-                    Text("Half speed").tag(0.5)
-                    Text("As recorded").tag(1.0)
-                    Text("1.5 times").tag(1.5)
-                    Text("Double speed").tag(2.0)
-                    Text("Four times").tag(4.0)
+            // Speed and random timing, each beside its name and never
+            // squeezed: side by side when they fit, one under the other when
+            // not. Squeezed, the names broke into "Play-back" and "Ran-dom".
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    macroSpeedControl
+                    macroJitterControl
+                        .padding(.leading, 12)
+                    Spacer(minLength: 0)
                 }
-                .labelsHidden()
-                .pickerStyle(.menu)
-                .fixedSize()
-                .hoverHelp("Every wait and hold is divided by this.")
-                Picker("Random timing", selection: macroJitterBinding) {
-                    Text("Exact timing").tag(0)
-                    Text("Vary by 10%").tag(10)
-                    Text("Vary by 25%").tag(25)
-                    Text("Vary by 50%").tag(50)
+                VStack(alignment: .leading, spacing: 6) {
+                    macroSpeedControl
+                    macroJitterControl
                 }
-                .labelsHidden()
-                .pickerStyle(.menu)
-                .fixedSize()
-                .hoverHelp("Each wait and hold is stretched or shortened by up to this much at random, so a replay does not land on the same milliseconds every time.")
-                Spacer()
-                // The macro as a text file: the same lines the Text view
-                // shows, to keep, share or bring into another row.
-                Menu {
-                    Button("Export as text file\u{2026}") { exportMacroTextFile() }
-                        .disabled(binding.macroSteps?.isEmpty != false)
-                    Button("Import text file\u{2026}") { importMacroTextFile() }
-                    Divider()
-                    Button("Copy as text") { copyMacroText() }
-                        .disabled(binding.macroSteps?.isEmpty != false)
-                    Button("Paste text") { pasteMacroText() }
-                } label: {
-                    Label("File", systemImage: "doc.text")
-                        .font(.callout)
-                }
-                .menuStyle(.borderlessButton)
-                .controlSize(.small)
-                .fixedSize()
-                .accessibilityLabel("Macro file")
-                .hoverHelp("Save this macro as a plain text file, bring one in, or copy and paste it as text.")
-                // The same steps as a list of controls or as plain lines
-                // (cmd c, wait 300, type "hello") to read, edit and share.
-                Picker("Show steps as", selection: $macroShowsText) {
-                    Text("List").tag(false)
-                    Text("Text").tag(true)
-                }
-                .labelsHidden()
-                .pickerStyle(.segmented)
-                .fixedSize()
-                .accessibilityLabel("Show steps as")
-                .hoverHelp("List shows each step as controls. Text shows the same steps as plain lines, one step per line, to read, edit, copy or paste.")
             }
 
             if macroShowsText {
@@ -115,6 +66,7 @@ extension BindingRowView {
                     Button("Scroll") { addMacroStep(.scroll) }
                     Button("Move pointer by") { addMacroStep(.nudge) }
                     Button("System function") { addMacroStep(.system) }
+                    Button("Virtual Controller") { addMacroStep(.controller) }
                     Divider()
                     Button("Wait") { addMacroStep(.wait) }
                     Button("Move pointer") { addMacroStep(.moveTo) }
@@ -128,7 +80,7 @@ extension BindingRowView {
                 .fixedSize()
                 .disabled((binding.macroSteps?.count ?? 0) >= MacroRecording.maxSteps)
                 .accessibilityLabel("Add a step")
-                .hoverHelp("Adds a step at the end: a key, a click, text, a scroll, a system function, a pause, a pointer move or a wait for the screen.")
+                .hoverHelp("Adds a step at the end: a key, a click, text, a scroll, a system function, a Virtual Controller control, a pause, a pointer move or a wait for the screen.")
 
                 // Press the keys once and the steps write themselves, with
                 // the timing they were pressed with.
@@ -166,7 +118,7 @@ extension BindingRowView {
                 .buttonStyle(.solidSecondaryCompact)
                 .disabled(!macroPlaying && macroPlayCountdown == 0 && (binding.macroSteps?.isEmpty ?? true))
                 .accessibilityHint(macroPlayCountdown > 0 ? String(localized: "Stops the count") : "")
-                .hoverHelp("Counts three seconds while you switch to the app the macro is for, then plays every step once at the row's speed. Click again, or press Escape with InputConfig in front, to stop the count or the playback; from the other app, the emergency stop ends it.")
+                .hoverHelp("Counts three seconds while you switch to the app the macro is for, then plays every step once at the row's speed. Click again, or press Escape with InputConfig in front, to stop the count or the playback; from the other app, the emergency stop ends it. Virtual Controller steps press the controller of the preset that is running.")
             }
             .sheet(isPresented: $showMacroRecorder) {
                 MacroRecorderView(appending: binding.macroSteps?.isEmpty == false) { recorded in
@@ -203,6 +155,111 @@ extension BindingRowView {
         }
     }
 
+    /// A name beside its control, in the editor's small gray: never wrapped
+    /// or broken, so it reads as one word or phrase at any width.
+    private func macroFieldName(_ name: LocalizedStringKey) -> some View {
+        Text(name)
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .fixedSize()
+    }
+
+    private var macroRunModeControl: some View {
+        HStack(spacing: 8) {
+            macroFieldName("When it runs")
+            Picker("When it runs", selection: macroRunModeBinding) {
+                Text("Every step, each time it is pressed").tag(0)
+                // Not on a control that is never held (a spoken phrase,
+                // a gesture, a tap, a knob turn, a sequence): its release
+                // lands a poll or two after the press and cut the chain
+                // after its first step. Not on a toggle either: the
+                // engine's toggle branch never reads the flag.
+                if macroHoldStopOffered {
+                    Text("Only while held; letting go stops it").tag(1)
+                }
+                Text("Again and again, until pressed again").tag(2)
+            }
+            .labelsHidden()
+            .pickerStyle(.menu)
+            .fixedSize()
+            .hoverHelp("Each time it is pressed: one press plays every step. Only while held: letting go stops the rest of the steps and releases any held keys. Until pressed again: the steps play over and over, with the Repeat wait between passes, and the next press stops them.")
+        }
+    }
+
+    private var macroSpeedControl: some View {
+        HStack(spacing: 8) {
+            macroFieldName("Playback")
+            Picker("Playback speed", selection: macroSpeedBinding) {
+                Text("Quarter speed").tag(0.25)
+                Text("Half speed").tag(0.5)
+                Text("As recorded").tag(1.0)
+                Text("1.5 times").tag(1.5)
+                Text("Double speed").tag(2.0)
+                Text("Four times").tag(4.0)
+            }
+            .labelsHidden()
+            .voiceNames("Playback", "Playback speed")
+            .pickerStyle(.menu)
+            .fixedSize()
+            .hoverHelp("Every wait and hold is divided by this.")
+        }
+    }
+
+    private var macroJitterControl: some View {
+        HStack(spacing: 8) {
+            macroFieldName("Random timing")
+            Picker("Random timing", selection: macroJitterBinding) {
+                Text("Off").tag(0)
+                Text("Vary by 10%").tag(10)
+                Text("Vary by 25%").tag(25)
+                Text("Vary by 50%").tag(50)
+            }
+            .labelsHidden()
+            .pickerStyle(.menu)
+            .fixedSize()
+            .hoverHelp("Each wait and hold is stretched or shortened by up to this much at random, so a replay does not land on the same milliseconds every time.")
+        }
+    }
+
+    /// The macro as a text file, and the steps as controls or as lines.
+    private var macroFileAndViewControls: some View {
+        HStack(spacing: 8) {
+            // The macro as a text file: the same lines the Text view
+            // shows, to keep, share or bring into another row.
+            Menu {
+                Button("Export as text file\u{2026}") { exportMacroTextFile() }
+                    .disabled(binding.macroSteps?.isEmpty != false)
+                Button("Import text file\u{2026}") { importMacroTextFile() }
+                Divider()
+                Button("Copy as text") { copyMacroText() }
+                    .disabled(binding.macroSteps?.isEmpty != false)
+                Button("Paste text") { pasteMacroText() }
+            } label: {
+                Label("File", systemImage: "doc.text")
+                    .font(.callout)
+            }
+            .menuStyle(.borderlessButton)
+            .controlSize(.small)
+            .fixedSize()
+            .accessibilityLabel("Macro file")
+            // Voice Control users say the word they see first.
+            .voiceNames("File", "Macro file")
+            .hoverHelp("Save this macro as a plain text file, bring one in, or copy and paste it as text.")
+            // The same steps as a list of controls or as plain lines
+            // (cmd c, wait 300, type "hello") to read, edit and share.
+            Picker("Show steps as", selection: $macroShowsText) {
+                Text("List").tag(false)
+                Text("Text").tag(true)
+            }
+            .labelsHidden()
+            .pickerStyle(.segmented)
+            .fixedSize()
+            .accessibilityLabel("Show steps as")
+            .hoverHelp("List shows each step as controls. Text shows the same steps as plain lines, one step per line, to read, edit, copy or paste.")
+        }
+    }
+
     private func macroStepsList(_ steps: [MacroStep]) -> some View {
         VStack(spacing: 3) {
             ForEach(Array(steps.enumerated()), id: \.element.id) { index, step in
@@ -213,20 +270,39 @@ extension BindingRowView {
         }
     }
 
+    /// The widest step number this macro shows, for the number column.
+    private var macroStepNumberRoom: String { "\(max(1, binding.macroSteps?.count ?? 1))." }
+
+    /// A step's second line starts just inside its menu: the number column
+    /// and 6 points, then this line's own 4 point gap.
+    private var macroStepIndent: some View {
+        HStack(spacing: 0) {
+            Text(verbatim: macroStepNumberRoom).font(.callout.monospacedDigit()).hidden()
+            Spacer().frame(width: 6)
+        }
+        .accessibilityHidden(true)
+    }
+
     /// A step is two lines: what it does, then when. The timing used to sit
     /// on the same line as bare "50 50" fields, because their Wait and Hold
     /// labels were the first thing squeezed out of a narrow output column.
     private func macroStepRow(index: Int, step: MacroStep) -> some View {
         // The step's own text line, as the Text pane writes it, so the two
         // panes read the same and VoiceOver hears the step in one phrase.
+        let _ = nameControlsForPreset()
         let line = MacroText.writeLine(step, watches: macroTextWatches)
         let kind = step.eventKind ?? .tap
         return VStack(alignment: .leading, spacing: 3) {
         HStack(spacing: 6) {
-            Text("\(index + 1).")
-                .font(.callout.monospacedDigit())
-                .foregroundStyle(.hint)
-                .frame(width: 18)
+            // As wide as this macro's last number ("12." or "150."), so
+            // every step's menu starts at one edge at any Text Size.
+            ZStack(alignment: .trailing) {
+                Text(verbatim: macroStepNumberRoom).hidden().accessibilityHidden(true)
+                Text("\(index + 1).")
+            }
+            .font(.callout.monospacedDigit())
+            .foregroundStyle(.hint)
+            .lineLimit(1)
 
             // One menu for what the step does: the things it can press,
             // then the steps that press nothing. Two menus (Tap, Hold down,
@@ -250,9 +326,9 @@ extension BindingRowView {
             .controlSize(.small)
             // The output column gives a step about 520 px at a 1300 px
             // window: this and the widths below keep every step in it.
-            .frame(width: 116 * max(1, textScale))
+            .frame(width: (step.action.type == .gameController ? 140 : 116) * max(1, textScale))
             .accessibilityLabel("Step \(index + 1)")
-            .hoverHelp("What this step does: press a key or a mouse button, type text, scroll, run a system function, wait, move the pointer, or wait for something on the screen.")
+            .hoverHelp("What this step does: press a key, a mouse button or a Virtual Controller control, type text, scroll, run a system function, wait, move the pointer, or wait for something on the screen.")
 
             // Only a key, a mouse button or a control of the virtual
             // controller can be held across later steps.
@@ -305,44 +381,22 @@ extension BindingRowView {
                         binding.macroSteps = steps
                     })) {
                     Section("Buttons") {
-                        ForEach(GameControllerControl.buttons) { Text($0.menuName).tag($0) }
+                        ForEach(GameControllerControl.buttons) { Text($0.menuName(as: presetControllerKind)).tag($0) }
                     }
                     Section("D-pad") {
-                        ForEach(GameControllerControl.dpad) { Text($0.menuName).tag($0) }
+                        ForEach(GameControllerControl.dpad) { Text($0.menuName(as: presetControllerKind)).tag($0) }
                     }
                     Section("Left stick") {
-                        ForEach(GameControllerControl.leftStick) { Text($0.menuName).tag($0) }
+                        ForEach(GameControllerControl.leftStick) { Text($0.menuName(as: presetControllerKind)).tag($0) }
                     }
                     Section("Right stick") {
-                        ForEach(GameControllerControl.rightStick) { Text($0.menuName).tag($0) }
+                        ForEach(GameControllerControl.rightStick) { Text($0.menuName(as: presetControllerKind)).tag($0) }
                     }
                 }
                 .labelsHidden()
                 .controlSize(.small)
                 .frame(width: 130 * max(1, textScale))
                 .accessibilityLabel("Step \(index + 1) control")
-                // How far the step tilts a stick or pulls a trigger. A
-                // release lets go of it wherever it was held.
-                if step.action.resolvedControllerControl.isAnalog, (step.eventKind ?? .tap) != .up {
-                    Picker("How far", selection: SwiftUI.Binding(
-                        get: { Int(((macroStep(at: index)?.action.resolvedControllerAmount ?? 1) * 100).rounded()) },
-                        set: { amount in
-                            guard var steps = binding.macroSteps, index < steps.count else { return }
-                            steps[index].action.controllerAmount = amount >= 100 ? nil : amount
-                            binding.macroSteps = steps
-                        })) {
-                        ForEach([25, 50, 75, 100], id: \.self) { amount in
-                            Text("\(amount)%").tag(amount)
-                        }
-                        let own = Int((step.action.resolvedControllerAmount * 100).rounded())
-                        if ![25, 50, 75, 100].contains(own) { Text("\(own)%").tag(own) }
-                    }
-                    .labelsHidden()
-                    .controlSize(.small)
-                    .frame(width: 70 * max(1, textScale))
-                    .accessibilityLabel("How far")
-                    .hoverHelp("How far the stick is tilted or the trigger pulled. A stick or trigger row pushes it at most this far.")
-                }
             } else if step.action.type == .typeText {
                 DraftTextField(macroStepTextBinding(at: index)) { text in
                     TextField("Text to type", text: text)
@@ -453,11 +507,20 @@ extension BindingRowView {
             .font(.callout)
             .foregroundStyle(.secondary)
         }
+        // How far a stick or trigger step pushes it, and how it eases in,
+        // each with its name, on a line of their own. A release lets go of
+        // it wherever it was held, so it has neither, and a Wait, Move
+        // pointer or Wait for screen step keeps the control it had but
+        // presses nothing.
+        if step.action.type == .gameController, step.action.resolvedControllerControl.isAnalog,
+           !switchTrigger(step.action.resolvedControllerControl), kind == .tap || kind == .down {
+            macroStepAnalogLine(index: index, step: step)
+        }
         // When it plays, under what it does. A Wait step is nothing but
         // its pause, so its field sits on the first line after its menu.
         if kind != .wait {
             HStack(spacing: 4) {
-                Spacer().frame(width: 24)
+                macroStepIndent
                 fieldLabel("Wait")
                 macroMsField(macroDelayBinding(at: index), label: "Wait before step \(index + 1), milliseconds", voiceName: "Wait")
                 switch kind {
@@ -494,6 +557,57 @@ extension BindingRowView {
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Step \(index + 1)")
         .accessibilityValue(Text(verbatim: line))
+    }
+
+    /// How far a controller step tilts a stick or pulls a trigger, and its
+    /// Ramp-up, each named, so neither reads as a bare number.
+    private func macroStepAnalogLine(index: Int, step: MacroStep) -> some View {
+        let rampChoices = [0, 250, 500, 1000, 2000]
+        return HStack(spacing: 4) {
+            macroStepIndent
+            fieldLabel("How far")
+            Picker("How far", selection: SwiftUI.Binding(
+                get: { Int(((macroStep(at: index)?.action.resolvedControllerAmount ?? 1) * 100).rounded()) },
+                set: { amount in
+                    guard var steps = binding.macroSteps, index < steps.count else { return }
+                    steps[index].action.controllerAmount = amount >= 100 ? nil : amount
+                    binding.macroSteps = steps
+                })) {
+                ForEach([25, 50, 75, 100], id: \.self) { amount in
+                    Text("\(amount)%").tag(amount)
+                }
+                let own = Int((step.action.resolvedControllerAmount * 100).rounded())
+                if ![25, 50, 75, 100].contains(own) { Text("\(own)%").tag(own) }
+            }
+            .labelsHidden()
+            .controlSize(.small)
+            .fixedSize()
+            .accessibilityLabel("How far")
+            .hoverHelp("How far this step tilts the stick or pulls the trigger.")
+            fieldLabel("Ramp-up")
+                .padding(.leading, 10)
+            Picker("Ramp-up", selection: SwiftUI.Binding(
+                get: { macroStep(at: index)?.action.controllerRampMs ?? 0 },
+                set: { ms in
+                    guard var steps = binding.macroSteps, index < steps.count else { return }
+                    steps[index].action.controllerRampMs = ms < 25 ? nil : ms
+                    binding.macroSteps = steps
+                })) {
+                ForEach(rampChoices, id: \.self) { ms in
+                    Text(ms == 0 ? String(localized: "Off") : String(format: String(localized: "%.3g s"), locale: .current, Double(ms) / 1000)).tag(ms)
+                }
+                let own = step.action.controllerRampMs ?? 0
+                if !rampChoices.contains(own) {
+                    Text(String(format: String(localized: "%.3g s"), locale: .current, Double(own) / 1000)).tag(own)
+                }
+            }
+            .labelsHidden()
+            .controlSize(.small)
+            .fixedSize()
+            .accessibilityLabel("Ramp-up")
+            .hoverHelp("Takes this long to reach How far, and as long to come back once the step lets go. A Tap lets go after its hold time, so hold the step at least this long. Off moves it at once.")
+            Spacer(minLength: 0)
+        }
     }
 
     /// A milliseconds field and its unit, the one shape every step's
@@ -563,7 +677,10 @@ extension BindingRowView {
                 // Just filled by a paste or an import from the List view: a
                 // reload here erased the message saying why it failed.
                 if macroTextJustShown { macroTextJustShown = false; if macroText != macroTextWritten { holdMacroText() } }
-                else if macroText == macroTextWritten { loadMacroText() } else { holdMacroText() }
+                else if macroText == macroTextWritten { loadMacroText() }
+                // Read again: leaving the pane cancels a parse still waiting,
+                // and the result shown (and Apply's state) was the older text's.
+                else { holdMacroText(); scheduleMacroTextParse() }
             },
             edited: {
                 scheduleMacroTextParse()
@@ -589,8 +706,9 @@ extension BindingRowView {
     private func writtenMacroText(heading: Bool) -> String {
         // In the pane the row's settings are the pickers right above it,
         // so only a copy for the clipboard carries them as lines.
-        MacroText.write(steps: binding.macroSteps ?? [], options: heading ? MacroTextOptions(row: binding) : nil,
-                        watches: macroTextWatches, heading: heading ? binding.input.displayName : nil)
+        nameControlsForPreset()
+        return MacroText.write(steps: binding.macroSteps ?? [], options: heading ? MacroTextOptions(row: binding) : nil,
+                               watches: macroTextWatches, heading: heading ? binding.input.displayName : nil)
     }
 
     private func parseMacroText(_ text: String) -> MacroTextResult { parseMacroText(text, for: binding) }
@@ -632,7 +750,7 @@ extension BindingRowView {
     /// The import review's wording for the steps that open or type
     /// something, so a pasted macro is read before it is kept.
     private func macroTextReviewLine(_ steps: [MacroStep]) -> String {
-        var lines = steps.map(\.action).filter(\.opensSomething).map(\.importReviewLine)
+        var lines = steps.filter(\.presses).map(\.action).filter(\.opensSomething).map(\.importReviewLine)
         if SpotlightChord.inMacro(steps, spotlightKey: false) {
             lines.append(String(localized: "Opens Spotlight with Command Space"))
         }
@@ -1112,12 +1230,23 @@ extension BindingRowView {
             // Locked or asleep since the count began: nothing plays there.
             guard engine.playMacroFromEditor(steps, speed: binding.macroSpeed ?? 1,
                                              jitterPercent: binding.macroJitterPercent ?? 0,
-                                             scrollMultiplier: presetScrollMultiplier) else {
+                                             scrollMultiplier: presetScrollMultiplier,
+                                             virtualPlayer: groupVirtualPlayer) else {
                 endMacroPlayOnce()
                 AccessibilityNotification.Announcement(String(localized: "Playback stopped")).post()
                 return
             }
-            AccessibilityNotification.Announcement(String(localized: "Playing \(steps.count) steps")).post()
+            // Its Virtual Controller steps press the running preset's
+            // controller: with none, they press nothing, and it says so.
+            let pressesController = steps.contains { $0.action.type == .gameController && ($0.eventKind ?? .tap).presses }
+            switch pressesController ? engine.editorPlayPadReach(player: groupVirtualPlayer) : .reaches {
+            case .reaches:
+                AccessibilityNotification.Announcement(String(localized: "Playing \(steps.count) steps")).post()
+            case .noRunningPreset:
+                AccessibilityNotification.Announcement(String(localized: "Playing the steps. Its Virtual Controller steps press nothing: no running preset has that controller.")).post()
+            case .notMade:
+                AccessibilityNotification.Announcement(String(localized: "Playing the steps. Its Virtual Controller steps press nothing: macOS has not made the running preset's virtual controller, which needs Accessibility.")).post()
+            }
             macroPlaying = true
             while engine.editorPlaybackRunning, !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(250))
@@ -1269,6 +1398,7 @@ extension BindingRowView {
                 guard var steps = binding.macroSteps, index < steps.count else { return }
                 steps[index].action.systemActionKind = $0
                 binding.macroSteps = steps
+                AccessibilityShortcut.offerIfMissing(for: $0)
             }
         )
     }

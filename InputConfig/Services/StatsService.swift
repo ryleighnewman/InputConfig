@@ -35,6 +35,8 @@ final class StatsService: ObservableObject, @unchecked Sendable {
         var totalScrollTicks: Int = 0
         var totalTouchpadFingerEvents: Int = 0
         var totalMacroExecutions: Int = 0
+        /// Presses of a Virtual Controller control, for the Output mix.
+        var totalVirtualControllerPresses: Int = 0
         /// Daily connection log - `yyyy-MM-dd` → seconds connected that day.
         var dailyConnectedSeconds: [String: TimeInterval] = [:]
         /// "btn 5" / "axi 0 +" / "tpr <id>" → press counter.
@@ -237,9 +239,22 @@ final class StatsService: ObservableObject, @unchecked Sendable {
     func recordScroll(ticks: Int) { stats.totalScrollTicks += abs(ticks); markDirty() }
     func recordTouchpadEvent() { stats.totalTouchpadFingerEvents += 1; markDirty() }
     func recordMacroExecution() { stats.totalMacroExecutions += 1; markDirty() }
+    func recordVirtualControllerPress() { stats.totalVirtualControllerPresses += 1; markDirty() }
     #if DEBUG
     /// Tests only: puts the counts back after a bench run that pressed keys.
-    func debugRestore(_ saved: PersistentStats) { stats = saved; markDirty() }
+    func debugRestore(_ saved: PersistentStats) {
+        // The snapshot, with the connected time the clocks flushed since it
+        // was taken: a real controller's time during a test run is real use.
+        var s = saved
+        s.totalConnectedTime = stats.totalConnectedTime
+        s.dailyConnectedSeconds = stats.dailyConnectedSeconds
+        for (name, time) in stats.controllerTimeByName
+        where saved.controllerTimeByName[name] != nil || saved.controllerConnectionCount[name] != nil {
+            s.controllerTimeByName[name] = time
+        }
+        stats = s
+        markDirty()
+    }
     #endif
 
     // MARK: - Derived
@@ -366,12 +381,30 @@ final class StatsService: ObservableObject, @unchecked Sendable {
     private func flushNow() {
         let snapshot = stats
         let url = fileURL
+        let side = virtualCountURL
         persistQueue.async {
             if let data = try? JSONEncoder().encode(snapshot) {
                 try? data.write(to: url, options: .atomic)
             }
+            Self.writeVirtualCount(snapshot.totalVirtualControllerPresses, since: snapshot.firstLaunchAt, to: side)
         }
         dirty = false
+    }
+
+    /// The Virtual Controller press count, also kept in its own small file:
+    /// an older copy of the app shares this container, reads stats.json and
+    /// writes it back without the keys it does not know.
+    private var virtualCountURL: URL {
+        fileURL.deletingLastPathComponent().appendingPathComponent("stats-virtual-controller.json")
+    }
+
+    nonisolated private static func writeVirtualCount(_ count: Int, since: Date, to url: URL) {
+        // With the statistics' own start date: a Reset Statistics in either
+        // copy starts a new one, and the count from before it is not taken.
+        let record = ["totalVirtualControllerPresses": count, "firstLaunchAt": Int(since.timeIntervalSince1970)]
+        if let data = try? JSONEncoder().encode(record) {
+            try? data.write(to: url, options: .atomic)
+        }
     }
 
     /// Synchronous flush for app termination. Rolls up in-flight session time
@@ -397,15 +430,32 @@ final class StatsService: ObservableObject, @unchecked Sendable {
         }
         let snapshot = stats
         let url = fileURL
+        let side = virtualCountURL
         persistQueue.sync {
             if let data = try? JSONEncoder().encode(snapshot) {
                 try? data.write(to: url, options: .atomic)
             }
+            Self.writeVirtualCount(snapshot.totalVirtualControllerPresses, since: snapshot.firstLaunchAt, to: side)
         }
         dirty = false
     }
 
     private func load() {
+        // The larger of the two: stats.json loses the count when an older
+        // copy rewrites it; the side file loses nothing it wrote. Not after
+        // a reset in the older copy, which starts the statistics over with a
+        // new start date: the side file's date no longer matches.
+        var statsRead = false
+        defer {
+            if let data = try? Data(contentsOf: virtualCountURL),
+               let side = try? JSONDecoder().decode([String: Int].self, from: data),
+               let count = side["totalVirtualControllerPresses"] {
+                let sameStart = side["firstLaunchAt"].map { abs($0 - Int(stats.firstLaunchAt.timeIntervalSince1970)) <= 2 } ?? true
+                if sameStart || !statsRead {
+                    stats.totalVirtualControllerPresses = max(stats.totalVirtualControllerPresses, count)
+                }
+            }
+        }
         guard let data = try? Data(contentsOf: fileURL) else { return }
         guard let decoded = try? JSONDecoder().decode(PersistentStats.self, from: data) else {
             // Unreadable: keep it beside the new file instead of letting
@@ -416,6 +466,7 @@ final class StatsService: ObservableObject, @unchecked Sendable {
             return
         }
         stats = decoded
+        statsRead = true
     }
 
     private func recordDailyConnection(delta: TimeInterval) {
@@ -445,7 +496,7 @@ extension StatsService.PersistentStats {
         case presetActivationCount, presetTimeByName, presetActivationCountByName
         case totalButtonPresses, totalKeyPresses, totalMouseClicks, totalMidiEvents
         case totalMouseMotionPixels, totalScrollTicks, totalTouchpadFingerEvents
-        case totalMacroExecutions, dailyConnectedSeconds, inputPressCounts
+        case totalMacroExecutions, totalVirtualControllerPresses, dailyConnectedSeconds, inputPressCounts
         case controllerTimeByName, controllerConnectionCount
     }
 
@@ -472,6 +523,7 @@ extension StatsService.PersistentStats {
         s.totalScrollTicks = try c.decodeIfPresent(Int.self, forKey: .totalScrollTicks) ?? s.totalScrollTicks
         s.totalTouchpadFingerEvents = try c.decodeIfPresent(Int.self, forKey: .totalTouchpadFingerEvents) ?? s.totalTouchpadFingerEvents
         s.totalMacroExecutions = try c.decodeIfPresent(Int.self, forKey: .totalMacroExecutions) ?? s.totalMacroExecutions
+        s.totalVirtualControllerPresses = try c.decodeIfPresent(Int.self, forKey: .totalVirtualControllerPresses) ?? s.totalVirtualControllerPresses
         s.dailyConnectedSeconds = try c.decodeIfPresent([String: TimeInterval].self, forKey: .dailyConnectedSeconds) ?? s.dailyConnectedSeconds
         s.inputPressCounts = try c.decodeIfPresent([String: Int].self, forKey: .inputPressCounts) ?? s.inputPressCounts
         s.controllerTimeByName = try c.decodeIfPresent([String: TimeInterval].self, forKey: .controllerTimeByName) ?? s.controllerTimeByName

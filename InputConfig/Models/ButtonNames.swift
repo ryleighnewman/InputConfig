@@ -147,6 +147,12 @@ enum ButtonNames {
     /// Short labels for the visualizer's shoulder, trigger and center
     /// buttons (4, 5, 6, 7, 8, 9, 10), by standard position; nil where the
     /// family has no such button. A nil family gets names that fit any pad.
+    /// A controller's Home button, apart from the window's Home page:
+    /// translated as the button is named, not as a start page.
+    static var homeButton: String {
+        String(localized: "button.home", defaultValue: "Home", comment: "The Home button on a controller, not the window's Home page")
+    }
+
     static func short(_ index: Int, family: FaceLetters?, model: ModelNames = .none) -> String? {
         if let renamed = model.short[index] { return LayoutText.t(renamed) }
         switch family {
@@ -155,9 +161,9 @@ enum ButtonNames {
         case .stadia?:
             return [4: "L1", 5: "R1", 6: "L2", 7: "R2", 8: String(localized: "Options"), 9: String(localized: "Menu"), 10: "Stadia"][index]
         case .nintendo?:
-            return [4: "L", 5: "R", 6: "ZL", 7: "ZR", 8: "\u{2212}", 9: "+", 10: String(localized: "Home")][index]
+            return [4: "L", 5: "R", 6: "ZL", 7: "ZR", 8: "\u{2212}", 9: "+", 10: ButtonNames.homeButton][index]
         case .gameCube?:
-            return [4: "L", 5: "Z", 6: "L", 7: "R", 9: String(localized: "Start"), 10: String(localized: "Home")][index]
+            return [4: "L", 5: "Z", 6: "L", 7: "R", 9: String(localized: "Start"), 10: ButtonNames.homeButton][index]
         case .steamController2026?:
             return [4: "L1", 5: "R1", 6: "L2", 7: "R2", 8: String(localized: "View"), 9: String(localized: "Menu"), 10: "Steam"][index]
         case .steamController?:
@@ -166,7 +172,7 @@ enum ButtonNames {
         case .xbox?:
             return [4: "LB", 5: "RB", 6: "LT", 7: "RT", 8: String(localized: "View"), 9: String(localized: "Menu"), 10: "Xbox"][index]
         case .automatic?, .positions?, nil:
-            return [4: "LB", 5: "RB", 6: "LT", 7: "RT", 8: String(localized: "Select"), 9: String(localized: "Start"), 10: String(localized: "Home")][index]
+            return [4: "LB", 5: "RB", 6: "LT", 7: "RT", 8: String(localized: "Select"), 9: String(localized: "Start"), 10: ButtonNames.homeButton][index]
         }
     }
 
@@ -317,7 +323,7 @@ enum ButtonNames {
     static let nintendo: [Int: String] = [
         0: "B", 1: "A", 2: "Y", 3: "X",
         4: "L", 5: "R", 6: "ZL", 7: "ZR",
-        8: String(localized: "Minus"), 9: String(localized: "Plus"), 10: String(localized: "Home"),
+        8: String(localized: "Minus"), 9: String(localized: "Plus"), 10: ButtonNames.homeButton,
         11: String(localized: "Left stick press"), 12: String(localized: "Right stick press"),
         14: String(localized: "Capture"),
         // Switch 2 Pro Controller: C and the two back buttons.

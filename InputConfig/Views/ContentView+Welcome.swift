@@ -326,16 +326,41 @@ extension ContentView {
                         .strokeBorder(Color.secondary.opacity(0.12), lineWidth: 1)
                 )
                 .padding(.horizontal, 28)
-                .padding(.bottom, 30)
+                // Room for the Share button in the corner below it.
+                .padding(.bottom, 58)
             }
             .frame(maxWidth: .infinity)
         }
+        // The scroll bar ends as far above the Share button as it starts
+        // below the Settings button, so the two corners mirror each other.
+        .contentMargins(.bottom, 44.5, for: .scrollIndicators)
         // The tour's highlighted card is scrolled into view.
         .onChange(of: tutorialFeatureSpotlight) { _, kind in
             guard let kind else { return }
             withAnimation(.easeInOut(duration: 0.5)) { welcomeProxy.scrollTo(kind, anchor: .center) }
         }
         }  // ScrollViewReader
+        .overlay(alignment: .bottomTrailing) { shareAppButton }
+    }
+
+    /// The home screen's bottom right corner, the mirror of the Settings
+    /// button at the top right (the same 36 point circle, its center 26 points
+    /// in from both edges): shares the app's App Store page through the macOS
+    /// share menu (Messages, Mail, AirDrop, Copy Link and the rest).
+    private var shareAppButton: some View {
+        ShareLink(item: URL(string: "https://apps.apple.com/app/inputconfig/id6777759147")!,
+                  message: Text("A free accessibility tool that maps any input device to anything on your Mac.")) {
+            Image(systemName: "square.and.arrow.up")
+                .font(.system(size: 15, weight: .medium))
+                .frame(width: 36, height: 36)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .liquidGlass(in: Circle(), interactive: true)
+        .help("Share InputConfig")
+        .accessibilityLabel("Share InputConfig")
+        .padding(.trailing, 8)
+        .padding(.bottom, 8)
     }
 
     /// Clickable feature card that opens the matching animated demo sheet.
@@ -1453,7 +1478,13 @@ extension ContentView {
         // warning (log entry, orange icon) says so instead.
         if !accessibility.isTrusted, presetUsesKeyboardOrMouse(preset) {
             if canPresentSheet {
-                showAccessibilityAlert = true
+                if AccessibilityPermissionService.usesProtectionOverride {
+                    // The steps explain it and carry the way to fix it.
+                    showingAccessibilityIntro = true
+                } else {
+                    accessibilityAlertNamesController = preset.needsAccessibilityOnlyForVirtualController
+                    showAccessibilityAlert = true
+                }
             } else {
                 MenuBarController.warnIfAccessibilityMissing(for: preset, background: true)
             }
@@ -1473,10 +1504,26 @@ extension ContentView {
     }
 
     /// Reassuring, proactive Accessibility explainer shown on launch when the
-    /// permission isn't granted. Spells out exactly what the app uses it for
-    /// and that nothing leaves the Mac, so people can decide with the facts.
+    /// permission isn't granted. From macOS 27.3 it is the steps to allow
+    /// InputConfig; before, the switch in the Accessibility list.
     @ViewBuilder
     var accessibilityIntroSheet: some View {
+        if AccessibilityPermissionService.usesProtectionOverride {
+            AccessibilityStepsSheet(
+                onDone: { showingAccessibilityIntro = false },
+                onLater: {
+                    // Remembered: the sheet opened on every launch. The
+                    // banner and the steps on activating a preset that
+                    // needs the permission still ask when it matters.
+                    suppressAccessibilitySteps = true
+                    showingAccessibilityIntro = false
+                })
+        } else {
+            legacyAccessibilityIntroSheet
+        }
+    }
+
+    private var legacyAccessibilityIntroSheet: some View {
         VStack(spacing: 16) {
             Image(systemName: "accessibility")
                 .font(.system(size: 46, weight: .regular))
@@ -1493,9 +1540,10 @@ extension ContentView {
 
             Text(accessibility.isTrusted ? String(localized: "Accessibility Is On") : String(localized: "Turn On Accessibility"))
                 .font(.title2.weight(.bold))
+                .multilineTextAlignment(.center)
                 .accessibilityAddTraits(.isHeader)
 
-            Text("InputConfig uses macOS Accessibility to send the keyboard and mouse actions your controller is mapped to, and to read your Mac's keyboard and mouse while a preset, Scan, or the Live Visualizer uses them as inputs. Everything stays on your Mac; nothing is recorded or sent anywhere.")
+            Text("InputConfig uses macOS Accessibility to send the keyboard and mouse actions your controller is mapped to, to make the Virtual Controller, and to read your Mac's keyboard and mouse while a preset, Scan, or the Live Visualizer uses them as inputs. Everything stays on your Mac; nothing is recorded or sent anywhere.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -1658,7 +1706,7 @@ extension ContentView {
         welcomeIntroSeen = true
         showingWelcomeIntro = false
         // Then the permission, if it is still needed.
-        if !accessibility.isTrusted && !suppressAccessibilityIntro {
+        if !accessibility.isTrusted && !accessibilityIntroSuppressed {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
                 // Not over a sheet opened meanwhile (Command N): the flag
                 // stayed on and blocked every later sheet.
@@ -1682,14 +1730,30 @@ extension ContentView {
             HStack(spacing: 10) {
                 Image(systemName: "accessibility")
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Accessibility access needed")
+                    Text(AccessibilityPermissionService.usesProtectionOverride
+                         ? String(localized: "Allow InputConfig in System Settings")
+                         : String(localized: "Accessibility access needed"))
                         .font(.caption.weight(.semibold))
-                    Text("Turn on InputConfig in Privacy & Security → Accessibility to send keyboard & mouse input.")
+                    Text(AccessibilityPermissionService.usesProtectionOverride
+                         ? (active.needsAccessibilityOnlyForVirtualController
+                            ? String(localized: "Allow InputConfig in Privacy & Security → \(accessibility.paneName) to make the virtual controller.")
+                            : String(localized: "Allow InputConfig in Privacy & Security → \(accessibility.paneName) to send keyboard & mouse input."))
+                         : (active.needsAccessibilityOnlyForVirtualController
+                            ? String(localized: "Turn on InputConfig in Privacy & Security → Accessibility to make the virtual controller.")
+                            : String(localized: "Turn on InputConfig in Privacy & Security → Accessibility to send keyboard & mouse input.")))
                         .font(.caption2)
                         .foregroundStyle(.white.opacity(0.92))
                 }
                 Spacer(minLength: 8)
-                Button("Open Settings") { accessibility.requestAccess() }
+                Button(AccessibilityPermissionService.usesProtectionOverride
+                       ? String(localized: "Show Steps")
+                       : String(localized: "Open Settings")) {
+                    if AccessibilityPermissionService.usesProtectionOverride {
+                        showingAccessibilityIntro = true
+                    } else {
+                        accessibility.requestAccess()
+                    }
+                }
                     .buttonStyle(.plain)
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(Self.bannerOrange)
@@ -1757,6 +1821,351 @@ extension ContentView {
             let frame = contentView.bounds
             let rect = NSRect(x: frame.midX, y: frame.midY, width: 1, height: 1)
             picker.show(relativeTo: rect, of: contentView, preferredEdge: .minY)
+        }
+    }
+}
+
+// MARK: - Adding the app by hand (macOS 27.3 and later)
+
+/// Which step of adding InputConfig by hand is showing. One for the app,
+/// so the intro sheet and the panel beside System Settings stay on the
+/// same step.
+@MainActor
+final class AccessibilityGuideState: ObservableObject {
+    static let shared = AccessibilityGuideState()
+    static let count = 5
+
+    @Published private(set) var step = 0
+    /// Which way the cards slide: forward brings the next one in from the
+    /// trailing edge.
+    @Published private(set) var forward = true
+
+    func go(to index: Int) {
+        let target = min(max(index, 0), Self.count - 1)
+        guard target != step else { return }
+        forward = target > step
+        withAnimation(.smooth(duration: 0.3)) { step = target }
+    }
+
+    func reset() {
+        forward = true
+        step = 0
+    }
+}
+
+/// The steps for adding InputConfig to System & App Protection Override,
+/// one at a time with Back and Next. From macOS 27.3 an app that sends
+/// keys and clicks is added there by hand: macOS shows no prompt and lists
+/// no row until the person adds it. Button names come from System Settings
+/// itself, so each step quotes what is on screen.
+struct AccessibilityGuidePager: View {
+    @ObservedObject var accessibility: AccessibilityPermissionService
+    @ObservedObject private var guide = AccessibilityGuideState.shared
+
+    private struct Step {
+        let text: String
+        var note: String? = nil
+        var link: (label: String, url: URL)? = nil
+    }
+
+    private var steps: [Step] {
+        // The app as the file picker lists it, in case it was renamed.
+        var app = FileManager.default.displayName(atPath: Bundle.main.bundlePath)
+        if app.hasSuffix(".app") { app.removeLast(4) }
+        let folder = Bundle.main.bundleURL.deletingLastPathComponent()
+        let choose = folder.path == "/Applications"
+            ? String(localized: "Choose \(app) in the Applications folder.")
+            : String(localized: "Choose \(app) in the “\(FileManager.default.displayName(atPath: folder.path))” folder.")
+        return [
+            Step(text: String(localized: "macOS 27.3 has new ways to enable advanced accessibility features. Please follow these steps to get it all sorted.")),
+            // Two short actions in the same place, one line each.
+            Step(text: String(localized: "Click the + button at the bottom of the list.") + "\n" + choose),
+            // The button's name reads as more than InputConfig does with
+            // it, so this step says so before the list in the next one.
+            Step(text: String(localized: "Click “\(accessibility.overrideButtonName)”, not “\(accessibility.chooseAppsButtonName)”."),
+                 note: String(localized: "It sounds scary, but all it means is that InputConfig can send keystrokes and mouse actions, among other things. Apple groups all of these settings together.")),
+            // macOS lists everything an allowed app could do, photos and
+            // browsing history among them, so this step says what
+            // InputConfig does not do, and where to check.
+            Step(text: String(localized: "Click “\(accessibility.okButtonName)” beside each item, then click “\(accessibility.allowButtonName)”."),
+                 note: String(localized: "InputConfig is open source, and will not touch your pictures, view your history, or perform malicious actions."),
+                 link: (String(localized: "View the repository on GitHub"),
+                        URL(string: "https://github.com/ryleighnewman/InputConfig")!)),
+            Step(text: String(localized: "If asked, confirm with Touch ID or your password.")),
+        ]
+    }
+
+    var body: some View {
+        let all = steps
+        let index = min(guide.step, all.count - 1)
+        VStack(spacing: 14) {
+            // Every step is laid out unseen underneath, so the area keeps
+            // the longest step's height and the buttons never move under
+            // the pointer; each step starts at the top of it, so its number
+            // and instruction are always in the same place.
+            ZStack {
+                ForEach(all.indices, id: \.self) { i in
+                    stepView(all[i], index: i, total: all.count).hidden()
+                }
+            }
+            .overlay(alignment: .top) {
+                stepView(all[index], index: index, total: all.count)
+                    .id(index)
+                    .transition(.asymmetric(
+                        insertion: .move(edge: guide.forward ? .trailing : .leading).combined(with: .opacity),
+                        removal: .move(edge: guide.forward ? .leading : .trailing).combined(with: .opacity)))
+            }
+            .frame(maxWidth: .infinity)
+            .clipped()
+
+            HStack(spacing: 6) {
+                ForEach(all.indices, id: \.self) { i in
+                    Circle()
+                        .fill(i == index ? Color.accentColor : Color.secondary.opacity(0.3))
+                        .frame(width: 7, height: 7)
+                }
+            }
+            .accessibilityHidden(true)
+
+            if index == 0 {
+                // The first step is the app's to do: it opens the pane, and
+                // the steps move on once System Settings is up.
+                Button {
+                    accessibility.requestAccess()
+                } label: {
+                    HStack(spacing: 6) {
+                        if accessibility.openingSettings {
+                            ProgressView().controlSize(.small)
+                        }
+                        Text(accessibility.openingSettings
+                             ? String(localized: "Waiting for System Settings to load the page…")
+                             : String(localized: "Open System Settings"))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.solid)
+                .disabled(accessibility.openingSettings)
+                .keyboardShortcut(.defaultAction)
+            } else {
+                HStack(spacing: 10) {
+                    Button {
+                        guide.go(to: index - 1)
+                    } label: {
+                        Text("Back").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.solidSecondary)
+                    .keyboardShortcut(.leftArrow, modifiers: [])
+
+                    if index == all.count - 1 {
+                        // Nothing is left to press: the sheet looks for the
+                        // permission once a second, and says so.
+                        HStack(spacing: 6) {
+                            ProgressView().controlSize(.small)
+                            Text("Checking for permission…")
+                                .lineLimit(2)
+                                .minimumScaleFactor(0.8)
+                        }
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity)
+                        .accessibilityElement(children: .combine)
+                    } else {
+                        Button {
+                            guide.go(to: index + 1)
+                        } label: {
+                            Text("Next").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.solid)
+                        .keyboardShortcut(.rightArrow, modifiers: [])
+                    }
+                }
+            }
+        }
+        // System Settings is up, or the wait is over: on to the next step.
+        .onChange(of: accessibility.openingSettings) { was, now in
+            if was, !now, guide.step == 0 { guide.go(to: 1) }
+        }
+        // The step changes without focus moving, so VoiceOver reads it out.
+        .onChange(of: guide.step) { _, new in
+            let i = min(new, all.count - 1)
+            AccessibilityNotification.Announcement(
+                String(localized: "Step \(i + 1) of \(all.count)") + ". " + all[i].text).post()
+        }
+    }
+
+    /// One step: its number and its instruction, in the sheet's one text
+    /// size, with the step's notice under it.
+    private func stepView(_ step: Step, index: Int, total: Int) -> some View {
+        VStack(spacing: 6) {
+            Text("Step \(index + 1) of \(total)")
+                .fontWeight(.semibold)
+                .foregroundStyle(.secondary)
+            Text(step.text)
+                .fixedSize(horizontal: false, vertical: true)
+            if let note = step.note {
+                Text(note)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 4)
+            }
+            if let link = step.link {
+                Link(link.label, destination: link.url)
+                    .help(link.url.absoluteString)
+            }
+        }
+        .font(.callout)
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .contain)
+        // A plain open from a background app can leave the browser behind.
+        .environment(\.openURL, OpenURLAction { url in
+            AccessibilityPermissionService.openInFront(url)
+            return .handled
+        })
+    }
+}
+
+/// From macOS 27.3: why InputConfig needs the permission and the steps to
+/// allow it, one card at a time. Every place in the app that asks for the
+/// permission shows this sheet, so the steps are always inside InputConfig.
+struct AccessibilityStepsSheet: View {
+    @ObservedObject private var accessibility = AccessibilityPermissionService.shared
+    let onDone: () -> Void
+    let onLater: () -> Void
+
+    /// Why the permission is needed.
+    static var purpose: String {
+        String(localized: "InputConfig uses special accessibility permissions to send the keyboard and mouse actions your input devices are mapped to, and to make the Virtual Controller.")
+    }
+
+    var body: some View {
+        // The Welcome sheet's layout: the bold title, then one text size,
+        // and full-width buttons.
+        VStack(spacing: 16) {
+            Image(systemName: "accessibility")
+                .font(.system(size: 46, weight: .regular))
+                .foregroundStyle(.white)
+                .frame(width: 84, height: 84)
+                // The gradient lets some of the glass behind it through.
+                .background(
+                    Circle().fill(LinearGradient(colors: [.blue, .indigo],
+                                                 startPoint: .top, endPoint: .bottom))
+                        .opacity(0.72)
+                )
+                .liquidGlass(in: Circle())
+                .padding(.top, 6)
+                .accessibilityHidden(true)
+
+            Text(accessibility.isTrusted ? String(localized: "InputConfig Is Allowed")
+                                         : String(localized: "Allow InputConfig in System Settings"))
+                .font(.title2.weight(.bold))
+                .multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
+
+            Text(Self.purpose)
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if accessibility.isTrusted {
+                Text("Every mapping can run.")
+                    .font(.callout)
+                Button {
+                    onDone()
+                } label: {
+                    Text("Done").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.solid)
+                .keyboardShortcut(.defaultAction)
+                .closesOnEscape { onDone() }
+                .padding(.top, 4)
+            } else {
+                AccessibilityGuidePager(accessibility: accessibility)
+                    .padding(.top, 4)
+                Button("Maybe Later") { onLater() }
+                    .keyboardShortcut(.cancelAction)
+                    .buttonStyle(.plain)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(28)
+        .frame(width: 430)
+        .onAppear {
+            AccessibilityGuideState.shared.reset()
+            accessibility.prepareSystemSettings()
+        }
+        // macOS sends no notice when the permission changes, so the sheet
+        // looks once a second for as long as it is up.
+        .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in
+            if !accessibility.isTrusted { accessibility.refresh() }
+        }
+        // Allowed while System Settings is in front: InputConfig comes
+        // back, showing that it is allowed.
+        .onChange(of: accessibility.isTrusted) { _, trusted in
+            guard trusted, !NSApp.isActive else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                AccessibilityPermissionService.bringAppToFront()
+            }
+        }
+    }
+}
+
+extension View {
+    /// The macOS 27.3 steps as a sheet over this view, for a button that
+    /// asks for the permission from a window or another sheet.
+    func accessibilityStepsSheet(isPresented: Binding<Bool>) -> some View {
+        sheet(isPresented: isPresented) {
+            AccessibilityStepsSheet(onDone: { isPresented.wrappedValue = false },
+                                    onLater: { isPresented.wrappedValue = false })
+                .glassBackground()
+        }
+    }
+}
+
+/// A request from outside the main window (the menu bar) to show the
+/// macOS 27.3 steps there. The main window answers it as soon as it can,
+/// including one SwiftUI is still opening.
+@MainActor
+final class AccessibilityStepsRequest: ObservableObject {
+    static let shared = AccessibilityStepsRequest()
+    @Published var pending = false
+}
+
+/// Shows the requested steps: as the main window's own sheet, over the
+/// editor or Settings when one of those is up, or once another sheet
+/// closes.
+struct AccessibilityStepsRouter: ViewModifier {
+    @ObservedObject private var request = AccessibilityStepsRequest.shared
+    @Binding var showingIntro: Bool
+    @Binding var showingOverSheet: Bool
+    let hostSheetIsUp: Bool
+    let sheetIsUp: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .onReceive(request.$pending) { _ in DispatchQueue.main.async { answer() } }
+            .onChange(of: sheetIsUp) { _, _ in answer() }
+            // Steps shown over a sheet close with it, and do not come back
+            // the next time that sheet opens.
+            .onChange(of: hostSheetIsUp) { _, isUp in
+                if !isUp { showingOverSheet = false }
+            }
+    }
+
+    private func answer() {
+        guard request.pending else { return }
+        if AccessibilityPermissionService.shared.isTrusted || showingIntro || showingOverSheet {
+            request.pending = false
+        } else if hostSheetIsUp {
+            showingOverSheet = true
+            request.pending = false
+        } else if !sheetIsUp {
+            showingIntro = true
+            request.pending = false
         }
     }
 }

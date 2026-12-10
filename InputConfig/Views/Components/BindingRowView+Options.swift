@@ -44,11 +44,15 @@ extension BindingRowView {
             row.variableSensitivity = nil
             row.fullTravel = nil
         }
-        if ![.axis, .motion, .stickRegion, .touchpad, .stickGesture].contains(type) {
+        // Kept on a screen region or touchpad region row that moves a
+        // Virtual Controller stick by position: its Options show both.
+        if ![.axis, .motion, .stickRegion, .touchpad, .stickGesture].contains(type),
+           !MappingEngine.regionFollowsVirtualStick(row) {
             row.deadzone = nil
             row.invertAxis = nil
         }
         if type != .motion { row.fromNeutral = nil }
+        if ![.cursorRegion, .touchpadRegion, .touchpad].contains(type) { row.holdsVirtualControl = nil }
     }
 
     func inputTypeChoice(_ type: InputType) -> some View {
@@ -71,6 +75,10 @@ extension BindingRowView {
         row.holdOutputs = nil
         row.holdThresholdMs = nil
         row.turboEnabled = nil
+        // Only while held has no release to stop at on an input that is
+        // never held: the macro editor hides the choice, and the engine cut
+        // the macro after its first step.
+        row.macroInterruptOnRelease = nil
     }
 
     func chooseInputType(_ type: InputType) {
@@ -550,11 +558,14 @@ extension BindingRowView {
 
 
     /// What the engine uses when the row sets no deadzone: 0.05 for a
-    /// motion row that moves the pointer (it smooths below that), 0.25 for
-    /// everything else. The slider showed 25% on gyro pointer rows, and
-    /// lowering it made slow tilts more damped, not less.
+    /// motion row that moves the pointer (it smooths below that), a few
+    /// percent for a row that moves a Virtual Controller stick or trigger as
+    /// far as it goes, 0.25 for everything else. The slider showed 25% on
+    /// gyro pointer rows, and lowering it made slow tilts more damped, not
+    /// less.
     var defaultDeadzone: Double {
-        binding.input.type == .motion ? MappingEngine.motionDefaultDeadzone(binding) : 0.25
+        binding.input.type == .motion ? MappingEngine.motionDefaultDeadzone(binding)
+            : Double(MappingEngine.axisDefaultDeadzone(binding))
     }
 
     /// A zone on one axis's travel rather than on a stick's plane.
@@ -590,6 +601,28 @@ extension BindingRowView {
                 deadzoneBinding.wrappedValue = $0
             }
         }
+        }
+        if regionDrivesOnlyTriggers, virtualAnalogOutputsAreOnOffTriggers {
+            Text(binding.input.type == .touchpadRegion
+                 ? String(localized: "The trigger is pressed once a finger goes a little past the deadzone from the middle of the region.")
+                 : String(localized: "The trigger is pressed once the pointer goes a little past the deadzone from the middle of the region."))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        } else if regionDrivesOnlyTriggers {
+            Text(binding.input.type == .touchpadRegion
+                 ? String(localized: "The middle of the region is the trigger at rest and its edge is pulled all the way. The deadzone is how far from the middle a finger goes before the trigger moves.")
+                 : String(localized: "The middle of the region is the trigger at rest and its edge is pulled all the way. The deadzone is how far from the middle the pointer goes before the trigger moves."))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        } else if MappingEngine.regionFollowsVirtualStick(binding) {
+            Text(binding.input.type == .touchpadRegion
+                 ? String(localized: "The middle of the region is the stick at rest and its edge is all the way. The deadzone is how far from the middle a finger goes before the stick moves. Each stick direction moves the stick both ways along its line, so give the row a right and an up direction to aim in every direction.")
+                 : String(localized: "The middle of the region is the stick at rest and its edge is all the way. The deadzone is how far from the middle the pointer goes before the stick moves. Each stick direction moves the stick both ways along its line, so give the row a right and an up direction to aim in every direction."))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
         if binding.input.type == .axis {
             Text(isTriggerAxis
@@ -633,6 +666,9 @@ extension BindingRowView {
                 }
             }
             .hoverHelp("How far the control has to move to count as fully pushed. Past it the row keeps working, at full strength. Lower it for a worn stick or a short-throw trigger.")
+            optionCaption(isTriggerAxis
+                ? String(localized: "Past this point the trigger counts as pulled all the way. Lower it if your trigger stops short of the end.")
+                : String(localized: "Past this point the stick counts as pushed all the way. Lower it if your stick no longer reaches its edge."))
         }
 
         pressRowToggles
@@ -640,7 +676,7 @@ extension BindingRowView {
         // Invert: the engine negates the axis before the row's + / - filter,
         // so this row answers to the opposite movement. A trigger only ever
         // moves one way, so there is nothing to invert on one.
-        if !isTriggerAxis {
+        if !isTriggerAxis && !regionDrivesOnlyTriggers && !invertOnlyMovesTriggers {
             Toggle(isOn: invertBinding) {
                 Text("Invert direction")
                     .font(.callout)
@@ -649,6 +685,7 @@ extension BindingRowView {
             .toggleStyle(.checkbox)
             .controlSize(.small)
             .help(invertExplanation)
+            optionCaption(invertExplanation)
         }
 
         // Every motion row offers the ready-made sets of rows, for someone
@@ -682,6 +719,7 @@ extension BindingRowView {
             .toggleStyle(.checkbox)
             .controlSize(.small)
             .help("Measure the lean from where the controller is held, instead of from lying flat, so a normal grip reads as level. Level is taken when the preset starts, at a re-zero, and whenever motion comes back on after Pause Motion, Motion Only While Held or Motion On / Off.")
+            optionCaption(String(localized: "Measure the lean from where the controller is held, instead of from lying flat, so a normal grip reads as level. Level is taken when the preset starts, at a re-zero, and whenever motion comes back on after Pause Motion, Motion Only While Held or Motion On / Off."))
         }
 
         // A pedal, throttle or lever that rests at one end: the row reads
@@ -699,10 +737,14 @@ extension BindingRowView {
             .toggleStyle(.checkbox)
             .controlSize(.small)
             .help("For a pedal, throttle or lever that rests at one end: the row reads its whole travel, nothing at rest and full at the far end. Scan turns this on when the control was resting at an end.")
+            optionCaption(String(localized: "For a pedal, throttle or lever that rests at one end: the row reads its whole travel, nothing at rest and full at the far end. Scan turns this on when the control was resting at an end."))
         }
 
-        // Curve and Variable apply only on the engine's axis paths.
+        // Curve and Variable apply only on the engine's axis paths, and only
+        // to outputs that follow the stick: shown where they change
+        // something, each with what it does under it.
         if binding.input.type == .axis {
+            if curveChangesOutput {
             // Curve
             HStack(spacing: 4) {
                 Text("Curve")
@@ -715,11 +757,17 @@ extension BindingRowView {
                 }
                 .labelsHidden()
                 .controlSize(.small)
-                .frame(width: 80 * max(1, textScale))
+                // As wide as its names need, and never under the old width.
+                .frame(minWidth: 80 * max(1, textScale))
+                .fixedSize()
             }
             .hoverHelp("How speed grows as you push: Linear is even, Smooth stays slow near the center for fine aim, Aggressive gets fast sooner.")
+            optionCaption(curveExplanation)
+            }
 
-            // Variable Sensitivity (scale output by axis depth)
+            // Variable Sensitivity (scale output by axis depth): the pointer
+            // and scrolling are the only outputs that read it.
+            if variableChangesOutput {
             Toggle(isOn: variableSensitivityBinding) {
                 Text("Variable")
                     .font(.callout)
@@ -728,6 +776,10 @@ extension BindingRowView {
             .toggleStyle(.checkbox)
             .controlSize(.small)
             .hoverHelp("Scale output speed by how far the joystick or trigger is pushed.")
+            // Help calls it Variable Sensitivity; Voice Control answers to both.
+            .accessibilityInputLabels([Text("Variable"), Text("Variable Sensitivity")])
+            optionCaption(String(localized: "On: the pointer or scrolling speed follows how far you push. Off: any push past the deadzone moves at full speed."))
+            }
 
             // Ramp-up: pointer rows only. Starts slow and eases to full speed.
             if binding.outputs.contains(where: { $0.type == .mouseMotion }) {
@@ -740,7 +792,7 @@ extension BindingRowView {
                     ThrottledSlider("Ramp-up", value: rampBinding, in: 0...1500, step: 50)
                         .controlSize(.small)
                         .frame(width: 110)
-                        .accessibilityValue((binding.rampMs ?? 0) == 0 ? String(localized: "Off") : String(format: String(localized: "%.3g seconds"), locale: .current, Double(binding.rampMs ?? 0) / 1000))
+                        .accessibilityValue((binding.rampMs ?? 0) == 0 ? String(localized: "Off") : Self.spokenSeconds(Double(binding.rampMs ?? 0) / 1000))
                     Text((binding.rampMs ?? 0) == 0 ? String(localized: "Off") : String(format: String(localized: "%.3g s"), locale: .current, Double(binding.rampMs ?? 0) / 1000))
                         .font(.callout.monospacedDigit())
                         .foregroundStyle(.hint)
@@ -749,7 +801,55 @@ extension BindingRowView {
                         .frame(minWidth: 42, alignment: .leading)
                 }
                 .hoverHelp("The pointer starts at a fifth of its speed and builds to full speed over this long of holding the stick, so a short push makes a small move you can stop on a target. Off keeps the speed constant.")
+                optionCaption(String(localized: "The pointer starts at a fifth of its speed and builds to full speed over this long of holding the stick, so a short push makes a small move you can stop on a target. Off keeps the speed constant."))
             }
+        }
+    }
+
+    /// What a setting does, in a line under it, as the Deadzone has: the
+    /// app has many settings a newcomer has never met, and a tooltip only
+    /// shows to someone who knows to wait for one.
+    func optionCaption(_ text: String) -> some View {
+        Text(text)
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// Whether the row has an output the Curve shapes: the pointer,
+    /// scrolling, a virtual stick or trigger, a MIDI CC or pitch bend.
+    var curveChangesOutput: Bool {
+        MappingEngine.everyOutput(of: binding).contains { output in
+            switch output.type {
+            // The pointer and scrolling take the curve only while Variable
+            // is on; off, any push moves at full speed.
+            case .mouseMotion, .mouseWheel: return binding.variableSensitivity != false
+            case .midiCC, .midiPitchBend: return true
+            // Only a row that follows its stick or trigger: one with a
+            // toggle, hold list or macro holds the control at How far.
+            // Not a Switch Pro's ZL or ZR: on or off, so no curve.
+            case .gameController: return output.resolvedControllerControl.isAnalog && !switchTrigger(output.resolvedControllerControl)
+                && MappingEngine.rowFollowsVirtualAnalog(binding)
+            default: return false
+            }
+        } || binding.sensitivityCurve != nil && binding.sensitivityCurve != .linear && !virtualAnalogOutputsAreOnOffTriggers
+    }
+
+    /// Whether the row has an output Variable changes: the pointer or
+    /// scrolling.
+    var variableChangesOutput: Bool {
+        MappingEngine.everyOutput(of: binding).contains { $0.type == .mouseMotion || $0.type == .mouseWheel }
+    }
+
+    /// The chosen curve, in numbers a person can picture.
+    var curveExplanation: String {
+        switch binding.sensitivityCurve ?? .linear {
+        case .linear:
+            return String(localized: "The output grows evenly as you push: half way gives half.")
+        case .exponential:
+            return String(localized: "Small pushes give much less, for fine aim: half way gives a quarter, and all the way is still full.")
+        case .aggressive:
+            return String(localized: "Small pushes give more, for quick moves: a quarter of the way gives half, and all the way is still full.")
         }
     }
 
@@ -1445,6 +1545,8 @@ extension BindingRowView {
             return isBandRow
                 ? String(localized: "Turn the travel over before checking the band, so a band at the top fires at the bottom.")
                 : String(localized: "Mirror the stick before checking the region, so the region is entered from the opposite side.")
+        case .cursorRegion, .touchpadRegion:
+            return String(localized: "Move the stick the other way round: the right edge of the region pushes the stick left and the top pushes it down. It is per row, so other rows on the region are unaffected.")
         default: return String(localized: "Read the stick backwards for this row: pushed left counts as right and up as down, and variable speed follows the reversed value. It is per row, so the row for the other direction is unaffected.")
         }
     }
@@ -1476,8 +1578,57 @@ extension BindingRowView {
             && [.pitchAngle, .rollAngle, .yawAngle].contains(binding.input.motionChannel ?? .gyroY)
     }
 
+    /// Seconds for VoiceOver with the locale's own plural: "1 second".
+    static func spokenSeconds(_ seconds: Double) -> String {
+        Measurement(value: seconds, unit: UnitDuration.seconds)
+            .formatted(.measurement(width: .wide, usage: .asProvided,
+                                    numberFormatStyle: .number.precision(.significantDigits(1...3))))
+    }
+
     var isTriggerAxis: Bool {
         binding.input.type == .axis && InputEvent.isTriggerAxis(binding.input.index)
+    }
+
+    /// The row's Virtual Controller sticks and triggers are all triggers,
+    /// whether or not it follows its input (the Follow hover names them).
+    var virtualAnalogOutputsAreTriggers: Bool {
+        let analog = binding.outputs.filter { $0.type == .gameController && $0.resolvedControllerControl.isAnalog }
+        return !analog.isEmpty && analog.allSatisfy { $0.resolvedControllerControl == .leftTrigger || $0.resolvedControllerControl == .rightTrigger }
+    }
+
+    /// The row's Virtual Controller sticks and triggers are all Switch Pro
+    /// ZL or ZR, which are on or off: no How far and no gradual pull.
+    var virtualAnalogOutputsAreOnOffTriggers: Bool {
+        let analog = binding.outputs.filter { $0.type == .gameController && $0.resolvedControllerControl.isAnalog }
+        return !analog.isEmpty && analog.allSatisfy { switchTrigger($0.resolvedControllerControl) }
+    }
+
+    /// A row read both ways whose every output is a Virtual Controller
+    /// trigger: a trigger goes one way, pressed alike whichever way the
+    /// input moves, so Invert changes nothing. Not a stick region or stick
+    /// gesture row: there Invert mirrors the stick before the region or the
+    /// flick is read, so it changes where or which way the row fires.
+    var invertOnlyMovesTriggers: Bool {
+        guard binding.input.axisDirection == nil, ![.stickRegion, .stickGesture].contains(binding.input.type) else { return false }
+        let outputs = binding.outputs + (binding.holdOutputs ?? []) + (binding.doubleTapOutputs ?? []) + (binding.tripleTapOutputs ?? [])
+        return !outputs.isEmpty && outputs.allSatisfy {
+            $0.type == .gameController && ($0.resolvedControllerControl == .leftTrigger || $0.resolvedControllerControl == .rightTrigger)
+        }
+    }
+
+    /// A screen region or touchpad zone row that does not follow its
+    /// input: its Deadzone and Invert have no control and no effect.
+    var regionAxisOptionsHidden: Bool {
+        [.cursorRegion, .touchpadRegion].contains(binding.input.type) && !MappingEngine.regionFollowsVirtualStick(binding)
+    }
+
+    /// A screen region or touchpad zone row whose following Virtual
+    /// Controller outputs are all triggers: a trigger goes one way only, so
+    /// the row has nothing to invert and no direction to aim.
+    var regionDrivesOnlyTriggers: Bool {
+        MappingEngine.regionFollowsVirtualStick(binding)
+            && binding.outputs.filter { $0.type == .gameController && $0.resolvedControllerControl.isAnalog }
+                .allSatisfy { $0.resolvedControllerControl == .leftTrigger || $0.resolvedControllerControl == .rightTrigger }
     }
 
     /// Like `deadzoneBinding` but always writes the value (even the 0.25 default).
@@ -1485,7 +1636,7 @@ extension BindingRowView {
     /// next time they open the editor the slider matches what they set.
     var deadzoneCalibrationBinding: SwiftUI.Binding<Double> {
         SwiftUI.Binding(
-            get: { Double(binding.deadzone ?? 0.25) },
+            get: { binding.deadzone.map(Double.init) ?? defaultDeadzone },
             set: { binding.deadzone = Float($0) }
         )
     }

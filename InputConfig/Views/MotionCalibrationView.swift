@@ -264,7 +264,7 @@ struct MotionCalibrationView: View {
                 HStack(spacing: 10) {
                     if motion.hasRotationRate {
                         Text("gyro").foregroundStyle(.secondary)
-                        Text(String(format: "x %+.2f   y %+.2f   z %+.2f rad/s",
+                        Text(String(format: "x %+.2f   y %+.2f   z %+.2f rad/s", locale: .current,
                                     motion.rotationRate.x, motion.rotationRate.y, motion.rotationRate.z))
                             .monospacedDigit()
                             // Signs and the unit as words for VoiceOver.
@@ -333,6 +333,8 @@ struct MotionCalibrationView: View {
             Button("Re-zero now") { rezeroNow() }
                 .buttonStyle(.solidSecondaryCompact)
                 .disabled(selectedControllerEntry == nil || captureInProgress)
+                // Whole in every language: the status beside it gives way.
+                .fixedSize()
             if rezeroMoved {
                 Text("It moved, nothing saved. Hold it still and try again.")
                     .foregroundStyle(.orange)
@@ -344,6 +346,7 @@ struct MotionCalibrationView: View {
             } else if let at = observedSavedAt {
                 Text("last zeroed \(at.formatted(.relative(presentation: .named)))")
                     .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Spacer()
         }

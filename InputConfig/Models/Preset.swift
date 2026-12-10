@@ -142,6 +142,11 @@ struct MacroStep: Identifiable, Codable, Hashable {
         guard action.type == .key, let modifiers, !modifiers.isEmpty else { return [action] }
         return modifiers.map { OutputAction(type: .key, keyCode: $0) } + [action]
     }
+
+    /// Whether the step presses its action (Tap, Hold down, Release). A
+    /// Wait, Move pointer or Wait for screen step keeps the action it had
+    /// before its kind changed, and the engine sends none of it.
+    var presses: Bool { (eventKind ?? .tap).presses }
 }
 
 /// Destination for spoken feedback when a binding fires
@@ -298,6 +303,13 @@ struct BindingModel: Identifiable, Codable, Hashable {
     /// far end, instead of only the half past the middle. Scan sets it when
     /// the control was resting at an end. nil = off, as before 1.7.
     var fullTravel: Bool?
+    /// Screen region, touchpad region and touchpad swipe rows that send a
+    /// Virtual Controller stick or trigger: true pushes it all the way (or
+    /// as far as How far says) while the row is active, as a button does,
+    /// which is what every such row did before 1.12. nil moves it by where
+    /// the pointer or finger is in the region, or by how fast the finger
+    /// moves.
+    var holdsVirtualControl: Bool?
     /// Tilt angle rows only: measured from where the controller was held
     /// when the preset started or was last re-zeroed, not from lying flat,
     /// so a normal grip reads as level. nil = from flat, as before 1.7.
@@ -548,6 +560,10 @@ struct JoystickMapping: Identifiable, Codable, Hashable {
     /// visualizer draws it when no controller is connected. nil in presets
     /// made before 1.6; an id a later build wrote is kept as it is.
     var controllerModel: String?
+    /// The virtual controller this group's rows press: 2 for the second,
+    /// so two players, or two ways of playing, each have their own. nil
+    /// is the first, as every group was before there was a second.
+    var virtualPlayer: Int?
     /// Group fields this build has no key for (written by a newer version),
     /// kept and written back so saving here does not delete them.
     var extraFields: [String: JSONValue] = [:]
@@ -574,6 +590,7 @@ struct JoystickMapping: Identifiable, Codable, Hashable {
 
     enum CodingKeys: String, CodingKey, CaseIterable {
         case id, tag, bindings, isExpanded, customName, inputKind, deviceFingerprint, controllerModel
+        case virtualPlayer
     }
 
     init(from decoder: Decoder) throws {
@@ -649,6 +666,9 @@ struct JoystickMapping: Identifiable, Codable, Hashable {
         }
         self.deviceFingerprint = try? c.decodeIfPresent(String.self, forKey: .deviceFingerprint)
         self.controllerModel = try? c.decodeIfPresent(String.self, forKey: .controllerModel)
+        self.virtualPlayer = (try? c.decodeIfPresent(Int.self, forKey: .virtualPlayer)).flatMap {
+            (2...VirtualGamepad.maxPlayers).contains($0) ? $0 : nil
+        }
         let known = Set(CodingKeys.allCases.map(\.stringValue))
         if let all = try? decoder.container(keyedBy: AnyCodingKey.self) {
             for key in all.allKeys where !known.contains(key.stringValue) {
@@ -679,6 +699,7 @@ struct JoystickMapping: Identifiable, Codable, Hashable {
         }
         try c.encodeIfPresent(deviceFingerprint, forKey: .deviceFingerprint)
         try c.encodeIfPresent(controllerModel, forKey: .controllerModel)
+        try c.encodeIfPresent(virtualPlayer, forKey: .virtualPlayer)
         if !extraFields.isEmpty {
             var extra = encoder.container(keyedBy: AnyCodingKey.self)
             for (key, value) in extraFields { try extra.encode(value, forKey: AnyCodingKey(key)) }
@@ -1527,6 +1548,19 @@ struct Preset: Identifiable, Codable, Hashable {
     /// (or Automatic) follows the connected controller and Settings.
     /// Optional, so older preset files decode unchanged.
     var buttonFamily: FaceLetters?
+    /// The controller this preset's Virtual Controller outputs appear as
+    /// to a game. nil is an Xbox controller, as every preset was before
+    /// there was a choice. Optional, so older preset files decode unchanged.
+    var virtualControllerKind: VirtualGamepadKind?
+    /// The game's own stick deadzone, in percent, that the Virtual
+    /// Controller lifts its sticks past, so the smallest push still moves
+    /// the game. nil or 0 is none.
+    var virtualControllerDeadzone: Int?
+    /// Whether a PlayStation or Switch Pro Virtual Controller passes on the
+    /// motion (and a PlayStation one the touchpad) of the real pad behind
+    /// it, for games that aim by tilting or read the touchpad. nil is off:
+    /// a pad lying still, no finger.
+    var virtualControllerMotion: Bool?
     /// The family in place before the Live Visualizer's Controller menu
     /// first set one, so Automatic can put it back: nil when nothing is
     /// held, "" for none, else the family's raw value.
@@ -1549,6 +1583,11 @@ struct Preset: Identifiable, Codable, Hashable {
     /// zones by stick key.
     var unreadableRegions: [String: [JSONValue]] = [:]
     var unreadableStickRegions: [String: [JSONValue]] = [:]
+    /// Screen colors, screen texts and voice phrases this build could not
+    /// read, kept the same way, by list ("screenPixels", "screenTexts",
+    /// "voicePhrases"): a save here dropped them, and the rows that wait for
+    /// them had nothing to wait for back in the build that wrote them.
+    var unreadableWatches: [String: [JSONValue]] = [:]
     /// How many zones are kept that way.
     var unreadableRegionCount: Int {
         unreadableRegions.values.reduce(0) { $0 + $1.count }
@@ -1582,6 +1621,9 @@ struct Preset: Identifiable, Codable, Hashable {
         case formatVersion
         case buttonFamily
         case familyBeforeModel
+        case virtualControllerKind
+        case virtualControllerDeadzone
+        case virtualControllerMotion
         case lightBarRainbow, lightBarRainbowSpeed
         case triggerResistance, triggerFeelLeft, triggerFeelRight
         case seenUpdates
@@ -1601,7 +1643,12 @@ struct Preset: Identifiable, Codable, Hashable {
     /// mouse button blocked, and the flag stayed on a row whose input was
     /// changed, so in a file with less it is dropped from every other row
     /// rather than silently swallowing a key after the update.
-    static let currentFormatVersion = 4
+    /// 5 from 1.12: a screen region, touchpad region or touchpad swipe row
+    /// on a Virtual Controller stick or trigger follows the pointer or the
+    /// finger unless its Follow switch is off. Such a row in a file with
+    /// less gets the switch off, so it keeps pushing the control as far as
+    /// How far says, as it did before.
+    static let currentFormatVersion = 5
 
     /// Custom Codable init so older preset files without `notes`,
     /// `lightBarColor`, or `lightBarBrightness` keys still decode cleanly
@@ -1723,7 +1770,8 @@ struct Preset: Identifiable, Codable, Hashable {
             var out: [ScreenPixelWatch] = []
             while !list.isAtEnd {
                 if let w = try? list.decode(ScreenPixelWatch.self) { out.append(w) }
-                else if (try? list.decode(JSONValue.self)) == nil { break }
+                else if let raw = try? list.decode(JSONValue.self) { unreadableWatches["screenPixels", default: []].append(raw) }
+                else { break }
             }
             self.screenPixels = out
         }
@@ -1731,7 +1779,8 @@ struct Preset: Identifiable, Codable, Hashable {
             var out: [ScreenTextWatch] = []
             while !list.isAtEnd {
                 if let w = try? list.decode(ScreenTextWatch.self) { out.append(w) }
-                else if (try? list.decode(JSONValue.self)) == nil { break }
+                else if let raw = try? list.decode(JSONValue.self) { unreadableWatches["screenTexts", default: []].append(raw) }
+                else { break }
             }
             self.screenTexts = out
         }
@@ -1739,7 +1788,8 @@ struct Preset: Identifiable, Codable, Hashable {
             var out: [VoicePhrase] = []
             while !list.isAtEnd {
                 if let w = try? list.decode(VoicePhrase.self) { out.append(w) }
-                else if (try? list.decode(JSONValue.self)) == nil { break }
+                else if let raw = try? list.decode(JSONValue.self) { unreadableWatches["voicePhrases", default: []].append(raw) }
+                else { break }
             }
             self.voicePhrases = out
         }
@@ -1777,6 +1827,15 @@ struct Preset: Identifiable, Codable, Hashable {
             extraFields[CodingKeys.buttonFamily.stringValue] = raw
         }
         self.familyBeforeModel = (try? c.decodeIfPresent(String.self, forKey: .familyBeforeModel)) ?? nil
+        // try?: a kind written by a newer build must not stop the preset
+        // loading. It is kept as written until one is picked here.
+        self.virtualControllerKind = (try? c.decodeIfPresent(VirtualGamepadKind.self, forKey: .virtualControllerKind)) ?? nil
+        if virtualControllerKind == nil, let raw = try? c.decodeIfPresent(JSONValue.self, forKey: .virtualControllerKind) {
+            extraFields[CodingKeys.virtualControllerKind.stringValue] = raw
+        }
+        self.virtualControllerDeadzone = (try? c.decodeIfPresent(Int.self, forKey: .virtualControllerDeadzone))
+            .flatMap { $0 }.map { max(0, min(40, $0)) }
+        self.virtualControllerMotion = (try? c.decodeIfPresent(Bool.self, forKey: .virtualControllerMotion)).flatMap { $0 == true ? true : nil }
 
         // Keep any field this build has no key for.
         let known = Set(CodingKeys.allCases.map(\.stringValue))
@@ -1788,9 +1847,21 @@ struct Preset: Identifiable, Codable, Hashable {
             }
         }
         if version < 4 { dropStaleBlocks() }
+        if version < 5 { keepVirtualPushRows() }
         // A hostile or damaged file cannot carry a value that traps later
         // (a negative controller slot, an infinite deadzone, a huge number).
         clampInPlace()
+    }
+
+    /// Region and swipe rows on a Virtual Controller stick or trigger from
+    /// before format 5 (see currentFormatVersion) keep pushing it.
+    private mutating func keepVirtualPushRows() {
+        for g in joysticks.indices {
+            for r in joysticks[g].bindings.indices where joysticks[g].bindings[r].holdsVirtualControl == nil
+                && MappingEngine.virtualFollowChoiceApplies(joysticks[g].bindings[r]) {
+                joysticks[g].bindings[r].holdsVirtualControl = true
+            }
+        }
     }
 
     /// Block on a row it never applied to before format 4 (see
@@ -1845,9 +1916,21 @@ struct Preset: Identifiable, Codable, Hashable {
         try writeRegions(cursorRegions, .cursorRegions)
         // Written only when there are some, so a preset from before 1.9
         // round-trips byte for byte.
-        if !screenPixels.isEmpty { try c.encode(screenPixels, forKey: .screenPixels) }
-        if !screenTexts.isEmpty { try c.encode(screenTexts, forKey: .screenTexts) }
-        if !voicePhrases.isEmpty { try c.encode(voicePhrases, forKey: .voicePhrases) }
+        // With entries kept raw, the list is written by hand, the raw ones
+        // after the readable, as the zones are.
+        func writeWatches<W: Encodable>(_ watches: [W], _ key: CodingKeys) throws {
+            let raw = unreadableWatches[key.stringValue] ?? []
+            guard !raw.isEmpty else {
+                if !watches.isEmpty { try c.encode(watches, forKey: key) }
+                return
+            }
+            var list = c.nestedUnkeyedContainer(forKey: key)
+            for w in watches { try list.encode(w) }
+            for r in raw { try list.encode(r) }
+        }
+        try writeWatches(screenPixels, .screenPixels)
+        try writeWatches(screenTexts, .screenTexts)
+        try writeWatches(voicePhrases, .voicePhrases)
         if unreadableStickRegions.allSatisfy({ $0.value.isEmpty }) {
             try c.encode(stickRegions, forKey: .stickRegions)
         } else {
@@ -1862,10 +1945,14 @@ struct Preset: Identifiable, Codable, Hashable {
         try c.encode(formatVersion, forKey: .formatVersion)
         try c.encodeIfPresent(buttonFamily, forKey: .buttonFamily)
         try c.encodeIfPresent(familyBeforeModel, forKey: .familyBeforeModel)
+        try c.encodeIfPresent(virtualControllerKind, forKey: .virtualControllerKind)
+        try c.encodeIfPresent(virtualControllerDeadzone, forKey: .virtualControllerDeadzone)
+        try c.encodeIfPresent(virtualControllerMotion, forKey: .virtualControllerMotion)
         if !extraFields.isEmpty {
             var extra = encoder.container(keyedBy: AnyCodingKey.self)
             for (key, value) in extraFields
-            where !(key == CodingKeys.buttonFamily.stringValue && buttonFamily != nil) {
+            where !(key == CodingKeys.buttonFamily.stringValue && buttonFamily != nil)
+                && !(key == CodingKeys.virtualControllerKind.stringValue && virtualControllerKind != nil) {
                 try extra.encode(value, forKey: AnyCodingKey(key))
             }
         }
@@ -2158,6 +2245,7 @@ enum SpotlightChord {
         return (keys.contains(space) && !keys.isDisjoint(with: command)) || (spotlightKey && keys.contains(KeyCodeMap.spotlightKeyCode))
     }
     static func inMacro(_ steps: [MacroStep], spotlightKey: Bool = true) -> Bool {
+        let steps = steps.filter(\.presses)
         // The Spotlight key alone opens it too.
         if spotlightKey, steps.contains(where: { $0.action.type == .key && $0.action.keyCode == KeyCodeMap.spotlightKeyCode }) { return true }
         let commandStep = steps.contains { $0.action.type == .key && command.contains($0.action.keyCode ?? -1) }
@@ -2170,7 +2258,7 @@ enum SpotlightChord {
 
 extension Preset {
     /// Every output in the preset: row outputs, hold and double-tap
-    /// outputs, and macro steps.
+    /// outputs, and the actions of macro steps that press.
     var allOutputs: [OutputAction] {
         var out: [OutputAction] = []
         for group in joysticks {
@@ -2179,7 +2267,7 @@ extension Preset {
                 out += row.holdOutputs ?? []
                 out += row.doubleTapOutputs ?? []
                 out += row.tripleTapOutputs ?? []
-                for step in row.macroSteps ?? [] { out.append(step.action) }
+                for step in row.macroSteps ?? [] where step.presses { out.append(step.action) }
             }
         }
         return out
@@ -2189,14 +2277,55 @@ extension Preset {
     /// output that posts a key, click, pointer move, scroll, or typed text
     /// (row, hold, double-tap, and macro outputs alike, and the system
     /// actions that work by posting a key), any Mac keyboard or mouse
-    /// input, which is read through the same permission, drive mode, and
-    /// a scroll style.
-    var needsAccessibility: Bool {
+    /// input, which is read through the same permission, drive mode, a
+    /// scroll style, and a Virtual Controller output: macOS makes the
+    /// virtual controller only for an app on in Accessibility.
+    var needsAccessibility: Bool { needsAccessibilityForEvents || sendsToVirtualController }
+
+    /// Whether any output moves a Virtual Controller control.
+    var sendsToVirtualController: Bool {
+        joysticks.contains { $0.bindings.contains(where: MappingEngine.pressesVirtualController) }
+    }
+
+    /// The preset sends to the Virtual Controller and posts no key, click,
+    /// scroll or text: its warnings name the controller, which is what a
+    /// player misses, even when it also reads the Mac keyboard and mouse
+    /// through the same permission (the built-in Virtual Controller preset).
+    var needsAccessibilityOnlyForVirtualController: Bool { sendsToVirtualController && !needsAccessibilityToPost }
+
+    private var needsAccessibilityForEvents: Bool {
+        needsAccessibilityToPost || joysticks.contains { group in
+            group.bindings.contains { row in
+                ([row.input] + row.modifiers).contains { $0.type == .extKey || $0.type == .extMouse || $0.type == .keySequence }
+            }
+        }
+    }
+
+    /// Posts a key, click, pointer move, scroll or text, or shapes the real
+    /// wheel and pointer through an event tap.
+    private var needsAccessibilityToPost: Bool {
         // Mute writes the audio device directly, as the volume steps do.
         let quiet: Set<SystemActionKind> = [.openApp, .openURL, .runShortcut, .volumeUp, .volumeDown, .muteToggle,
                                             .microphoneToggle, .microphoneOnWhileHeld, .microphoneMutedWhileHeld,
                                             .missionControl, .launchpad]
-        let postsEvents = allOutputs.contains { output in
+        // Macro steps by what they do: a Move pointer step moves it, a Wait
+        // or Wait for screen step does nothing whatever action it kept, and
+        // a pressing step posts its actions.
+        var movesPointer = false
+        var outputs: [OutputAction] = []
+        for group in joysticks {
+            for row in group.bindings {
+                outputs += row.outputs + (row.holdOutputs ?? []) + (row.doubleTapOutputs ?? []) + (row.tripleTapOutputs ?? [])
+                for step in row.macroSteps ?? [] {
+                    switch step.eventKind ?? .tap {
+                    case .moveTo: movesPointer = true
+                    case .wait, .waitFor: break
+                    case .tap, .down, .up: outputs += step.pressedActions
+                    }
+                }
+            }
+        }
+        let postsEvents = movesPointer || outputs.contains { output in
             switch output.type {
             case .key, .mouseButton, .mouseMotion, .mouseWheel, .mouseWheelStep, .mouseStep, .typeText:
                 return true
@@ -2210,12 +2339,7 @@ extension Preset {
             }
         }
         // Shaping the real wheel and trackpad runs through an event tap.
-        if postsEvents || driveConfig?.enabled == true || shapesScrolling || shapesPointer { return true }
-        return joysticks.contains { group in
-            group.bindings.contains { row in
-                ([row.input] + row.modifiers).contains { $0.type == .extKey || $0.type == .extMouse || $0.type == .keySequence }
-            }
-        }
+        return postsEvents || driveConfig?.enabled == true || shapesScrolling || shapesPointer
     }
 
     /// Outputs an import review should show the user.
@@ -2246,6 +2370,9 @@ extension Preset {
             g.bindings.compactMap { r -> String? in
                 guard let steps = r.macroSteps, !steps.isEmpty else { return nil }
                 let list = steps.map { step -> String in
+                    // A Wait, Move pointer or Wait for screen step by what it
+                    // does, not by the action it kept from before.
+                    if !(step.eventKind ?? .tap).presses { return MacroRecorderView.describe(step) }
                     if step.action.type == .typeText || step.action.type == .systemAction {
                         let mods = (step.modifiers ?? []).map { KeyCodeMap.name(for: $0) }
                         return (mods + [step.action.importReviewLine]).joined(separator: " ")
@@ -2378,6 +2505,7 @@ extension Preset {
         p.unreadableJoysticks = []
         p.unreadableRegions = [:]
         p.unreadableStickRegions = [:]
+        p.unreadableWatches = [:]
         p.extraFields = [:]
         p.automation.extraFields = [:]
         p.driveConfig?.extraFields = [:]
@@ -2405,7 +2533,7 @@ extension Preset {
                     // A macro that opens Spotlight and types goes whole,
                     // checked before its Spotlight key step is taken out.
                     if let steps = row.macroSteps, SpotlightChord.inMacro(steps) { row.macroSteps = nil }
-                    row.macroSteps?.removeAll(where: { $0.action.opensSomething })
+                    row.macroSteps?.removeAll(where: { $0.presses && $0.action.opensSomething })
                     // No steps left is no macro: an empty list pressed the
                     // row's output and never let it go.
                     if row.macroSteps?.isEmpty == true { row.macroSteps = nil }
@@ -2612,6 +2740,10 @@ enum ControllerType: String, CaseIterable, Identifiable {
                             .flatMap { destMap[$0] }
                             .flatMap(InputEvent.parse) ?? modifier
                     })
+                    // Fields a newer build wrote on the row follow its new id.
+                    if let extra = converted.joysticks[i].rowExtraFields.removeValue(forKey: binding.id) {
+                        converted.joysticks[i].rowExtraFields[moved.id] = extra
+                    }
                     newBindings.append(moved)
                 } else if binding.input.type == .buttonSequence, let steps = binding.input.sequenceSteps {
                     // A button sequence's steps are button numbers: each
@@ -2744,6 +2876,11 @@ extension OutputAction {
         o.midiCCValue = o.midiCCValue?.clamped(0...127)
         o.midiChannel = o.midiChannel?.clamped(1...16)
         o.midiProgramNumber = o.midiProgramNumber?.clamped(0...127)
+        // The Virtual Controller's How far, mouse speed and Ramp-up, as the
+        // editor and the macro text offer them.
+        o.controllerAmount = o.controllerAmount?.clamped(0...100)
+        o.controllerMouseSpeed = o.controllerMouseSpeed?.clamped(0...400)
+        o.controllerRampMs = o.controllerRampMs?.clamped(0...5000)
         // lightColor is three UInt8s (a file with 300 fails its decode and
         // the row is kept as written), so it has no range to clamp.
         return o

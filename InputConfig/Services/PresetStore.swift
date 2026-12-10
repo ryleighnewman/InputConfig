@@ -3846,7 +3846,12 @@ class PresetStore: ObservableObject {
         // Said honestly when Accessibility is off: the preset runs, but
         // macOS drops its keys and clicks.
         if preset.needsAccessibility && !AccessibilityPermissionService.shared.isTrusted {
-            AccessibilityNotification.Announcement(String(localized: "\(preset.shownName) started, but Accessibility is off, so its keys and clicks are blocked")).post()
+            let overridePane = AccessibilityPermissionService.usesProtectionOverride
+            AccessibilityNotification.Announcement(preset.needsAccessibilityOnlyForVirtualController
+                ? (overridePane ? String(localized: "\(preset.shownName) started, but InputConfig is not allowed in System Settings, so macOS does not make its virtual controller")
+                                : String(localized: "\(preset.shownName) started, but Accessibility is off, so macOS does not make its virtual controller"))
+                : (overridePane ? String(localized: "\(preset.shownName) started, but InputConfig is not allowed in System Settings, so its keys and clicks are blocked")
+                                : String(localized: "\(preset.shownName) started, but Accessibility is off, so its keys and clicks are blocked"))).post()
         } else {
             AccessibilityNotification.Announcement(String(localized: "Activated preset \(preset.shownName)")).post()
         }
@@ -3985,6 +3990,11 @@ class PresetStore: ObservableObject {
     /// start's pointer line), as the alert shows twelve lines and cut the
     /// two that reach every app.
     nonisolated static func reviewLines(for p: Preset, pointer: String? = nil) -> [String] {
+        // Virtual Controller steps by this preset's controller, not by the
+        // one whose page was drawn last.
+        let shown = GameControllerControl.shownKind
+        GameControllerControl.shownKind = p.virtualControllerKind ?? .xbox
+        defer { GameControllerControl.shownKind = shown }
         var first: [String] = []
         // Typing in every app does only the rows' outputs from the first
         // start. A key held back only with its chord is named with it.
@@ -4057,12 +4067,21 @@ class PresetStore: ObservableObject {
         let lines = Self.reviewLines(for: preset, pointer: preset.importPointerLine)
         let alert = NSAlert()
         alert.messageText = String(localized: "Start \(preset.shownName)?")
+        // A preset that posts nothing and only presses its virtual
+        // controller says so, not keys and clicks.
+        let padOnly = preset.needsAccessibilityOnlyForVirtualController
         alert.informativeText = String(localized: "You imported this preset and have not started it before. ")
-            + (lines.isEmpty ? String(localized: "It sends keys and clicks from its rows; nothing in it opens apps, websites or Shortcuts, or types text.")
-               : String(localized: "Besides its keys and clicks, it does this:\n\n") + lines.prefix(12).joined(separator: "\n")
+            + (lines.isEmpty
+               ? (padOnly ? String(localized: "It presses its virtual controller from its rows; nothing in it opens apps, websites or Shortcuts, or types text.")
+                  : String(localized: "It sends keys and clicks from its rows; nothing in it opens apps, websites or Shortcuts, or types text."))
+               : (padOnly ? String(localized: "Besides pressing its virtual controller, it does this:\n\n")
+                  : String(localized: "Besides its keys and clicks, it does this:\n\n")) + lines.prefix(12).joined(separator: "\n")
                  + (lines.count > 12 ? String(localized: "\nand \(lines.count - 12) more; open it in the editor to see them all.") : ""))
         alert.addButton(withTitle: String(localized: "alert.startPreset", defaultValue: "Start", comment: "Alert button that starts the preset (a verb)"))
         alert.addButton(withTitle: String(localized: "Cancel"))
+        // Escape by hand: AppKit gives it to Cancel only when the title is
+        // its own word for Cancel, which some translations are not.
+        alert.buttons[1].keyEquivalent = "\u{1b}"
         NSApp.activate(ignoringOtherApps: true)  // in front, so the keyboard and VoiceOver reach it
         guard alert.runModal() == .alertFirstButtonReturn else { return false }
         markReviewed(preset.id)
@@ -4247,6 +4266,9 @@ class PresetStore: ObservableObject {
         alert.accessoryView = panel
         alert.addButton(withTitle: String(localized: "alert.startPreset", defaultValue: "Start", comment: "Alert button that starts the preset (a verb)"))
         alert.addButton(withTitle: String(localized: "Cancel"))
+        // Escape by hand: AppKit gives it to Cancel only when the title is
+        // its own word for Cancel, which some translations are not.
+        alert.buttons[1].keyEquivalent = "\u{1b}"
         alert.showsSuppressionButton = true
         alert.suppressionButton?.title = String(localized: "Don't show this again for this preset")
         NSApplication.shared.activate(ignoringOtherApps: true)

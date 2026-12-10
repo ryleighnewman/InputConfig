@@ -1152,7 +1152,11 @@ class GameControllerService: ObservableObject {
         NotificationCenter.default.addObserver(
             forName: .GCControllerDidConnect,
             object: nil, queue: .main
-        ) { [weak self] _ in
+        ) { [weak self] note in
+            // The app's own virtual controller is never read as a pad, so
+            // its coming and going changes nothing here. Refreshing for it
+            // reopened the light writer, which stops every Sony pad's rumble.
+            if VirtualGamepad.isOwn(controllerName: (note.object as? GCController)?.vendorName) { return }
             // Not counted here: the identity diff in refreshControllers
             // counts it, so a Bluetooth reconnect is not a second pad.
             Task { @MainActor in
@@ -1165,6 +1169,9 @@ class GameControllerService: ObservableObject {
             object: nil, queue: .main
         ) { [weak self] note in
             let gone = note.object as? GCController
+            // A virtual PlayStation controller going away reads as a Sony
+            // pad below and reset the real touchpad mid-use.
+            if VirtualGamepad.isOwn(controllerName: gone?.vendorName) { return }
             // Identity only crosses to the main actor: the object itself
             // is not needed there, just which one it was.
             let goneID = gone.map { ObjectIdentifier($0) }
@@ -1452,8 +1459,10 @@ class GameControllerService: ObservableObject {
             controllerNames[index] = controller.vendorName ?? String(localized: "Controller \(index)")
             controllerDetails[index] = buildControllerInfo(controller)
             if let since = connectedAtByIdentity[key] { controllerDetails[index]?.connectedAt = since }
-            // A running preset's rainbow takes in a pad that connects mid-run.
-            if presetRainbow != nil, controllerDetails[index]?.hasLight == true, rgbCycleActive[index] != true {
+            // A running preset's rainbow takes in a pad that connects mid-run,
+            // not a slot whose rainbow a light row stopped or paused.
+            if presetRainbow != nil, controllerDetails[index]?.hasLight == true, rgbCycleActive[index] != true,
+               !outputLayerOwnsLight(index) {
                 temporaryLightSlots.insert(index)
                 // Its own color comes back when the preset stops, not the
                 // last rainbow frame.
@@ -2885,6 +2894,13 @@ class GameControllerService: ObservableObject {
     /// Set the controller's light bar color (DualSense, DualShock 4)
     func setControllerLight(at index: Int) {
         guard index < connectedControllers.count else { return }
+        // A held row's color, or else a Set and keep row's, stays through a
+        // refresh's repaints, as a kept one does through a held color let
+        // go (restoreOutputLight).
+        if let kept = outputLight.held[index] ?? outputLight.standing[index] {
+            writeOutputLight(slot: index, color: kept)
+            return
+        }
         // A running preset's color outranks both the stored color and the
         // slot default, so reconnecting a controller cannot change the light
         // out from under an active preset.
@@ -2906,6 +2922,10 @@ class GameControllerService: ObservableObject {
     func setControllerLight(at index: Int, red: Float, green: Float, blue: Float) {
         guard index < connectedControllers.count else { return }
         lightColors[index] = (r: red, g: green, b: blue)
+        // Picked while a rainbow runs or ran on the slot: this is the color
+        // to put back when the rainbow ends, not the one from before it.
+        if colorBeforePresetRainbow[index] != nil { colorBeforePresetRainbow[index] = .some((r: red, g: green, b: blue)) }
+        if outputLight.colorBeforeRainbow[index] != nil { outputLight.colorBeforeRainbow[index] = .some((r: red, g: green, b: blue)) }
         saveLightChoice(at: index, color: (r: red, g: green, b: blue), brightness: nil)
         applyLight(at: index, red: red, green: green, blue: blue)
     }
@@ -3023,6 +3043,12 @@ class GameControllerService: ObservableObject {
     /// black. Off still draws dark.
     private var lastShownColor: [Int: (r: UInt8, g: UInt8, b: UInt8)] = [:]
     func shownLightColor(slot: Int) -> (r: UInt8, g: UInt8, b: UInt8)? { lastShownColor[slot] ?? lastAppliedColor[slot] }
+    /// Whether the slot's light shows this color now, as its last write left it.
+    func showsLight(_ color: RGBLightColor, slot: Int) -> Bool {
+        guard let shown = lastShownColor[slot] else { return false }
+        return shown.r == UInt8(min(max(color.floatR * 255, 0), 255)) && shown.g == UInt8(min(max(color.floatG * 255, 0), 255))
+            && shown.b == UInt8(min(max(color.floatB * 255, 0), 255))
+    }
 
     /// Last color the RGB rainbow wrote (brightness-scaled, 0-255). When a
     /// focus change interrupts the cycle we snap straight back to THIS color
@@ -3038,14 +3064,14 @@ class GameControllerService: ObservableObject {
         guard !leaveLightBar else { return }
         if rgbCycleActive.values.contains(true) {
             if let c = lastRGBColor {
-                for (slot, on) in rgbCycleActive where on && writesSonyLight(forSlot: slot) {
+                for (slot, on) in rgbCycleActive where on && writesThroughWriter(slot: slot) {
                     InProcessLightWriter.shared.write(red: c.r, green: c.g, blue: c.b,
                                                       target: lightTarget(forSlot: slot))
                 }
             }
             return
         }
-        for (slot, c) in lastAppliedColor where writesSonyLight(forSlot: slot) {
+        for (slot, c) in lastAppliedColor where writesThroughWriter(slot: slot) {
             InProcessLightWriter.shared.write(red: c.r, green: c.g, blue: c.b,
                                               target: lightTarget(forSlot: slot))
         }
@@ -3185,7 +3211,7 @@ class GameControllerService: ObservableObject {
         // Feed the rainbow frame into the background hammer (200 Hz) instead of
         // writing once from this main-thread timer, which the OS throttles on
         // app switch (causing the LED to flash to the system default mid-cycle).
-        for (slot, on) in rgbCycleActive where on && writesSonyLight(forSlot: slot) {
+        for (slot, on) in rgbCycleActive where on && writesThroughWriter(slot: slot) {
             InProcessLightWriter.shared.setHeldColor(red: r8, green: g8, blue: b8,
                                                      target: lightTarget(forSlot: slot))
         }
@@ -3371,8 +3397,14 @@ class GameControllerService: ObservableObject {
             // last rainbow frame.
             if colorBeforePresetRainbow[slot] == nil { colorBeforePresetRainbow[slot] = .some(lightColors[slot]) }
             temporaryLightSlots.insert(slot)
-            if rgbCycleActive[slot] != true { startRGBCycle(at: slot) }
+            if rgbCycleActive[slot] != true && !outputLayerOwnsLight(slot) { startRGBCycle(at: slot) }
         }
+    }
+
+    /// A slot whose rainbow a light row switched off or paused under a held,
+    /// kept or game color: the preset's rainbow does not start over it.
+    private func outputLayerOwnsLight(_ slot: Int) -> Bool {
+        outputLight.stoppedRainbow.contains(slot) || outputLight.pausedRainbow.contains(slot)
     }
 
     /// Each slot's stored color before a preset's rainbow started.
@@ -3407,6 +3439,7 @@ class GameControllerService: ObservableObject {
         temporaryLightSlots = remap(temporaryLightSlots)
         cyclingBeforePresetLight = remap(cyclingBeforePresetLight)
         outputLight.standing = remap(outputLight.standing)
+        outputLight.held = remap(outputLight.held)
         outputLight.pausedRainbow = remap(outputLight.pausedRainbow)
         outputLight.startedRainbow = remap(outputLight.startedRainbow)
         outputLight.stoppedRainbow = remap(outputLight.stoppedRainbow)
@@ -3477,7 +3510,7 @@ class GameControllerService: ObservableObject {
         // per-preset override was the one path still doing a bare write.
         // stopHold happens on revert via setControllerLight, and when the last
         // controller disconnects.
-        if writesSonyLight(forSlot: index) {
+        if writesThroughWriter(slot: index) {
             InProcessLightWriter.shared.startHold(red: r, green: g, blue: b,
                                                   target: lightTarget(forSlot: index))
         }
@@ -3499,7 +3532,10 @@ class GameControllerService: ObservableObject {
         // rumble in progress. Measured on a DualSense Edge: the same motor
         // bytes felt strong with no preset running and weak with one, and
         // this call was the difference.
-        if InProcessLightWriter.shared.ownsAnyDualSense { return }
+        // A Sony pad the writer does not have open (refused, or not yet
+        // found) is lit through its own system light: the writer's report
+        // never reaches it.
+        if InProcessLightWriter.shared.ownsAnyDualSense, !writerMissesPad(slot: index) { return }
         guard index < connectedControllers.count,
               let light = connectedControllers[index].light else { return }
         #if DEBUG
@@ -3513,7 +3549,7 @@ class GameControllerService: ObservableObject {
     func reassertLight(at index: Int) {
         guard !leaveLightBar, let c = lastAppliedColor[index] else { return }
         applyAppleLight(at: index, red: c.0, green: c.1, blue: c.2)
-        if writesSonyLight(forSlot: index) {
+        if writesThroughWriter(slot: index) {
             InProcessLightWriter.shared.startHold(red: c.0, green: c.1, blue: c.2,
                                                   target: lightTarget(forSlot: index))
         }
@@ -3540,7 +3576,7 @@ class GameControllerService: ObservableObject {
         // single write loses (the color only appeared after clicking away, when
         // the daemon let go). Hammering overwrites the daemon within a few ms.
         // Aimed at this slot's own pad, so two Sony pads keep two colors.
-        if writesSonyLight(forSlot: index) {
+        if writesThroughWriter(slot: index) {
             InProcessLightWriter.shared.startHold(red: r, green: g, blue: b,
                                                   target: lightTarget(forSlot: index))
         }
@@ -3806,6 +3842,8 @@ class GameControllerService: ObservableObject {
             // The slots that were cycling when the switch went on cycle again.
             startRainbowTimerIfWanted()
         }
+        // The game's own lights through a Virtual Controller follow the switch.
+        engine?.leaveLightBarChanged()
     }
 
     func reloadIgnoredDevicesFromDefaults() {
@@ -5183,7 +5221,7 @@ class GameControllerService: ObservableObject {
     // MARK: - GameController checked against the pad
 
     /// Since Apple's GameController misread the Access controller's face
-    /// buttons (macOS 27.0.1, Nov 2026), every DualSense and DualShock 4
+    /// buttons (macOS 27.0.1), every DualSense and DualShock 4
     /// whose own report this app reads is compared with GameController on
     /// each read. A button the two disagree on for half a second is logged
     /// once, under Problems, naming the pad and the button. Nothing is
@@ -7127,6 +7165,10 @@ class GameControllerService: ObservableObject {
 struct OutputLightState {
     /// Colors a "Set and keep" output left standing.
     var standing: [Int: RGBLightColor] = [:]
+    /// The color a While held row shows on top while it is down. A
+    /// refresh's repaint, a brightness change or a rainbow switched off
+    /// shows it again; any other color shown over it takes its place.
+    var held: [Int: RGBLightColor] = [:]
     /// Rainbows paused under a held or set color, to resume on release.
     var pausedRainbow: Set<Int> = []
     /// Rainbows a light output switched on.
@@ -7151,11 +7193,20 @@ extension GameControllerService {
     /// at this slot's pad only.
     func showOutputLight(slot: Int, color: RGBLightColor) {
         guard slot < connectedControllers.count else { return }
+        outputLight.held[slot] = nil
         if rgbCycleActive[slot] == true {
             rgbCycleActive[slot] = false
             outputLight.pausedRainbow.insert(slot)
         }
         writeOutputLight(slot: slot, color: color)
+    }
+
+    /// A While held row's color: shown as showOutputLight shows it, and
+    /// kept as the slot's top color until the row is let go.
+    func showHeldLight(slot: Int, color: RGBLightColor) {
+        guard slot < connectedControllers.count else { return }
+        showOutputLight(slot: slot, color: color)
+        outputLight.held[slot] = color
     }
 
     /// A "Set and keep" color: shown now, and what a held color goes back
@@ -7172,6 +7223,7 @@ extension GameControllerService {
             // rainbow frame after the preset stopped.
             restoreColorBeforeRainbow(slot: slot)
         }
+        outputLight.held[slot] = nil
         outputLight.standing[slot] = color
         writeOutputLight(slot: slot, color: color)
     }
@@ -7180,6 +7232,7 @@ extension GameControllerService {
     /// a standing color, the preset's color, or the controller's own.
     func restoreOutputLight(slot: Int) {
         guard slot < connectedControllers.count else { return }
+        outputLight.held[slot] = nil
         if outputLight.pausedRainbow.remove(slot) != nil {
             startRGBCycle(at: slot)
         } else if let color = outputLight.standing[slot] {
@@ -7199,7 +7252,8 @@ extension GameControllerService {
             outputLight.pausedRainbow.remove(slot)
             if outputLight.startedRainbow.remove(slot) == nil { outputLight.stoppedRainbow.insert(slot) }
             restoreColorBeforeRainbow(slot: slot)
-            if let color = outputLight.standing[slot] {
+            // A held row still down keeps its color on top.
+            if let color = outputLight.held[slot] ?? outputLight.standing[slot] {
                 writeOutputLight(slot: slot, color: color)
             } else {
                 setControllerLight(at: slot)
@@ -7258,9 +7312,24 @@ extension GameControllerService {
         lastAppliedColor[slot] = (r, g, b)
         lastShownColor[slot] = (UInt8(min(max(color.floatR * 255, 0), 255)), UInt8(min(max(color.floatG * 255, 0), 255)), UInt8(min(max(color.floatB * 255, 0), 255)))
         applyAppleLight(at: slot, red: r, green: g, blue: b)
-        if writesSonyLight(forSlot: slot) {
-            InProcessLightWriter.shared.startHold(red: r, green: g, blue: b,
-                                                  target: lightTarget(forSlot: slot))
+        if writesThroughWriter(slot: slot) {
+            InProcessLightWriter.shared.startHold(red: r, green: g, blue: b, target: lightTarget(forSlot: slot))
         }
+    }
+
+    /// Whether a slot's color goes to the raw Sony writer: a Sony slot, and
+    /// one whose pad the writer has open. A write aimed at a pad it does not
+    /// have would reach the pads it has, another player's; that pad is lit
+    /// through its own system light instead (applyAppleLight).
+    private func writesThroughWriter(slot: Int) -> Bool {
+        writesSonyLight(forSlot: slot) && !writerMissesPad(slot: slot)
+    }
+
+    /// A Sony slot the writer does not have open while it has others: a
+    /// write aimed at it would reach the open pads instead.
+    private func writerMissesPad(slot: Int) -> Bool {
+        guard writesSonyLight(forSlot: slot), InProcessLightWriter.shared.ownsAnyDualSense,
+              let target = lightTarget(forSlot: slot) else { return false }
+        return !InProcessLightWriter.shared.ownsPad(target)
     }
 }

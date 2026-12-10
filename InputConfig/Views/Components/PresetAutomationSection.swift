@@ -1154,7 +1154,8 @@ struct DriveModeSection: View {
                             onLiveChange: { liveDrive[liveKey] = $0 }).controlSize(.small)
                 .onChange(of: value.wrappedValue) { _, _ in liveDrive[liveKey] = nil }
                 .accessibilityValue(Self.spokenValue(fmt, v))
-            Text(String(format: fmt, locale: .current, v))
+            // A percent as the app writes it in this language ("25 %", "%25").
+            Text(fmt == "%.0f%%" ? DeadzoneCalibrationView.percent(v / 100) : String(format: fmt, locale: .current, v))
                 .font(.caption2.monospacedDigit()).frame(width: 52 * max(1, textScale), alignment: .trailing)
         }
     }

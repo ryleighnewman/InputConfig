@@ -948,7 +948,7 @@
 "Reaches the Mac only on a Joy-Con 2 read directly; GameController does not expose it on a first Joy-Con": "Når kun Mac'en på en Joy-Con 2, der læses direkte; GameController viser den ikke på en første Joy-Con",
 "Read in D mode through the bundled SDL row (2DC8:301B, 301D); X mode (2DC8:310A) is an Xbox 360 class USB device macOS does not read": "Læses i D-tilstand via den medfølgende SDL-række (2DC8:301B, 301D); X-tilstand (2DC8:310A) er en USB-enhed i Xbox 360-klassen, som macOS ikke læser",
 "Read with the switch on the wheel set to PS3: InputConfig switches it out of compatibility mode when it connects. A G923 left on PS (046D:C267) is switched to its own mode too. A G29 set to PS4 (046D:C260) is not read. The shift lights and force feedback are not used": "Læses med kontakten på rattet sat til PS3: InputConfig skifter det ud af kompatibilitetstilstand, når det tilsluttes. Et G923 stillet på PS (046D:C267) skiftes også til sin egen tilstand. Et G29 sat til PS4 (046D:C260) læses ikke. Gearlysene og force feedback bruges ikke",
-"Reads 0 released and 1 floored, like a trigger. MODE + L3 + R3 on the base swaps it with the gas pedal": "Læser 0 sluppet og 1 i bund, som en aftrækker. MODE + L3 + R3 på basen bytter den om med speederen",
+"Reads 0 released and 1 floored, like a trigger. MODE + L3 + R3 on the base swaps it with the gas pedal": "Læser 0 sluppet og 1 i bund, som en trigger. MODE + L3 + R3 på basen bytter den om med speederen",
 "Takes the swappable stick caps; pressing it is read on its own": "Tager de udskiftelige stikhætter; et tryk på den læses for sig",
 "The cable InputConfig can read this controller over; Bluetooth LE works too": "Kablet, InputConfig kan læse denne controller over; Bluetooth LE virker også",
 "The left stick in the base profile; a profile can make it the right stick (axi 2 and 3); its press is read on its own": "Venstre stik i grundprofilen; en profil kan gøre den til højre stik (axi 2 og 3); et tryk på den læses for sig",
@@ -960,6 +960,6 @@
 "Read on its own, by its number, whatever the profile maps it to; it also lights when its assigned function fires.": "Læses for sig efter sit nummer, uanset hvad profilen tildeler den; den lyser også, når dens tildelte funktion udløses.",
 "Square maps buttons on the controller itself, with L4, R4, PL or PR; it is not sent to the Mac": "Square tildeler knapper i selve controlleren sammen med L4, R4, PL eller PR; den sendes ikke til Mac'en",
 "Star sets turbo on the controller itself; it is not sent to the Mac": "Star indstiller turbo i selve controlleren; den sendes ikke til Mac'en",
-"Turns the trigger between Hall effect and tactile; it sends nothing": "Skifter aftrækkeren mellem Hall-effekt og taktil; den sender intet",
+"Turns the trigger between Hall effect and tactile; it sends nothing": "Skifter triggeren mellem Hall-effekt og taktil; den sender intet",
 "With the mode switch on BT every button but Square and Star reaches the Mac. In 2.4G mode the adapter is an XInput device macOS does not read.": "Med tilstandskontakten på BT når alle knapper undtagen Square og Star frem til Mac'en. I 2.4G-tilstand er adapteren en XInput-enhed, som macOS ikke læser."
 }

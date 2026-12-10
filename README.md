@@ -38,18 +38,26 @@ It is not just for game controllers. Your Mac keyboard, a second keyboard, extra
 mouse buttons, the trackpad (including Force Touch pressure), regions of the screen,
 and full MIDI gear all work as inputs too.
 
-## What's new in 1.11
+## What's new in 1.12
 
-- Virtual Controller, a new output: InputConfig becomes a game controller that games read like one that is plugged in
-- Play controller games from a keyboard, switches, MIDI, your voice, or a controller the game does not read
-- Virtual sticks and triggers follow what drives them, or hold a set amount such as 50% for a walk
-- Tilt a controller to steer or turn it to aim: motion rows move the virtual sticks
-- The mouse can be a virtual stick: it pushes as far as the mouse moves fast, with its own speed setting
-- Macros can tap, hold and release the virtual controller, in steps or as text such as hold controller a
-- New built-in preset: Virtual Controller
-- Block or unblock every key of a preset at once in the editor, and add a pause key that gives the keyboard back
-- A blocked key stays blocked in InputConfig's own windows, and holds its row for as long as it is held
-- A controller's light bar color and brightness are remembered and return when it reconnects
+- New Accessibility menu, first in the output list: turn VoiceOver, Voice Control, the Accessibility Keyboard and 23 more features on or off from any button
+- On macOS 27.3 and later, InputConfig guides you step by step through allowing it in System Settings
+- The Virtual Controller can be an Xbox, PlayStation 5, PlayStation 4 or Switch Pro controller, chosen in the preset editor
+- Up to four Virtual Controllers at once, one for each player or way of playing
+- What the game sees: a preset's page shows its Virtual Controller live while it runs
+- Aim by pointing: a screen region or touchpad region works as a Virtual Controller stick, and a touchpad swipe pushes one like a mouse
+- Your controller's motion can pass through to a PlayStation or Switch Pro Virtual Controller, and its touchpad to a PlayStation one
+- Ramp-up for Virtual Controller sticks and triggers: a key or button eases them in and out, like a pedal
+- Game deadzone: the smallest stick push still moves a game that ignores the first part of the stick
+- Sticks and triggers passed to the Virtual Controller keep nearly all their travel, and diagonals stay round
+- Opposite stick directions on the Virtual Controller: the last key pressed wins
+- The Virtual Controller stays connected when you switch to a preset that uses the same kind
+- Send every control to the Virtual Controller in one step, from an input device's menu
+- Broader Virtual Controller compatibility, including games and apps built on SDL 3
+- New startup option: open in the menu bar or the Dock at login, without the main window
+- A button holding Shift, Control, Option or Command now works with stick scrolling, as the keyboard does
+- Macro text accepts PlayStation button names, such as controller cross
+- The output list is easier to scan: Vibrate is under Controller, and Speak a phrase under System
 
 Full release history in [CHANGELOG.md](CHANGELOG.md). This section tracks the latest release.
 
@@ -57,7 +65,7 @@ Full release history in [CHANGELOG.md](CHANGELOG.md). This section tracks the la
 
 Open InputConfig and everything it can do is on one screen. Controllers, keyboards,
 mice, trackpads, and MIDI gear go in; keys, mouse, macros, MIDI, system functions,
-and Siri Shortcuts come out. Forty-six presets ship with it, sorted into folders you
+and Siri Shortcuts come out. Forty-seven presets ship with it, sorted into folders you
 can name and color, and the Smart Preset Maker draws on a library of more than 450
 games and apps.
 
@@ -228,7 +236,7 @@ compares every Mac option in one place.
 - Light bar colors per preset with a full RGB picker, brightness control, and an RGB cycle, over USB and Bluetooth
 - Battery level and connection state for every controller
 - A changelog inside the app and a What's New popup after updates
-- 42 built-in help guides, the same pages as inputconfig.com, and a guided Quick Start tour
+- 47 built-in help guides, the same pages as inputconfig.com, and a guided Quick Start tour
 - Available in 26 languages, with Arabic and Hebrew reading right to left
 - Search in long dropdowns and in the sidebar, which also sorts by name or by date
 - Menu bar control with a choice of twelve icons, plus Dock-only and menu-bar-only modes
@@ -309,7 +317,7 @@ nothing.
 ## Requirements
 
 - macOS 14.0 or later
-- Accessibility permission (for keyboard and mouse simulation)
+- Accessibility permission (for keyboard and mouse simulation and the Virtual Controller); on macOS 27.3 and later, System Settings lists it as System & App Protection Override
 - Tap the Mac needs an Apple silicon MacBook: desktop Macs and Intel Macs have no motion sensor, and some earlier models do not publish it. On macOS 27 the Mac App Store sandbox does not let InputConfig switch the motion sensor on, so the App Store version no longer offers it there; the Homebrew version still does
 
 ## Building

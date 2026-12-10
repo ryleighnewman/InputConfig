@@ -131,7 +131,8 @@ final class FeedbackService {
     /// Which path the last engine rumble took, for the debug dump.
     nonisolated(unsafe) static var debugLastPath: String = "none"
 
-    func vibrate(controller: GCController, intensity: Float = 0.6, sharpness: Float = 0.5, durationMs: Int = 0) {
+    func vibrate(controller: GCController, intensity: Float = 0.6, sharpness: Float = 0.5, durationMs: Int = 0,
+                 replacing: Bool = false) {
         #if DEBUG
         if TestCapture.blocksDevices { TestCapture.note("rumble \(intensity)"); return }
         #endif
@@ -146,7 +147,14 @@ final class FeedbackService {
         // pad to the raw writer, which would buzz the real DualSense.
         let sony = (name.contains("dualsense") || name.contains("dualshock"))
             && ControllerTypeDetector.detect(controller) != .accessController
-        if sony, InProcessLightWriter.shared.ownsAnyDualSense {
+        let target = sony ? SonyPadIdentity.of(controller: controller) : nil
+        // A game's rumble (replacing) only to a pad the writer has open:
+        // with another Sony pad open and this one not (refused, or not yet
+        // found after a reconnect) the writer would shake the other
+        // player's pad, so this one plays through the system instead.
+        let writerHasIt = replacing && target != nil
+            ? InProcessLightWriter.shared.ownsPad(target!) : InProcessLightWriter.shared.ownsAnyDualSense
+        if sony, writerHasIt {
             // A duration of 0 means "a tap", but a motor needs time to spin
             // up, so a tap gets a short pulse rather than nothing felt.
             let ms = durationMs > 0 ? max(durationMs, Self.rumblePulseMs) : Self.rumblePulseMs
@@ -155,7 +163,7 @@ final class FeedbackService {
             // connected the old call shook both; the writer falls back to
             // every pad only when it cannot tell which one this is.
             InProcessLightWriter.shared.vibrate(intensity: intensity, durationMs: ms,
-                                                target: SonyPadIdentity.of(controller: controller))
+                                                target: target, replacing: replacing)
             return
         }
         // An 8BitDo pad macOS lists and has no haptics for: its own motor
@@ -170,6 +178,57 @@ final class FeedbackService {
         Self.debugLastPath = "apple intensity=\(intensity) ms=\(durationMs) sony=\(sony) name=\(name)"
         vibrateUsingEngine(controller: controller, intensity: intensity, sharpness: sharpness, durationMs: durationMs)
     }
+
+    /// The triggers' own motors, on a controller that has them (an Xbox
+    /// Wireless or Elite pad): a game's trigger rumble through the Virtual
+    /// Controller. 0 to 1 each; a pad without them is left alone.
+    func vibrateTriggers(controller: GCController, left: Float, right: Float, durationMs: Int) {
+        #if DEBUG
+        if TestCapture.blocksDevices { TestCapture.note("trigger rumble \(left) \(right)"); return }
+        #endif
+        guard let haptics = controller.haptics else { return }
+        for (locality, level) in [(GCHapticsLocality.leftTrigger, left), (GCHapticsLocality.rightTrigger, right)] where level > 0 {
+            guard haptics.supportedLocalities.contains(locality) else { continue }
+            let key = "\(ObjectIdentifier(controller).hashValue)|\(locality.rawValue)"
+            let engine: CHHapticEngine
+            if let existing = triggerEngines[key] {
+                engine = existing
+            } else {
+                guard let made = haptics.createEngine(withLocality: locality), (try? made.start()) != nil else { continue }
+                // Only this engine is forgotten: a late stop of an older one
+                // must not drop the engine made since in its place.
+                let madeID = ObjectIdentifier(made)
+                made.stoppedHandler = { [weak self] _ in
+                    DispatchQueue.main.async {
+                        guard let self, let held = self.triggerEngines[key], ObjectIdentifier(held) == madeID else { return }
+                        self.triggerEngines[key] = nil
+                    }
+                }
+                triggerEngines[key] = made
+                engine = made
+            }
+            let seconds = Double(max(40, min(Self.maxDurationMs, durationMs))) / 1000
+            let event = CHHapticEvent(eventType: .hapticContinuous, parameters: [
+                CHHapticEventParameter(parameterID: .hapticIntensity, value: max(0, min(1, level))),
+                CHHapticEventParameter(parameterID: .hapticSharpness, value: 0.5),
+            ], relativeTime: 0, duration: seconds)
+            guard let pattern = try? CHHapticPattern(events: [event], parameters: []),
+                  let player = try? engine.makePlayer(with: pattern),
+                  (try? player.start(atTime: CHHapticTimeImmediate)) != nil else {
+                triggerEngines[key] = nil
+                continue
+            }
+            let token = UUID()
+            activePlayers[token] = player
+            DispatchQueue.main.asyncAfter(deadline: .now() + seconds + 0.2) { [weak self] in
+                guard let self, let p = self.activePlayers.removeValue(forKey: token) else { return }
+                try? p.stop(atTime: CHHapticTimeImmediate)
+            }
+        }
+    }
+
+    /// Engines for the triggers' motors, by pad and trigger.
+    private var triggerEngines: [String: CHHapticEngine] = [:]
 
     private func vibrateUsingEngine(controller: GCController, intensity: Float, sharpness: Float, durationMs: Int) {
         #if DEBUG
@@ -263,6 +322,12 @@ final class FeedbackService {
         if let engine = hapticEngines.removeValue(forKey: key) {
             engine.stop(completionHandler: nil)
         }
+        // Its triggers' engines too, kept by the same identity.
+        let prefix = "\(key.hashValue)|"
+        for (name, engine) in triggerEngines where name.hasPrefix(prefix) {
+            engine.stop(completionHandler: nil)
+            triggerEngines[name] = nil
+        }
     }
 
     /// Tear down haptic engines (called when controllers disconnect or app quits).
@@ -273,6 +338,8 @@ final class FeedbackService {
             engine.stop(completionHandler: nil)
         }
         hapticEngines.removeAll()
+        for engine in triggerEngines.values { engine.stop(completionHandler: nil) }
+        triggerEngines.removeAll()
     }
 
     // MARK: - Speech

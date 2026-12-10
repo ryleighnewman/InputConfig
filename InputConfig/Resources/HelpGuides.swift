@@ -64,14 +64,14 @@ enum HelpGuideLibrary {
         title: "Your First Preset",
         category: "Getting started",
         url: "https://inputconfig.com/help/first-preset",
-        intro: "Five minutes gets you from install to a controller that moves the pointer, clicks, scrolls and types in every app on the Mac. You install InputConfig, connect a controller, activate the built-in Desktop Navigation preset, and switch on one permission when macOS asks for it. Most of the five minutes is that permission. This page is for the first time you open the app. If the pointer does not move after that, go to [the permission ladder](#if-the-pointer-does-not-move).",
+        intro: "Five minutes gets you from install to a controller that moves the pointer, clicks, scrolls and types in every app on the Mac. You install InputConfig, connect a controller, activate the built-in Desktop Navigation preset, and allow one permission when it is asked for. Most of the five minutes is that permission. This page is for the first time you open the app. If the pointer does not move after that, go to [the permission ladder](#if-the-pointer-does-not-move).",
         sections: [
             HelpSection(heading: "Steps", blocks: [
                 .list([
                     "Install InputConfig from the Mac App Store and open it. It needs macOS 14 or later.",
                     "Connect a controller with a USB-C cable, or pair it in System Settings, Bluetooth. It shows up at the top of the sidebar within a few seconds, with its battery level.",
                     "In the sidebar, open Desktop & Productivity and click Desktop Navigation.",
-                    "Click Activate. The first time, macOS asks for the Accessibility permission. Open System Settings, Privacy & Security, Accessibility, and switch InputConfig on.",
+                    "Click Activate. The first time, macOS asks for the Accessibility permission. Open System Settings, Privacy & Security, Accessibility, and switch InputConfig on. On macOS 27.3 and later macOS does not ask: InputConfig shows the steps to add it under Privacy & Security, System & App Protection Override.",
                     "Move the left stick. The pointer moves. Press A / Cross to click. The right stick scrolls.",
                     "To stop, click Deactivate, or hold Back and Start together on the controller for three seconds. That hold is the emergency stop and it works no matter what the preset maps those buttons to."
                 ], ordered: true)
@@ -79,10 +79,18 @@ enum HelpGuideLibrary {
             HelpSection(heading: "Allow the one permission", blocks: [
                 .paragraph("InputConfig turns controller input into the same keyboard and mouse events a real keyboard sends, and macOS only lets an app do that with the Accessibility permission."),
                 .list([
-                    "**You:** Click Activate on Desktop Navigation. When macOS asks, open System Settings, Privacy & Security, Accessibility, and switch InputConfig on.",
+                    "**You:** Click Activate on Desktop Navigation. When macOS asks, open System Settings, Privacy & Security, Accessibility, and switch InputConfig on. On macOS 27.3 and later macOS does not ask: InputConfig shows the steps to add it under Privacy & Security, System & App Protection Override.",
                     "**macOS:** Lets InputConfig send keystrokes, clicks and pointer movement to other apps. Rows start working the moment the permission is granted.",
                     "**Check:** Move the left stick and the pointer moves. If the InputConfig icon in the menu bar is orange, the running preset is still waiting for the permission."
                 ], ordered: false),
+                .paragraph("**On macOS 27.3 and later** the permission is called System & App Protection Override, and macOS neither asks nor lists InputConfig by itself. InputConfig shows the steps one at a time in its own window, and its first step opens that pane for you:"),
+                .list([
+                    "Click the + button at the bottom of the list.",
+                    "Choose InputConfig in the Applications folder.",
+                    "Click Override System Protections, not Choose Apps.",
+                    "Click OK beside each item, then click Allow System & App Protection Override.",
+                    "If asked, confirm with Touch ID or your password."
+                ], ordered: true),
                 .paragraph("The permission is mostly about sending. The app watches your own keyboard, mouse or trackpad only when a preset uses one of their keys or buttons as an input, and then only while that preset, Scan or the Live Visualizer needs it. A bound key or a mouse's middle or side button still does its normal job unless its row turns on Block the key's own action or Block the button's own action, which holds it back from other apps while that preset runs. All of that rides on the same permission. For most setups nothing else is asked for, and the app has no network access. A controller that also acts as a keyboard needs Input Monitoring, and macOS may ask about Bluetooth when you use Disconnect on a Bluetooth controller. More on [what the Accessibility permission allows](https://inputconfig.com/questions/accessibility-permission-on-mac).")
             ]),
             HelpSection(heading: "What Desktop Navigation does", blocks: [
@@ -107,7 +115,7 @@ enum HelpGuideLibrary {
             HelpSection(heading: "If the pointer does not move", blocks: [
                 .paragraph("A missing permission is the usual cause, so climb this ladder, smallest step first:"),
                 .list([
-                    "**Check the permission.** Open System Settings, Privacy & Security, Accessibility, and make sure InputConfig is switched on.",
+                    "**Check the permission.** Open System Settings, Privacy & Security, Accessibility, and make sure InputConfig is switched on. On macOS 27.3 and later look under System & App Protection Override instead, where InputConfig's row reads Control your entire Mac and all apps.",
                     "**Remove it and add it again.** If it is already on the list and the pointer still does not move, remove it with the minus button, add it again, and relaunch InputConfig.",
                     "**Check the preset is running.** The button on the preset's page reads Deactivate while it runs. If it reads Activate, click it.",
                     "**Check the controller.** It should be at the top of the sidebar with its battery level. If it is not, [connecting a controller](https://inputconfig.com/help/connecting-controllers) has the fixes."
@@ -115,7 +123,7 @@ enum HelpGuideLibrary {
                 .paragraph("Start at the top: the permission is the step people skip.")
             ]),
             HelpSection(heading: "If your Mac is not in English", blocks: [
-                .paragraph("The permission step reads System Settings, Privacy & Security, Accessibility. On a Mac set to another language, the same three places are called:"),
+                .paragraph("The permission step reads System Settings, Privacy & Security, Accessibility. On macOS 27.3 and later, the steps InputConfig shows use the names your Mac uses. On a Mac set to another language, the same three places are called:"),
                 .table(header: ["Mac language", "System Settings", "Privacy & Security", "Accessibility"], rows: [
                     ["Spanish (Spain)", "Ajustes del Sistema", "Privacidad y seguridad", "Accesibilidad"],
                     ["Spanish (Latin America)", "Configuración del Sistema", "Privacidad y seguridad", "Accesibilidad"],
@@ -129,15 +137,17 @@ enum HelpGuideLibrary {
                     ["Chinese (Simplified)", "系统设置", "隐私与安全性", "辅助功能"],
                     ["Chinese (Traditional)", "系統設定", "隱私權與安全性", "輔助使用"]
                 ]),
+                .paragraph("On macOS 27.3 and later the permission sits under Privacy & Security, System & App Protection Override, and the steps InputConfig shows quote that pane and its buttons as your Mac names them."),
                 .paragraph("These are the names on macOS 26 Tahoe; older versions may word them a little differently. InputConfig itself comes in 26 languages: it follows the language set for it in System Settings, or pick one in Settings, General, Language. The mapping works the same in every language. Key names follow your keyboard layout, covered in the [binding editor](https://inputconfig.com/help/binding-editor) help.")
             ]),
             HelpSection(heading: "The short version", blocks: [
                 .list([
-                    "**Connect.** Cable, or PS and the profile button for Bluetooth.",
-                    "**Activate Access Controller.** The stick and the base profile's sockets work at once.",
-                    "**More controls.** Scan any socket, the PS button, the stick press or anything in a port."
+                    "**Install and connect.** InputConfig from the Mac App Store, then a controller by cable or Bluetooth.",
+                    "**Activate Desktop Navigation.** Allow Accessibility once when macOS asks. On macOS 27.3 and later, follow the steps InputConfig shows.",
+                    "**Stop any time.** Click Deactivate, or hold Back and Start together for three seconds.",
+                    "**Then make it yours.** Change one row at a time, or start a layout for a game with the [Smart Preset Maker](https://inputconfig.com/help/smart-preset-maker)."
                 ], ordered: false),
-                .paragraph("Everything on the controller reaches the Mac by its own name.")
+                .paragraph("Five minutes of setup, and the controller runs the whole Mac.")
             ]),
             HelpSection(heading: "Questions", blocks: [
                 .questions([
@@ -273,7 +283,7 @@ enum HelpGuideLibrary {
             HelpSection(heading: "Pick an input", blocks: [
                 .list([
                     "**Controller.** Button, Axis, Hat (the D-pad), Stick Gesture, Touchpad, Touchpad Region, Touchpad Gesture and Motion. An Axis row fires by a direction, plus or minus, or by a stick region or trigger band: pick either in its direction menu.",
-                    "**The Mac itself.** Keyboard Key and Mouse make the Mac's own keyboard, mouse and trackpad into inputs, and Tap the Mac reads a knock on a MacBook. Tap the Mac was tested on M4 MacBooks and did not work on an M1 Pro in our testing; the calibrator's status chip tells you whether yours listens.",
+                    "**The Mac itself.** Keyboard Key and Mouse make the Mac's own keyboard, mouse and trackpad into inputs, and Tap the Mac reads a knock on a MacBook. Tap the Mac was tested on M4 MacBooks and did not work on an M1 Pro in our testing; the calibrator's status chip tells you whether yours listens. On macOS 27, only the Homebrew version offers this input type.",
                     "**Areas.** Screen Region is an area of a display, its own input.",
                     "**MIDI.** Notes, pads, knobs, the pitch wheel and the sustain pedal."
                 ], ordered: false),
@@ -384,7 +394,7 @@ enum HelpGuideLibrary {
             ]),
             HelpSection(heading: "What it never scans", blocks: [
                 .list([
-                    "**Taps on the Mac.** Pressing a controller button on a desk jolts a MacBook enough to count as a tap, so Tap the Mac is picked from the input type menu with its tap count. Tap the Mac was tested on M4 MacBooks and did not work on an M1 Pro in our testing; the calibrator's status chip tells you whether yours listens.",
+                    "**Taps on the Mac.** Pressing a controller button on a desk jolts a MacBook enough to count as a tap, so Tap the Mac is picked from the input type menu with its tap count. Tap the Mac was tested on M4 MacBooks and did not work on an M1 Pro in our testing; the calibrator's status chip tells you whether yours listens. On macOS 27, only the Homebrew version offers this input type.",
                     "**Silent controls.** A controller that is not connected, and a socket the Access Controller's profile leaves unassigned, send nothing to scan."
                 ], ordered: false),
                 .paragraph("If Scan hears nothing, the control is not reaching the Mac. The [Live Visualizer](https://inputconfig.com/help/live-visualizer) shows whether it is.")
@@ -508,7 +518,7 @@ enum HelpGuideLibrary {
                 .paragraph("The MIDI in presets are ready to re-scan onto your own keyboard or pad.")
             ]),
             HelpSection(heading: "Feature Showcases", blocks: [
-                .paragraph("One per feature, so you can open it and see the settings: Variable Sensitivity, Deadzone Calibration, Haptic Feedback, Spoken Feedback, Macros & Turbo, Toggle Mode, Stacked Outputs, Hold & Double-Tap, Touchpad Mouse, Touchpad Zones, Cursor Regions, Stick Zones & Gestures, Gyro Aim, Motion Cursor, Steam Controller, Steam Controller (2026), Tap the Mac, One-Stick Driving, Keyboard & Mouse Input, and Shortcuts & Apps. Steam Controller (2026) is for Valve's 2026 controller, whose support is experimental, and Tap the Mac was tested on M4 MacBooks and did not work on an M1 Pro in our testing. Open a showcase to see exactly how a feature is set, then copy the rows you need.")
+                .paragraph("One per feature, so you can open it and see the settings: Variable Sensitivity, Deadzone Calibration, Haptic Feedback, Spoken Feedback, Macros & Turbo, Toggle Mode, Stacked Outputs, Hold & Double-Tap, Touchpad Mouse, Touchpad Zones, Cursor Regions, Stick Zones & Gestures, Gyro Aim, Motion Cursor, Steam Controller, Steam Controller (2026), Voice Commands, Virtual Controller, One-Stick Driving, Keyboard & Mouse Input, and Shortcuts & Apps. Steam Controller (2026) is for Valve's 2026 controller, whose support is experimental. Open a showcase to see exactly how a feature is set, then copy the rows you need.")
             ]),
             HelpSection(heading: "Edit or copy one", blocks: [
                 .list([
@@ -789,7 +799,7 @@ enum HelpGuideLibrary {
                     "**Watch the Live Visualizer.** Press the pad. If nothing lights, macOS is not passing the device through, so check Audio MIDI Setup and the cable.",
                     "**Check the preset is active.** If it lights but nothing happens, the preset may not be running.",
                     "**Check the filters.** The row's channel and device must match what the pad sends.",
-                    "**Check the permission.** InputConfig needs Accessibility in System Settings, Privacy & Security to send keys and clicks."
+                    "**Check the permission.** InputConfig needs Accessibility in System Settings, Privacy & Security to send keys and clicks. On macOS 27.3 and later it is called System & App Protection Override."
                 ], ordered: true),
                 .paragraph("If the Live Visualizer sees the pad, the fix is in the preset, not the cable.")
             ]),
@@ -1179,13 +1189,13 @@ enum HelpGuideLibrary {
         sections: [
             HelpSection(heading: "Steps", blocks: [
                 .list([
-                    "Activate the Tap the Mac preset under Feature Showcases, or add a row with the input type Tap the Mac.",
+                    "Add a row with the input type Tap the Mac. On macOS 27, only the Homebrew version offers this input type.",
                     "Pick how many taps and the output.",
                     "Knock twice on the palm rest, firmly, about as fast as a double click."
                 ], ordered: true)
             ]),
             HelpSection(heading: "Knock in the right place", blocks: [
-                .paragraph("The palm rest either side of the trackpad is the most reliable. The lid works with a firmer knock. A soft surface absorbs the tap, so a desk or a lap is better than a cushion. Knock firmly, about as fast as a double click. One knock is easy to make by accident, so the built-in preset uses double and triple.")
+                .paragraph("The palm rest either side of the trackpad is the most reliable. The lid works with a firmer knock. A soft surface absorbs the tap, so a desk or a lap is better than a cushion. Knock firmly, about as fast as a double click. One knock is easy to make by accident, so use double and triple.")
             ]),
             HelpSection(heading: "Calibrate the threshold", blocks: [
                 .list([
@@ -1237,7 +1247,7 @@ enum HelpGuideLibrary {
             ]),
             HelpSection(heading: "The short version", blocks: [
                 .list([
-                    "**Activate Tap the Mac.** Under Feature Showcases, or add a Tap the Mac row.",
+                    "**Add a Tap the Mac row.** Pick it from the input type menu, on a double or triple tap. On macOS 27, only the Homebrew version offers this input type.",
                     "**Knock twice on the palm rest.** Firmly, like a double click.",
                     "**Check the status chip.** Calibrate Taps tells you whether your MacBook listens."
                 ], ordered: false),
@@ -1245,7 +1255,7 @@ enum HelpGuideLibrary {
             ]),
             HelpSection(heading: "Questions", blocks: [
                 .questions([
-                    HelpQuestion(question: "Will it fire when I set the laptop down?", answer: "Setting it down is one bump, so it can count as a single tap, which is why the built-in preset uses double and triple taps. A row on a double or triple tap does not fire from it."),
+                    HelpQuestion(question: "Will it fire when I set the laptop down?", answer: "Setting it down is one bump, so it can count as a single tap. A row on a double or triple tap does not fire from it."),
                     HelpQuestion(question: "Why does Scan never pick up a tap?", answer: "On purpose. Pressing a controller button on a desk jolts the MacBook enough to count as a tap. Pick Tap the Mac from the input type menu."),
                     HelpQuestion(question: "Can I double tap my MacBook to open an app?", answer: "Bind a double tap to the Open App system function and name the app."),
                     HelpQuestion(question: "Is the sensor read all the time?", answer: "No. It runs only while something needs it: a preset with a Tap the Mac row is active, or the preset editor, the calibrator or the Live Visualizer is open. When nothing needs it, the app stops reading it."),
@@ -1258,7 +1268,6 @@ enum HelpGuideLibrary {
             HelpLink(title: "Does your MacBook have an accelerometer?", url: "https://inputconfig.com/questions/does-my-macbook-have-an-accelerometer"),
             HelpLink(title: "Dictation and Zoom", url: "https://inputconfig.com/help/dictation-zoom-speak"),
             HelpLink(title: "System Functions", url: "https://inputconfig.com/help/system-functions"),
-            HelpLink(title: "Tap the Mac preset", url: "https://inputconfig.com/presets/built-in/tap-the-mac"),
             HelpLink(title: "How to use a Mac without a mouse or keyboard", url: "https://inputconfig.com/guides/mac-without-a-keyboard"),
         ]
     )
@@ -1275,7 +1284,7 @@ enum HelpGuideLibrary {
                     "**Sound.** Volume Up, Volume Down and Mute.",
                     "**Media.** Play / Pause, Next Track and Previous Track, sent as real media keys.",
                     "**Display.** Brightness Up and Down, and keyboard backlight up and down.",
-                    "**Accessibility.** Start Dictation, Speak Selection, Zoom On / Off, Zoom In and Zoom Out. See [dictation, zoom and speak selection](https://inputconfig.com/help/dictation-zoom-speak) for the macOS setting each one needs.",
+                    "**Accessibility.** The first menu in the output list: VoiceOver, Zoom, the Accessibility Keyboard, Voice Control, Switch Control, Head Pointer, Live Captions and more, each on or off, with Start Dictation and Speak Selection. See [dictation, zoom and speak selection](https://inputconfig.com/help/dictation-zoom-speak) for the few that need a macOS setting.",
                     "**Mac.** Mission Control, Launchpad, Spotlight, Lock Screen and the screenshot toolbar.",
                     "**Automation.** Run Siri Shortcut, Open App and Open URL."
                 ], ordered: false),
@@ -1287,7 +1296,7 @@ enum HelpGuideLibrary {
                     "**InputConfig:** Runs it by name in the background, without taking focus, so a pad can toggle Do Not Disturb, start a timer or run a smart-home scene while you keep working.",
                     "**Check:** Press the control. macOS asks once per shortcut the first time; allow it, and the shortcut runs."
                 ], ordered: false),
-                .paragraph("Any input can carry it: a controller button, a MIDI pad, a mouse side button, a key such as F13, or a tap on a MacBook. Tap the Mac was tested on M4 MacBooks and did not work on an M1 Pro in our testing; the calibrator's status chip tells you whether yours listens. [Running a Shortcut from a controller](https://inputconfig.com/questions/how-to-run-a-shortcut-from-a-controller-on-mac) has ideas and the built-in ways macOS offers first. Anything you can build in Shortcuts, one button can run.")
+                .paragraph("Any input can carry it: a controller button, a MIDI pad, a mouse side button, a key such as F13, or a tap on a MacBook. Tap the Mac was tested on M4 MacBooks and did not work on an M1 Pro in our testing; the calibrator's status chip tells you whether yours listens. On macOS 27, only the Homebrew version offers this input type. [Running a Shortcut from a controller](https://inputconfig.com/questions/how-to-run-a-shortcut-from-a-controller-on-mac) has ideas and the built-in ways macOS offers first. Anything you can build in Shortcuts, one button can run.")
             ]),
             HelpSection(heading: "Open an app or a link", blocks: [
                 .list([
@@ -1301,7 +1310,7 @@ enum HelpGuideLibrary {
                 .list([
                     "**Switch on the macOS setting.** Dictation, Zoom and Speak Selection each need a setting in System Settings first; [dictation, zoom and speak selection](https://inputconfig.com/help/dictation-zoom-speak) lists them.",
                     "**Allow the Shortcut.** Run Siri Shortcut waits for macOS to ask the first time; allow it.",
-                    "**Check the permission.** InputConfig needs Accessibility in System Settings, Privacy & Security to send anything."
+                    "**Check the permission.** InputConfig needs Accessibility in System Settings, Privacy & Security to send keys and clicks. On macOS 27.3 and later it is called System & App Protection Override."
                 ], ordered: true),
                 .paragraph("The three accessibility outputs only work once their macOS setting is on.")
             ]),
@@ -1344,9 +1353,8 @@ enum HelpGuideLibrary {
                     "**InputConfig:** Presses the dictation key each time that control fires.",
                     "**Check:** Press the control once and dictation starts listening. Press it again and it stops."
                 ], ordered: false),
-                .paragraph("Three ready-made places for it:"),
+                .paragraph("Two ready-made places for it:"),
                 .list([
-                    "**A triple knock.** The built-in Tap the Mac preset, tested on M4 MacBooks; did not work on an M1 Pro in our testing; the calibrator's status chip tells you whether yours listens.",
                     "**A held Right Option.** The built-in Modifier Holds preset.",
                     "**A controller's bottom face button.** The [Dictation Control](https://inputconfig.com/presets/dictation-control) layout."
                 ], ordered: false),
@@ -1354,11 +1362,20 @@ enum HelpGuideLibrary {
             ]),
             HelpSection(heading: "Zoom", blocks: [
                 .list([
-                    "**You:** Switch on System Settings, Accessibility, Zoom, Use keyboard shortcuts to zoom. Then give rows the Zoom On / Off, Zoom In and Zoom Out outputs.",
-                    "**InputConfig:** Sends the macOS zoom shortcuts: Option Command 8, Option Command equals, and Option Command minus.",
+                    "**You:** For Zoom In and Zoom Out, switch on System Settings, Accessibility, Zoom, Use keyboard shortcuts to zoom. Zoom On / Off needs no setting: it runs the InputConfig Accessibility shortcut.",
+                    "**InputConfig:** Sends the macOS zoom shortcuts for Zoom In and Zoom Out: Option Command equals and Option Command minus.",
                     "**Check:** Press Zoom In and the screen magnifies. If nothing happens, the keyboard shortcuts setting is still off."
                 ], ordered: false),
                 .paragraph("Put Zoom In and Zoom Out on a Turn-mode knob or the two directions of a stick for a smooth magnifier.")
+            ]),
+            HelpSection(heading: "Accessibility features", blocks: [
+                .list([
+                    "**You:** Give a row an output from the Accessibility menu, at the top of the output list, such as VoiceOver On / Off or Accessibility Keyboard On / Off. The first time, Shortcuts opens and asks to add InputConfig Accessibility: click Add Shortcut.",
+                    "**InputConfig:** Runs that shortcut through the Shortcuts app. It holds Apple's own action for each feature, and the row tells it which one to switch.",
+                    "**Check:** Press the control and the feature turns on. Press it again and it turns off."
+                ], ordered: false),
+                .paragraph("One shortcut serves every Accessibility output, so it is added once, and nothing needs switching on in System Settings. If the shortcut is ever removed, the row shows Add Shortcut again."),
+                .paragraph("Show in Shortcuts on the row opens the shortcut there, to see it or delete it.")
             ]),
             HelpSection(heading: "Speak Selection", blocks: [
                 .list([
@@ -1376,7 +1393,7 @@ enum HelpGuideLibrary {
                 .list([
                     "**A mouse side button.** Button 4 and Button 5 do nothing on a Mac by default, so they are ideal. See [mouse side buttons](https://inputconfig.com/questions/how-to-use-mouse-side-buttons-on-mac).",
                     "**A key nothing uses.** F13 to F19 on a full-size keyboard, or a right-hand modifier held on its own. The built-in Modifier Holds preset already does the second; see [keyboard and mouse as input](https://inputconfig.com/help/keyboard-and-mouse-as-input).",
-                    "**A knock on a MacBook.** [Tap the Mac](https://inputconfig.com/help/tap-the-mac) needs nothing in your hands. It was tested on M4 MacBooks; did not work on an M1 Pro in our testing; the calibrator's status chip tells you whether yours listens.",
+                    "**A knock on a MacBook.** [Tap the Mac](https://inputconfig.com/help/tap-the-mac) needs nothing in your hands. It was tested on M4 MacBooks and did not work on an M1 Pro in our testing; the calibrator's status chip tells you whether yours listens. On macOS 27, only the Homebrew version offers this input type.",
                     "**A controller or adaptive switch.** Any button on a gamepad, the PlayStation Access Controller, or a switch plugged into the Xbox Adaptive Controller.",
                     "**A MIDI pad or foot switch.** See [MIDI as input](https://inputconfig.com/help/midi-as-input)."
                 ], ordered: false),
@@ -1412,7 +1429,8 @@ enum HelpGuideLibrary {
                 .questions([
                     HelpQuestion(question: "Dictation does not start.", answer: "Check System Settings, Keyboard, Dictation is on and its shortcut is not set to Off."),
                     HelpQuestion(question: "Speak Selection does nothing.", answer: "Switch on System Settings, Accessibility, Spoken Content, Speak selection, and select some text first. The output sends Option Esc, so if you gave Speak selection a different shortcut, bind that combination instead."),
-                    HelpQuestion(question: "Zoom In and Zoom Out do nothing.", answer: "Use keyboard shortcuts to zoom is off by default. Switch it on in System Settings, Accessibility, Zoom, and the three Zoom outputs start working."),
+                    HelpQuestion(question: "Zoom In and Zoom Out do nothing.", answer: "Use keyboard shortcuts to zoom is off by default. Switch it on in System Settings, Accessibility, Zoom, and Zoom In and Zoom Out start working."),
+                    HelpQuestion(question: "An Accessibility output does nothing.", answer: "Check that Shortcuts has a shortcut named InputConfig Accessibility. If it does not, click Add Shortcut on the row and add it."),
                     HelpQuestion(question: "Can I remap the microphone key itself?", answer: "No. macOS keeps the Dictation key, along with Mission Control, Spotlight, Launchpad, and Focus, to itself and never hands it to an app. InputConfig can press the dictation key from any other button, which is usually what people want.")
                 ])
             ]),
@@ -1515,25 +1533,39 @@ enum HelpGuideLibrary {
         sections: [
             HelpSection(heading: "Set up a virtual controller", blocks: [
                 .list([
-                    "**You:** Give a row the Virtual Controller output and pick the control it presses: a button, a D-pad direction, a stick direction or a trigger. Or start from the built-in Virtual Controller preset, which has every control.",
-                    "**InputConfig:** Connects the controller when the preset starts and disconnects it when the preset stops. Nothing is installed and nothing needs approval.",
-                    "**Check:** The game's controller settings show a new controller, and the activity log says Virtual controller connected."
+                    "**You:** Give a row the Virtual Controller output and pick the control it presses: a button, a D-pad direction, a stick direction or a trigger. Or start from the built-in Virtual Controller preset, which has a row for every control but Home and Share.",
+                    "**InputConfig:** Connects the controller when the preset starts and disconnects it about two seconds after the preset stops, unless the next preset takes it over. Nothing is installed, but macOS makes the controller only while InputConfig is on in System Settings, Privacy & Security, Accessibility, or System & App Protection Override on macOS 27.3 and later.",
+                    "**Check:** The game's controller settings show a new controller, and the activity log says a virtual controller connected.",
+                    "**Apps that refuse virtual controllers.** macOS marks the Virtual Controller as a virtual device, and a few apps, such as PS Remote Play, ignore any controller marked that way. A fix will come in a future update, once Apple approves the software it needs.",
+                    "**A controller a game does not read.** Give one row a Virtual Controller output first, and the choice appears. In its input device's menu, choose Send every control to the Virtual Controller. Each button, stick, trigger and D-pad direction then presses the same control on the virtual controller. A control that already has a row in the group keeps it, and the choice is not shown once every control has one."
                 ], ordered: false)
             ]),
             HelpSection(heading: "Know how the virtual controller behaves", blocks: [
                 .list([
                     "**Sticks and triggers.** A stick, trigger or MIDI knob row moves the control as far as it is pushed. A button or key row pushes it all the way, or part of the way when you set how far, such as 50% for a walk.",
+                    "**Ramp-up.** A button or key row on a stick or trigger can ease it in, as a foot presses a pedal. Set Ramp-up under the control: it reaches its amount over that time while held and comes back the same way when let go. A macro step has it too, written as controller rt ramp 500ms.",
+                    "**Game deadzone.** Many games ignore the first part of a stick. Set Game deadzone on the Controller line to about that much, and the virtual sticks start just past it, so a slow walk or a fine aim still moves the game. It does not stop drift: for that, raise Deadzone in a stick row's Options.",
+                    "**Opposite directions.** A stick cannot point both ways, so when keys for opposite directions are held, the last one pressed wins. Two directions together make a diagonal as long as one, as on a real stick. On the D-pad, opposite directions held together cancel, as on a real D-pad.",
                     "**Tilt and gyro.** A motion row tilts a stick as far as the controller is tilted, or as fast as it is turned, so tilting can steer and turning can aim.",
-                    "**Keyboard and mouse.** A mouse movement row tilts a stick as far as the mouse is moving fast. The built-in Virtual Controller preset plays this way: W, A, S and D are the left stick and the mouse is the right stick. Its keys are blocked from the Mac while it runs, and fn F8 pauses it to give the keyboard back.",
+                    "**Keyboard and mouse.** A mouse movement row tilts a stick further the faster the mouse moves. The built-in Virtual Controller preset plays this way: W, A, S and D are the left stick and the mouse is the right stick. Its keys are blocked from the Mac while it runs, and fn F8 pauses it to give the keyboard back. Left Shift, its sprint, still reaches the Mac: no modifier key can be blocked.",
+                    "**Touchpad.** A touchpad swipe row tilts a stick further the faster the finger moves, as a mouse row does. Turn off Follow the swipe and the stick is pushed while the finger moves that way, as a button does.",
+                    "**Aim by pointing.** A screen region row on a stick moves it by where the pointer is: the middle of the region is rest and its edge is all the way, so the pointer, however it is moved, can steer and aim. Each stick direction moves the stick both ways along its line, so give the row a right and an up direction to aim in every direction. A touchpad region row does the same with a finger resting in it. Turn off Follow the pointer, beside the row's Virtual Controller output, and the stick is pushed while the pointer is inside, as a button does. On a touchpad region row it is called Follow the finger.",
                     "**Two controllers.** macOS cannot hide your own controller from a game. A game that reads it sees both, so the virtual controller suits inputs a game does not read.",
-                    "**Macros and row options.** Hold, double tap, toggle, repeat and macros all work. A macro step can tap, hold or release a control, and the macro text writes it as controller a or hold controller left stick up.",
+                    "**Macros and row options.** Hold, double tap, toggle, repeat and macros all work. A macro step can tap, hold or release a control, and the macro text writes it as controller a or hold controller left stick up. Play once in the editor presses the virtual controller of the preset that is running, so start a preset with a Virtual Controller first.",
                     "**How far in a macro.** A stick or trigger step can go part of the way: choose how far on the step, or write it as controller left stick up 50%.",
-                    "**Share and Home.** macOS keeps these two for itself: Share reaches a game when it is let go, and Home opens the Games app."
+                    "**Share, Create and Home.** macOS keeps these for itself: Share on the Xbox controller and Create on the PlayStation one reach a game when they are let go, and Home opens the Games app.",
+                    "**Which controller.** A preset's virtual controller is an Xbox controller unless you choose another on the Controller line under the search: PlayStation 5, PlayStation 4 or Switch Pro. Every control stays where it is and takes that controller's name: the bottom button is A on Xbox, Cross on PlayStation and B on Switch Pro. The macro text takes Xbox or PlayStation words: controller cross and controller a are the same control. On Switch Pro, ZL and ZR are on or off, as on the real pad, so How far and Ramp-up do not apply to them.",
+                    "**Browsers and other apps.** Safari and Chrome read all four controllers. Firefox reads Xbox, PlayStation 5 and PlayStation 4, not Switch Pro, and takes a PlayStation trigger as fully pulled as soon as it moves, so choose Xbox for Firefox. Safari, Chrome and apps that use macOS's own controller support read exactly how far a stick is pushed. An app that reads the controller's raw reports, such as Firefox or a game or emulator built on SDL, sees the smallest push start a little way out on Xbox and PlayStation (about a quarter and an eighth), the part macOS cuts from a real stick, so a small push still moves the game.",
+                    "**Motion and touchpad.** With PlayStation 5 or PlayStation 4 chosen, turn on Motion and touchpad to pass your controller's tilt, turning and touchpad to the game, for games that aim by tilting. With Switch Pro chosen, Motion passes the tilt and turning. The touchpad goes to Controller 1 only.",
+                    "**More controllers.** In an input device's menu, choose Controller 2, 3 or 4 under Virtual Controller. That group's rows press a virtual controller of their own, for up to four players or another way of playing. The choice appears once one of the group's rows has a Virtual Controller output.",
+                    "**From the game to your controller.** A game's rumble reaches your real controller, and so do an Xbox game's trigger rumble and a PlayStation game's light bar color, player lights and adaptive trigger effects. Player lights and trigger effects need PlayStation 5 chosen on the Controller line. A controller InputConfig reads directly, such as a Steam Controller or a Switch 2 controller, gets none of this.",
+                    "**What the game sees.** While the preset runs, its page shows the virtual controller live under the Live Visualizer, so you can check every row without opening a game.",
+                    "**Switching presets.** When the next preset uses the same kind of virtual controller, the controller stays connected, so a game does not lose its player."
                 ], ordered: false)
             ]),
             HelpSection(heading: "Questions", blocks: [
                 .questions([
-                    HelpQuestion(question: "What does a game see?", answer: "macOS lists a wireless Xbox controller named InputConfig Virtual Controller, with every button, both sticks and both triggers.")
+                    HelpQuestion(question: "What does a game see?", answer: "macOS lists a wireless Xbox controller named InputConfig Virtual Controller, with every button, both sticks and both triggers. With another controller chosen it lists that one instead: a DualSense, a DualShock 4 or a Switch Pro Controller.")
                 ])
             ]),
         ],
@@ -1761,7 +1793,7 @@ enum HelpGuideLibrary {
         intro: "The press menu in a row's Options decides what a press means: **Fires while held**, **Toggles on and off**, **Repeats while held** (turbo, rapid fire), **Repeats until pressed again** (an auto clicker), or **Different action when held**. Beside it, Repeat fires a set number of times per press, and a macro replaces the output with a timed sequence of steps. All of it works on any controller button, key or pad. To stop a repeat that keeps going, see [the ladder](#if-it-keeps-going-or-never-starts).",
         sections: [
             HelpSection(heading: "Toggle", blocks: [
-                .paragraph("One press turns the output on and holds it; the next releases it. It suits sticky Shift, push-to-talk that stays on, auto-run, and a held mouse button for one-handed dragging. The [Toggle Mode](https://inputconfig.com/presets/built-in/toggle-mode) preset shows four variations. Toggle turns any hold into two taps. It applies to outputs that can be held: keys, mouse buttons, MIDI notes, CC and pitch bend, and a light bar color shown while held. Type Text, Scroll step, System Function, Controller Profile, Program Change and Transport have no release half, so on a row set to Toggles on and off they run on every other press.")
+                .paragraph("One press turns the output on and holds it; the next releases it. It suits sticky Shift, push-to-talk that stays on, auto-run, and a held mouse button for one-handed dragging. The [Toggle Mode](https://inputconfig.com/presets/built-in/toggle-mode) preset shows four variations. Toggle turns any hold into two taps. It applies to outputs that can be held: keys, mouse buttons, Virtual Controller buttons, sticks and triggers, MIDI notes, CC and pitch bend, and a light bar color shown while held. Type Text, Scroll step, System Function, Controller Profile, Program Change and Transport have no release half, so on a row set to Toggles on and off they run on every other press.")
             ]),
             HelpSection(heading: "Turbo and repeat", blocks: [
                 .list([
@@ -1784,9 +1816,9 @@ enum HelpGuideLibrary {
                     "**Release.** Lets a held key go.",
                     "**When it runs.** Every step, each time it is pressed; Only while held ends the macro the moment the control is let go on a row that fires while held (a row set to Toggles on and off stops it with the next press instead); Until pressed again plays the steps over and over, with the Repeat wait between passes, until the next press.",
                     "**Record it.** Click Record steps in the macro editor, switch to the app, press the keys and mouse buttons as you would, and come back: each press is a step with the wait and hold you made, a modifier held over another key is that step's shortcut, and nothing pressed while InputConfig is in front is recorded. Turn off Keep the recorded timing for even 50 ms steps.",
-                    "**What the recorder keeps.** Click positions, as a Move pointer step before each click, and a press let go somewhere else as a drag; the pointer's path between clicks when Pointer path is on; and scrolling as Scroll steps. A pause longer than a second before a step is cut to one unless Cap waits is off. Escape pressed twice in the app you are recording stops the recording; back in InputConfig, click Stop (Command R starts and stops it too).",
-                    "**While it records.** A small panel shows the count with Pause and Stop. Turn on Stop key to end a take from the other app, and Skip the first click to leave out the click that picks the window.",
-                    "**Other kinds of step.** Besides a key or a mouse button, a step can type a text, scroll a number of lines, or run a system action such as Open App, Open URL, Run Shortcut or a media key. Wait is a pause on its own. Move pointer puts the pointer on a point (take it with Use the pointer in 3 s; a glide time slides it there). Wait for screen holds the macro until one of the preset's screen colors or screen texts shows, up to a timeout, then skips the rest or goes on anyway, as the step says. It needs Screen Recording allowed, like the rows that read those watches.",
+                    "**What the recorder keeps.** Click positions, as a Move pointer step before each click, and a press let go somewhere else as a drag; the pointer's path between clicks when Pointer movement is on; and scrolling as Scroll steps. A pause longer than a second before a step is cut to one unless Shorten pauses over 1 s is off. Escape pressed twice in the app you are recording stops the recording; back in InputConfig, click Stop (Command R starts and stops it too).",
+                    "**While it records.** A small panel shows the count with Pause and Stop. Turn on Also stop with a key to end a take from the other app, and Skip the first click to leave out the click that picks the window.",
+                    "**Other kinds of step.** Besides a key or a mouse button, a step can type a text, scroll a number of lines, or run a system action such as Open App, Open URL, Run Shortcut or a media key. Wait is a pause on its own. Move pointer puts the pointer on a point (take it with Use the pointer in 3 s; a glide time slides it there). Wait for screen holds the macro until one of the preset's screen colors or screen texts shows, up to a timeout, then skips the rest or goes on anyway, as the step says. It needs Screen Recording allowed, like the rows that read those watches. A Virtual Controller step taps, holds or lets go of a button, a stick direction or a trigger, part of the way if you choose.",
                     "**Playback speed and random timing.** Above the steps, Playback divides every wait and hold by a speed from a quarter to four times, and Random timing stretches or shortens each by up to 10, 25 or 50 percent at random, so a replay does not land on the same milliseconds every time."
                 ], ordered: false),
                 .paragraph("Play once, beside Record steps, counts three seconds while you switch to the app and plays the steps without activating the preset. With a preset running on Only in these apps, a switch into or out of an app it does not list stops the playback. Macros & Turbo's A button runs copy, switch app, paste as one macro. If you do it the same way every time, it can be one macro.")
@@ -1826,7 +1858,7 @@ enum HelpGuideLibrary {
                 .paragraph("The emergency stop ends any runaway repeat at once.")
             ]),
             HelpSection(heading: "What turbo on a controller can and cannot do", blocks: [
-                .paragraph("Turbo repeats the outputs a row sends: keys, clicks, scroll steps and MIDI notes. It does not make a controller button itself fire faster inside a game that reads the controller directly, because InputConfig sends keyboard, mouse and MIDI, not a virtual controller. So controller turbo works in games played with keyboard and mouse controls and in apps; for a game that reads the pad natively the turbo has to come from the game or from a turbo controller. Tournaments do not allow macros, and online play follows each game's rules; where macros help is practice, and hands that cannot press two buttons at the same instant. Turbo repeats what InputConfig sends, not what the controller sends.")
+                .paragraph("Turbo repeats the outputs a row sends: keys, clicks, scroll steps, MIDI notes and Virtual Controller buttons. A game that reads your own controller directly does not see turbo on its buttons; give the row a Virtual Controller output and the game sees that button fire again and again. Tournaments do not allow macros, and online play follows each game's rules; where macros help is practice, and hands that cannot press two buttons at the same instant. Turbo repeats what InputConfig sends, not what the controller sends. A game that also reads your own controller sees that button held the whole time, so this suits a control the game does not read.")
             ]),
             HelpSection(heading: "The short version", blocks: [
                 .list([
@@ -1914,7 +1946,7 @@ enum HelpGuideLibrary {
                 .paragraph("Below the inner deadzone the row sends nothing, and past the outer deadzone it sends full output. Between the two, the travel is stretched to cover the whole range, so the output starts from zero at the edge of the deadzone instead of jumping, and a stick that stops short still reaches full speed. The curve is applied after that, to what is left. Pointer and key rows check each axis on its own. The output always starts from zero at the deadzone edge, so there is no jump.")
             ]),
             HelpSection(heading: "What a deadzone here cannot do", blocks: [
-                .paragraph("It filters what InputConfig sends: keys, clicks, pointer movement, scrolling and MIDI. A game that reads the controller itself still sees the raw stick, so use the game's own setting for that. There is no anti-deadzone: that setting exists to push a small tilt past a game's own deadzone, and InputConfig sends keys and mouse movement rather than a controller, so a game's stick deadzone never sees it. For a game that reads the pad directly, set the deadzone in the game.")
+                .paragraph("It filters what InputConfig sends: keys, clicks, pointer movement, scrolling, MIDI and the Virtual Controller. A game that reads your own controller still sees its raw stick, so use the game's own setting for that. For a game that reads the Virtual Controller and ignores the first part of a stick, Game deadzone on the preset's Controller line starts the virtual sticks just past it.")
             ]),
             HelpSection(heading: "The short version", blocks: [
                 .list([
@@ -1926,9 +1958,9 @@ enum HelpGuideLibrary {
             ]),
             HelpSection(heading: "Questions", blocks: [
                 .questions([
-                    HelpQuestion(question: "A good default inner deadzone?", answer: "The app defaults to 25 percent, which is safe for a worn stick. A new DualSense is fine at 8 to 12. Use the plot rather than guessing."),
+                    HelpQuestion(question: "A good default inner deadzone?", answer: "The app defaults to 25 percent, which is safe for a worn stick. A new DualSense is fine at 8 to 12. Use the plot rather than guessing. A stick or trigger passed straight to the Virtual Controller starts at 6 or 3 percent instead, so it keeps nearly all its travel."),
                     HelpQuestion(question: "Do triggers have deadzones?", answer: "A trigger is a one-direction axis, and its inner deadzone stops a resting trigger from firing."),
-                    HelpQuestion(question: "Does a deadzone here change what a game reads from the controller?", answer: "No. It filters what InputConfig sends: keys, clicks, pointer movement, scrolling and MIDI. A game that reads the controller itself still sees the raw stick, so use the game's own setting for that."),
+                    HelpQuestion(question: "Does a deadzone here change what a game reads from the controller?", answer: "No. It filters what InputConfig sends: keys, clicks, pointer movement, scrolling, MIDI and the Virtual Controller. A game that reads the controller itself still sees the raw stick, so use the game's own setting for that."),
                     HelpQuestion(question: "Can I set one deadzone for every stick at once?", answer: "Stick settings, in the device's menu in the editor, sets the inner deadzone on every axis row for that controller in one move. Fine-tune single rows in their Options afterward.")
                 ])
             ]),
@@ -2052,12 +2084,12 @@ enum HelpGuideLibrary {
                     "**Test the motors.** Activate the Haptic Feedback preset and press a face button. If it buzzes, the controller is fine.",
                     "**Check the row.** Vibrate must be ticked in that row's Feedback box (it shows once Vibrate is chosen in the output menu), and the preset must be running.",
                     "**Check the controller.** Pads InputConfig reads directly, and pads without haptics, are skipped.",
-                    "**Check the game.** InputConfig vibrates on your own bindings; it does not add rumble to a game's events. A Mac game that never asks for rumble stays still."
+                    "**Check the game.** InputConfig vibrates on your own bindings; it does not add rumble to a game's events. A Mac game that never asks for rumble stays still. A game played through the Virtual Controller is the exception: the rumble it sends plays on your real controller."
                 ], ordered: true),
                 .paragraph("If the Haptic Feedback preset buzzes, the problem is the row or the game, never the controller.")
             ]),
             HelpSection(heading: "What it cannot do", blocks: [
-                .paragraph("InputConfig drives the rumble motors only, with a strength and duration per row. Trigger resistance on the DualSense adaptive triggers and the finer HD haptic effects are not part of it. Rumble, yes; adaptive triggers and textured haptics, no.")
+                .paragraph("A row's Vibrate drives the rumble motors only, with a strength and duration per row; the finer HD haptic effects are not part of it. The adaptive triggers have their own settings: a preset's Trigger feel gives a DualSense trigger resistance, and with a PlayStation 5 Virtual Controller a game's own trigger effects reach the controller.")
             ]),
             HelpSection(heading: "The short version", blocks: [
                 .list([
@@ -2071,9 +2103,9 @@ enum HelpGuideLibrary {
                 .questions([
                     HelpQuestion(question: "Does it work over Bluetooth?", answer: "It does on the DualSense family and the DualShock 4 over Bluetooth and USB, and on Xbox controllers through macOS."),
                     HelpQuestion(question: "Does a turbo row rumble on every repeat?", answer: "No. It rumbles once when the row starts repeating, and an auto-click rumbles when you switch it on."),
-                    HelpQuestion(question: "Does it support DualSense adaptive triggers or HD haptics?", answer: "No. InputConfig drives the rumble motors only, with a strength and duration per row. Trigger resistance and the finer haptic effects are not part of it."),
+                    HelpQuestion(question: "Does it support DualSense adaptive triggers or HD haptics?", answer: "Adaptive triggers, yes: a preset's Trigger feel gives a DualSense trigger resistance, and with a PlayStation 5 Virtual Controller a game's own trigger effects reach the controller. HD haptics, no: a row's Vibrate drives the rumble motors only."),
                     HelpQuestion(question: "Why does a short Tap feel weak on a DualSense?", answer: "Its actuators take about a fifth of a second to reach full strength. InputConfig already stretches short buzzes to 220 ms on PlayStation pads; for a firmer feel, raise Duration."),
-                    HelpQuestion(question: "Why is my PS5 controller not vibrating in a Mac game?", answer: "Usually because the game does not ask for rumble on the Mac. Test the motors with the Haptic Feedback preset; if it buzzes, the controller is fine. InputConfig vibrates on your own bindings, it does not add rumble to a game's events.")
+                    HelpQuestion(question: "Why is my PS5 controller not vibrating in a Mac game?", answer: "Usually because the game does not ask for rumble on the Mac. Test the motors with the Haptic Feedback preset; if it buzzes, the controller is fine. InputConfig vibrates on your own bindings, it does not add rumble to a game's events. The exception is a game played through the Virtual Controller: the rumble it sends plays on your real controller.")
                 ])
             ]),
         ],
@@ -2430,13 +2462,13 @@ enum HelpGuideLibrary {
                     "**InputConfig:** Opens Light bar for this preset, with the same swatches, Custom and Brightness. Rainbow is there too, with its own speed, and runs only while the preset does.",
                     "**Check:** The color applies when the preset activates, and changes at once if the preset is already running. Controller's color clears it, so the preset leaves the light alone."
                 ], ordered: false),
-                .paragraph("While the preset runs, every connected PlayStation controller shows its color, including one that connects later. When it stops, each controller goes back to its own color, and a Rainbow that was running starts again. The [Smart Preset Maker](https://inputconfig.com/help/smart-preset-maker) asks for a light bar color when it builds a layout for a PlayStation pad, and several built-in presets carry one: Minecraft is green, FPS (PS5 DualSense) is PlayStation blue, Haptic Feedback is orange, and Anki is blue. A color per preset tells you at a glance which layout is running.")
+                .paragraph("While the preset runs, every connected PlayStation controller shows its color, including one that connects later. When it stops, each controller goes back to its own color, and a Rainbow that was running starts again. The [Smart Preset Maker](https://inputconfig.com/help/smart-preset-maker) asks for a light bar color when it builds a layout for a PlayStation pad, and several built-in presets carry one: Minecraft is green, FPS (PS5 DualSense) is PlayStation blue, Haptic Feedback is orange, and Anki is blue. A color per preset tells you at a glance which layout is running. A game played through a PlayStation Virtual Controller can set a color of its own, which shows instead until the preset stops; during a pause the color from before shows, and the game's comes back when the pause ends.")
             ]),
             HelpSection(heading: "Change the color with a button", blocks: [
                 .paragraph("Any input can change the light while a preset runs. Add a row, pick Controller, Light Bar Color as its output, choose a color, then one of three modes:"),
                 .list([
                     "**While held.** The color shows while the input is held, then the light goes back to what it was showing.",
-                    "**Set and keep.** The color stays until another light row changes it or the preset stops.",
+                    "**Set and keep.** The color stays until another light row changes it, a game played through a PlayStation Virtual Controller sends its own, or the preset stops.",
                     "**Rainbow on / off.** Each press starts or stops the rainbow. On a row set to Toggles on and off, only every other press reaches it."
                 ], ordered: false),
                 .paragraph("A double or triple tap offers Set and keep and Rainbow on / off.")
@@ -2976,7 +3008,6 @@ enum HelpGuideLibrary {
             ]),
             HelpSection(heading: "What it cannot read", blocks: [
                 .list([
-                    "**Controller emulation.** InputConfig sends keyboard and mouse events, not a virtual controller, so a game that only accepts a gamepad needs the real gamepad.",
                     "**TrackIR.** Not read.",
                     "**Gaming mouse DPI and profile buttons.** They are handled inside the mouse and not read.",
                     "**Force feedback.** Not driven on wheels and flight sticks."
@@ -2993,7 +3024,7 @@ enum HelpGuideLibrary {
             ]),
             HelpSection(heading: "Questions", blocks: [
                 .questions([
-                    HelpQuestion(question: "Does InputConfig emulate a controller for games that require one?", answer: "No. It sends keyboard and mouse events. A game that only accepts a gamepad needs the real gamepad."),
+                    HelpQuestion(question: "Does InputConfig emulate a controller for games that require one?", answer: "Yes. The Virtual Controller output makes InputConfig a game controller that macOS lists like one that is plugged in: an Xbox, PlayStation 5, PlayStation 4 or Switch Pro controller. The Virtual Controller guide shows how."),
                     HelpQuestion(question: "Can InputConfig read a HOTAS stick and throttle together?", answer: "When the stick and the throttle plug in separately, they are two devices, and each gets its own slot. One preset holds rows for both, and rudder pedals can be a third slot."),
                     HelpQuestion(question: "Does InputConfig work with a fight stick or a leverless controller?", answer: "It does in the controller's PC or DirectInput mode, where it reads as a raw HID device: the lever or direction buttons arrive as a D-pad and every button can be bound. In Xbox or XInput mode on a USB cable it is read as a wired Xbox 360 pad. SOCD cleaning stays in the controller's own settings."),
                     HelpQuestion(question: "My joystick moves the pointer on its own and InputConfig does not list it. Why?", answer: "It presents to the Mac as a mouse, not a joystick. Joystick mice and wheelchairs in Bluetooth mouse mode work this way. They need no mapper to move the pointer, and InputConfig can still use their buttons as Mouse inputs and the pointer they move for screen regions.")
@@ -3147,7 +3178,7 @@ enum HelpGuideLibrary {
                     "**Only in these apps.** Turn on Only work in these apps under Activate with app and the preset holds its outputs back while any other app is in front. Rows that switch presets or open an app or a link still work there.",
                     "**Activate with controller.** A preset can also start when a controller it lists connects, and step aside for the one before when that controller leaves. Pads found in the first seconds after launch or a wake do not count, and a pad that reconnects never replaces a preset you picked by hand since it connected."
                 ], ordered: false),
-                .paragraph("This works for any input the app reads, not only game controllers: a MIDI pad, a mouse's side buttons, or a tap on a MacBook change jobs with the app too. Tap the Mac was tested on M4 MacBooks and did not work on an M1 Pro in our testing; the calibrator's status chip tells you whether yours listens. Auto-switch always gives you back the preset you had.")
+                .paragraph("This works for any input the app reads, not only game controllers: a MIDI pad, a mouse's side buttons, or a tap on a MacBook change jobs with the app too. Tap the Mac was tested on M4 MacBooks and did not work on an M1 Pro in our testing; the calibrator's status chip tells you whether yours listens. On macOS 27, only the Homebrew version offers this input type. Auto-switch always gives you back the preset you had.")
             ]),
             HelpSection(heading: "Guard the pointer in games", blocks: [
                 .list([
@@ -3318,7 +3349,7 @@ enum HelpGuideLibrary {
                 .paragraph("The Emergency Stop is always one click away here.")
             ]),
             HelpSection(heading: "Read the icon", blocks: [
-                .paragraph("The icon turns green while a preset runs, and orange when a running preset needs the Accessibility permission. Rows start working the moment the permission is granted. Settings, General picks which glyph it uses. Orange means macOS is still waiting for your permission.")
+                .paragraph("The icon takes the app's accent color while a preset runs, and turns orange when a running preset needs the Accessibility permission. Rows start working the moment the permission is granted. Settings, General picks which glyph it uses and its color while a preset runs. Orange means macOS is still waiting for your permission.")
             ]),
             HelpSection(heading: "Run it from the menu bar only", blocks: [
                 .paragraph("Settings, General can hide the Dock icon; one of the two always stays on, so you can always reach the app. With launch at login and auto-switch set up, the app becomes something you set once and stop thinking about. The editor is still there: click the icon and open the window from the popover. Menu-bar-only mode keeps every feature, minus the Dock icon.")
@@ -3327,7 +3358,7 @@ enum HelpGuideLibrary {
                 .list([
                     "**Start and switch.** Start, then pick a preset.",
                     "**Stop in an emergency.** Emergency Stop, or its shortcut.",
-                    "**Watch the color.** Green is running, orange needs the permission."
+                    "**Watch the color.** Colored is running, orange needs the permission."
                 ], ordered: false),
                 .paragraph("Everything you need while a preset runs fits in this one popover.")
             ]),
@@ -3354,7 +3385,7 @@ enum HelpGuideLibrary {
         sections: [
             HelpSection(heading: "General", blocks: [
                 .list([
-                    "**Accessibility.** Whether macOS has granted the permission, with a button to the right pane of System Settings.",
+                    "**Accessibility.** Whether macOS has granted the permission, with a button to the right pane of System Settings. On macOS 27.3 and later, Grant Access shows the steps to add InputConfig under System & App Protection Override.",
                     "**Screen Recording.** Whether macOS has granted it, with a link to that pane of System Settings. Only presets with screen color or screen text rows need it; quit and reopen the app after allowing it.",
                     "**Microphone and Speech Recognition.** Whether both are granted, with links to the system settings. Only presets with voice phrase rows need them.",
                     "**Siri and Shortcuts.** The phrases Siri knows and a button that opens Shortcuts. See [Siri, Shortcuts, Voice Control](https://inputconfig.com/help/siri-and-shortcuts).",
@@ -3364,6 +3395,7 @@ enum HelpGuideLibrary {
                     "**Emergency stop.** The keyboard shortcut, and the controller hold: Back and Start together by default, or one button you pick, held one to five seconds. See [emergency stop](https://inputconfig.com/help/emergency-stop).",
                     "**Spoken feedback voice.** The system voice, or any installed voice, with Preview.",
                     "**Launch at login.** macOS needs you to allow InputConfig in Login Items first.",
+                    "**Open the main window at login.** Turn it off and a login starts InputConfig with no window, in the menu bar or the Dock. Opening the app yourself still shows the window.",
                     "**Dock and menu bar.** Show the app in either or both; one of them always stays on so you can reach the app. Pick the menu bar glyph, and whether and in which color it lights up while a preset runs.",
                     "**Global shortcut.** Toggles the most recent preset from anywhere. If another app owns it, the switch turns off."
                 ], ordered: false),
@@ -3389,21 +3421,22 @@ enum HelpGuideLibrary {
                 .paragraph("Version and build, View Changelog for every version, the tip jar, and why the app exists. The same release notes are on the [What's new](https://inputconfig.com/help/whats-new) page. Settings, About is where to read your version number.")
             ]),
             HelpSection(heading: "The Accessibility permission", blocks: [
-                .paragraph("Accessibility is the main permission InputConfig asks macOS for, because macOS only delivers keystrokes, clicks and pointer movement from an app that has it. Game controllers and MIDI devices are read without any permission, and your Mac's keyboard and mouse are read through Accessibility. Other permissions come up only in special cases:"),
+                .paragraph("Accessibility is the main permission InputConfig asks macOS for, because macOS only delivers keystrokes, clicks and pointer movement from an app that has it. Game controllers and MIDI devices are read without any permission, and your Mac's keyboard and mouse are read through Accessibility. macOS also makes the Virtual Controller only for an app that has it. Other permissions come up only in special cases:"),
                 .list([
                     "**Input Monitoring.** Only for a controller that also presents itself as a keyboard, such as some arcade sticks and macro pads. The Devices menu item for such a pad opens that pane of System Settings, and the pad is read when InputConfig comes back to the front after you allow it.",
                     "**Bluetooth.** macOS may ask when you turn on Switch 2 controllers over Bluetooth in Settings, Devices, when the app reconnects a paired controller, or when you use Disconnect on a Bluetooth controller's entry at the top of the sidebar.",
                     "**Screen Recording.** Only for presets with screen color or screen text rows. Settings, General shows whether it is allowed; macOS counts a grant only after the app is opened again.",
                     "**Microphone and Speech Recognition.** Only for presets with voice phrase rows, asked for the first time a voice phrase is used."
                 ], ordered: false),
+                .paragraph("On macOS 27.3 and later, System Settings shows this permission as System & App Protection Override, and an app is added there by hand. Grant Access in Settings, General shows the steps, its first step opens that pane, and the steps say so once InputConfig is allowed."),
                 .paragraph("[What the permission allows, and how to judge any app that asks for it](https://inputconfig.com/questions/accessibility-permission-on-mac)."),
                 .paragraph("If presets do nothing in other apps, climb this ladder:"),
                 .list([
                     "**Check Settings, General.** It shows whether the permission is granted.",
-                    "**Open System Settings.** The button there opens Privacy & Security, Accessibility. Switch InputConfig on.",
+                    "**Open System Settings.** The button there opens Privacy & Security, Accessibility. Switch InputConfig on. On macOS 27.3 and later, Grant Access shows the steps to add InputConfig under System & App Protection Override.",
                     "**Remove it and add it again.** If it is on and presets still do nothing, remove it with the minus button, add it again, and relaunch."
                 ], ordered: true),
-                .paragraph("Accessibility is the one permission every setup needs. Bluetooth is asked for when you turn on Switch 2 controllers over Bluetooth in Settings, Devices, when the app reconnects a paired controller, or when you disconnect a wireless controller from the app; Input Monitoring only for a controller that also acts as a keyboard, Screen Recording only for screen color and screen text rows, and the Microphone and Speech Recognition only for voice phrase rows.")
+                .paragraph("Accessibility is the permission nearly every setup needs. Bluetooth is asked for when you turn on Switch 2 controllers over Bluetooth in Settings, Devices, when the app reconnects a paired controller, or when you disconnect a wireless controller from the app; Input Monitoring only for a controller that also acts as a keyboard, Screen Recording only for screen color and screen text rows, and the Microphone and Speech Recognition only for voice phrase rows.")
             ]),
             HelpSection(heading: "The short version", blocks: [
                 .list([
@@ -3527,7 +3560,7 @@ enum HelpGuideLibrary {
                 .list([
                     "**Adaptive controllers.** The PlayStation Access Controller and the Xbox Adaptive Controller, with switches on their ports as buttons. See [adaptive controllers on a Mac](https://inputconfig.com/guides/adaptive-controllers-on-mac).",
                     "**Anything the Mac can see.** Any gamepad, joystick, wheel or arcade stick, MIDI pads and knobs, the Mac's own keyboard, mouse and trackpad, and headset or hearing aid buttons.",
-                    "**A knock on the laptop.** [Tap the Mac](https://inputconfig.com/help/tap-the-mac) needs no hardware: a knuckle or the side of a hand works as a button for someone who cannot reach one. Tap the Mac was tested on M4 MacBooks and did not work on an M1 Pro in our testing; the calibrator's status chip tells you whether yours listens. See [which MacBooks have the sensor](https://inputconfig.com/questions/does-my-macbook-have-an-accelerometer).",
+                    "**A knock on the laptop.** [Tap the Mac](https://inputconfig.com/help/tap-the-mac) needs no hardware: a knuckle or the side of a hand works as a button for someone who cannot reach one. Tap the Mac was tested on M4 MacBooks and did not work on an M1 Pro in our testing; the calibrator's status chip tells you whether yours listens. On macOS 27, only the Homebrew version offers this input type. See [which MacBooks have the sensor](https://inputconfig.com/questions/does-my-macbook-have-an-accelerometer).",
                     "**Screen regions.** Areas of a display that act as inputs, for anyone who can move the pointer but has few buttons. See [screen regions](https://inputconfig.com/help/cursor-and-stick-regions).",
                     "**Motion.** A pointer moved by tilting the controller, for hands that cannot work a stick. See [gyro aim](https://inputconfig.com/help/gyroscope-aim)."
                 ], ordered: false),

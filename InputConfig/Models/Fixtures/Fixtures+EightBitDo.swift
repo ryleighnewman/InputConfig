@@ -2,7 +2,7 @@ import Foundation
 
 /// 8BitDo pads read from their own report, after SDL's 8BitDo driver
 /// (SDL_hidapi_8bitdo.c, HIDAPI_Driver8BitDo_HandleStatePacket, libsdl-org
-/// SDL main on 2026-11-07). No whole report was logged from a real pad, so
+/// SDL main). No whole report was logged from a real pad, so
 /// each is built from SDL's byte table and marked reconstructed.
 extension HIDFixtureCorpus {
     private static func ultimate2(_ id: String, _ bytes: [UInt8], _ expect: [HIDFixture.Expect], _ locator: String) -> HIDFixture {

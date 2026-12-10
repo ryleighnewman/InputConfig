@@ -34,6 +34,7 @@
 		78D2ED9AB06A060A30B8D605 /* ContentView+Sidebar.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6F923E1171E6EC300483B64 /* ContentView+Sidebar.swift */; };
 		B0D809382AC3FB74EF76C8F1 /* BindingRowView+Row.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F455E1EB853958620B36F74 /* BindingRowView+Row.swift */; };
 		1A13EF8F9CEC53162140232C /* SmartPresetLibrary.json in Resources */ = {isa = PBXBuildFile; fileRef = F0E7CEE48E97765CF1529A6D /* SmartPresetLibrary.json */; };
+		AC19000000000000000000A1 /* InputConfig Accessibility.shortcut in Resources */ = {isa = PBXBuildFile; fileRef = AC19000000000000000000A2 /* InputConfig Accessibility.shortcut */; };
 		D12994C0CB30E5F60962B398 /* RecordingHUD.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FFF03C9B6CDD8C0AE006FA3 /* RecordingHUD.swift */; };
 		85AAF6F757E1FC329FFBE183 /* MacroText.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4B908B14837CEBBBA173A3E /* MacroText.swift */; };
 		77EF3501F8EAD2030E5D8175 /* KeySequenceRecorderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4AAEC62234ED0704BE091CB /* KeySequenceRecorderView.swift */; };
@@ -280,6 +281,7 @@
 		E6F923E1171E6EC300483B64 /* ContentView+Sidebar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ContentView+Sidebar.swift"; sourceTree = "<group>"; };
 		6F455E1EB853958620B36F74 /* BindingRowView+Row.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BindingRowView+Row.swift"; sourceTree = "<group>"; };
 		F0E7CEE48E97765CF1529A6D /* SmartPresetLibrary.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "SmartPresetLibrary.json"; sourceTree = "<group>"; };
+		AC19000000000000000000A2 /* InputConfig Accessibility.shortcut */ = {isa = PBXFileReference; lastKnownFileType = file; path = "InputConfig Accessibility.shortcut"; sourceTree = "<group>"; };
 		4FFF03C9B6CDD8C0AE006FA3 /* RecordingHUD.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RecordingHUD.swift"; sourceTree = "<group>"; };
 		E4B908B14837CEBBBA173A3E /* MacroText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MacroText.swift"; sourceTree = "<group>"; };
 		A4AAEC62234ED0704BE091CB /* KeySequenceRecorderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "KeySequenceRecorderView.swift"; sourceTree = "<group>"; };
@@ -507,7 +509,7 @@
 		FB2VIZCANVAS0001 /* Visualizer/ControllerCanvas.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Visualizer/ControllerCanvas.swift; sourceTree = "<group>"; };
 		FB2VIZPROF00001 /* Visualizer/ControllerProfilesViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Visualizer/ControllerProfilesViews.swift; sourceTree = "<group>"; };
 		FB2VIZLEGEND0001 /* Visualizer/CanvasLegend.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Visualizer/CanvasLegend.swift; sourceTree = "<group>"; };
-		FBF1HELPER001STEAMCTRL /* SteamControllerHelper */ = {isa = PBXFileReference; lastKnownFileType = "compiled.mach-o.executable"; name = SteamControllerHelper; path = SteamControllerHelper/SteamControllerHelper; sourceTree = "<group>"; };
+		FBF1HELPER001STEAMCTRL /* SteamControllerHelper */ = {isa = PBXFileReference; lastKnownFileType = "compiled.mach-o.executable"; name = SteamControllerHelper; path = InputConfig/SteamControllerHelper/SteamControllerHelper; sourceTree = "<group>"; };
 		FBPRIV0002PRIVACYREF000001 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -702,6 +704,7 @@
 			isa = PBXGroup;
 			children = (
 				F0E7CEE48E97765CF1529A6D /* SmartPresetLibrary.json */,
+				AC19000000000000000000A2 /* InputConfig Accessibility.shortcut */,
 				1A95E8B26BF8FC8349144B7B /* ExamplePresets.swift */,
 				FB20010002HELPGUIDES00001 /* HelpGuides.swift */,
 			);
@@ -1017,6 +1020,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				1A13EF8F9CEC53162140232C /* SmartPresetLibrary.json in Resources */,
+				AC19000000000000000000A1 /* InputConfig Accessibility.shortcut in Resources */,
 				B23E3769025E13A56C54094E /* AppShortcuts.xcstrings in Resources */,
 				F6C48A5E5C669AC7A680582A /* Assets.xcassets in Resources */,
 				3F8BF536307CA29E002F279C /* InfoPlist.strings in Resources */,
@@ -1048,7 +1052,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "# Sign embedded helpers with their own entitlements: app-sandbox + inherit,\n# nothing else, so each runs inside the app's sandbox when the app launches it.\n# The Copy Helpers phase brings in pre-built helper binaries that Xcode\n# signs without entitlements by default, which fails App Store validation\n# (\"App sandbox not enabled\"). This phase re-signs each helper with its\n# entitlements file. Xcode's implicit outer-bundle sign that runs after\n# this phase preserves these nested signatures.\n\nset -e\n\nAPP=\"${CODESIGNING_FOLDER_PATH}\"\n# Respect a build that turns signing off, and sign only with the identity\n# Xcode resolved: the bare CODE_SIGN_IDENTITY name matched whatever\n# certificate came first in the keychain.\nif [ \"${CODE_SIGNING_ALLOWED}\" = \"NO\" ]; then\n  echo \"Code signing is off for this build; skipping helper signing.\"\n  exit 0\nfi\nIDENTITY=\"${EXPANDED_CODE_SIGN_IDENTITY}\"\n\nif [ -z \"$IDENTITY\" ] || [ \"$IDENTITY\" = \"-\" ]; then\n  # A Release build (the archive) must not ship the helper without its\n  # sandbox entitlements: App Store validation rejects it, and the helper\n  # traps at launch.\n  if [ \"${CONFIGURATION}\" = \"Release\" ]; then\n    echo \"error: No code signing identity for a Release build; the helper would ship unsigned.\"\n    exit 1\n  fi\n  echo \"warning: No code signing identity, skipping helper signing.\"\n  exit 0\nfi\n\nsign_helper() {\n  local name=\"$1\"\n  local ents=\"$2\"\n  local target=\"$APP/Contents/MacOS/$name\"\n  if [ ! -f \"$target\" ]; then\n    if [ \"${CONFIGURATION}\" = \"Release\" ]; then\n      echo \"error: $name not found at $target\"\n      exit 1\n    fi\n    echo \"warning: $name not found at $target\"\n    return\n  fi\n  if [ ! -f \"$ents\" ]; then\n    echo \"error: entitlements file not found: $ents\"\n    exit 1\n  fi\n  xattr -cr \"$target\" || true\n  /usr/bin/codesign --force --options runtime \\\n    --sign \"$IDENTITY\" \\\n    --entitlements \"$ents\" \\\n    \"$target\"\n  echo \"Signed $name with entitlements\"\n}\n\nsign_helper SteamControllerHelper \"${SRCROOT}/SteamControllerHelper/SteamControllerHelper.entitlements\"\n";
+			shellScript = "# Sign embedded helpers with their own entitlements: app-sandbox + inherit,\n# nothing else, so each runs inside the app's sandbox when the app launches it.\n# The Copy Helpers phase brings in pre-built helper binaries that Xcode\n# signs without entitlements by default, which fails App Store validation\n# (\"App sandbox not enabled\"). This phase re-signs each helper with its\n# entitlements file. Xcode's implicit outer-bundle sign that runs after\n# this phase preserves these nested signatures.\n\nset -e\n\nAPP=\"${CODESIGNING_FOLDER_PATH}\"\n# Respect a build that turns signing off, and sign only with the identity\n# Xcode resolved: the bare CODE_SIGN_IDENTITY name matched whatever\n# certificate came first in the keychain.\nif [ \"${CODE_SIGNING_ALLOWED}\" = \"NO\" ]; then\n  echo \"Code signing is off for this build; skipping helper signing.\"\n  exit 0\nfi\nIDENTITY=\"${EXPANDED_CODE_SIGN_IDENTITY}\"\n\nif [ -z \"$IDENTITY\" ] || [ \"$IDENTITY\" = \"-\" ]; then\n  # A Release build (the archive) must not ship the helper without its\n  # sandbox entitlements: App Store validation rejects it, and the helper\n  # traps at launch.\n  if [ \"${CONFIGURATION}\" = \"Release\" ]; then\n    echo \"error: No code signing identity for a Release build; the helper would ship unsigned.\"\n    exit 1\n  fi\n  echo \"warning: No code signing identity, skipping helper signing.\"\n  exit 0\nfi\n\nsign_helper() {\n  local name=\"$1\"\n  local ents=\"$2\"\n  local target=\"$APP/Contents/MacOS/$name\"\n  if [ ! -f \"$target\" ]; then\n    if [ \"${CONFIGURATION}\" = \"Release\" ]; then\n      echo \"error: $name not found at $target\"\n      exit 1\n    fi\n    echo \"warning: $name not found at $target\"\n    return\n  fi\n  if [ ! -f \"$ents\" ]; then\n    echo \"error: entitlements file not found: $ents\"\n    exit 1\n  fi\n  xattr -cr \"$target\" || true\n  /usr/bin/codesign --force --options runtime \\\n    --sign \"$IDENTITY\" \\\n    --entitlements \"$ents\" \\\n    \"$target\"\n  echo \"Signed $name with entitlements\"\n}\n\nsign_helper SteamControllerHelper \"${SRCROOT}/InputConfig/SteamControllerHelper/SteamControllerHelper.entitlements\"\n";
 		};
 		FBF4BUILDHELPERS0PHASE /* Build Helpers */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -1059,18 +1063,18 @@
 			inputFileListPaths = (
 			);
 			inputPaths = (
-				"$(SRCROOT)/SteamControllerHelper/main.swift",
+				"$(SRCROOT)/InputConfig/SteamControllerHelper/main.swift",
 				"$(SRCROOT)/InputConfig/Services/Devices/SteamController2015Commands.swift",
 			);
 			name = "Build Helpers";
 			outputFileListPaths = (
 			);
 			outputPaths = (
-				"$(SRCROOT)/SteamControllerHelper/SteamControllerHelper",
+				"$(SRCROOT)/InputConfig/SteamControllerHelper/SteamControllerHelper",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "# Compile the helpers from source, universal, when a binary is missing,\n# older than its source, or not universal. They are not checked in, so a\n# fresh clone failed to build, and an archive shipped whatever binary was\n# left on disk.\nset -e\nbuild_helper() {\n  name=\"$1\"\n  src=\"${SRCROOT}/$name/main.swift\"\n  shared=\"${SRCROOT}/InputConfig/Services/Devices/SteamController2015Commands.swift\"\n  out=\"${SRCROOT}/$name/$name\"\n  archs=$(lipo -archs \"$out\" 2>/dev/null || true)\n  universal=0\n  case \"$archs\" in *arm64*) case \"$archs\" in *x86_64*) universal=1 ;; esac ;; esac\n  if [ ! -f \"$out\" ] || [ \"$src\" -nt \"$out\" ] || [ \"$shared\" -nt \"$out\" ] || [ \"$universal\" = 0 ]; then\n    echo \"Building $name (universal)\"\n    xcrun --sdk macosx swiftc -O -target arm64-apple-macos14.0 -framework Foundation -framework IOKit \"$src\" \"$shared\" -o \"$out.arm64\"\n    xcrun --sdk macosx swiftc -O -target x86_64-apple-macos14.0 -framework Foundation -framework IOKit \"$src\" \"$shared\" -o \"$out.x86_64\"\n    lipo -create \"$out.arm64\" \"$out.x86_64\" -output \"$out\"\n    rm -f \"$out.arm64\" \"$out.x86_64\"\n  fi\n}\nbuild_helper SteamControllerHelper\n";
+			shellScript = "# Compile the helpers from source, universal, when a binary is missing,\n# older than its source, or not universal. They are not checked in, so a\n# fresh clone failed to build, and an archive shipped whatever binary was\n# left on disk.\nset -e\nbuild_helper() {\n  name=\"$1\"\n  src=\"${SRCROOT}/InputConfig/$name/main.swift\"\n  shared=\"${SRCROOT}/InputConfig/Services/Devices/SteamController2015Commands.swift\"\n  out=\"${SRCROOT}/InputConfig/$name/$name\"\n  archs=$(lipo -archs \"$out\" 2>/dev/null || true)\n  universal=0\n  case \"$archs\" in *arm64*) case \"$archs\" in *x86_64*) universal=1 ;; esac ;; esac\n  if [ ! -f \"$out\" ] || [ \"$src\" -nt \"$out\" ] || [ \"$shared\" -nt \"$out\" ] || [ \"$universal\" = 0 ]; then\n    echo \"Building $name (universal)\"\n    xcrun --sdk macosx swiftc -O -target arm64-apple-macos14.0 -framework Foundation -framework IOKit \"$src\" \"$shared\" -o \"$out.arm64\"\n    xcrun --sdk macosx swiftc -O -target x86_64-apple-macos14.0 -framework Foundation -framework IOKit \"$src\" \"$shared\" -o \"$out.x86_64\"\n    lipo -create \"$out.arm64\" \"$out.x86_64\" -output \"$out\"\n    rm -f \"$out.arm64\" \"$out.x86_64\"\n  fi\n}\nbuild_helper SteamControllerHelper\n";
 		};
 		FBF5PACKTEXTRES00PHASE /* Pack Text Resources */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -1364,7 +1368,7 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 41;
+				CURRENT_PROJECT_VERSION = 48;
 				DEVELOPMENT_TEAM = 65JK8K8VGM;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = InputConfig/Info.plist;
@@ -1372,7 +1376,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.11;
+				MARKETING_VERSION = 1.12;
 				PRODUCT_BUNDLE_IDENTIFIER = com.inputconfig.app;
 				PRODUCT_MODULE_NAME = InputConfig;
 				PRODUCT_NAME = InputConfig;
@@ -1455,7 +1459,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = InputConfig/InputConfig.entitlements;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 41;
+				CURRENT_PROJECT_VERSION = 48;
 				"DEVELOPMENT_TEAM[sdk=macosx*]" = 65JK8K8VGM;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -1464,7 +1468,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.11;
+				MARKETING_VERSION = 1.12;
 				PRODUCT_BUNDLE_IDENTIFIER = com.inputconfig.app;
 				PRODUCT_MODULE_NAME = InputConfig;
 				PRODUCT_NAME = InputConfig;

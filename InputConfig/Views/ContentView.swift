@@ -136,7 +136,8 @@ struct ContentView: View {
     @Environment(\.appReduceMotion) var sidebarAppReduceMotion
     @Environment(\.accessibilityReduceMotion) var sidebarSystemReduceMotion
     @Environment(\.appTextScale) var editorTextScale
-    private var maxSheetWidth: CGFloat { max(900, (NSScreen.main?.visibleFrame.width ?? 1440) - 40) }
+    /// One reading for the sheet and for the row columns that fit themselves to it.
+    private var maxSheetWidth: CGFloat { BindingRowView.editorSheetWidthCap }
     @EnvironmentObject var presetStore: PresetStore
     @EnvironmentObject var controllerService: GameControllerService
     /// Not observed: every read is in a closure or a function, and the
@@ -160,6 +161,8 @@ struct ContentView: View {
     /// For the sidebar List and the debug hooks, which take a Binding.
     var selectedPresetIdBinding: Binding<UUID?> { Bindable(selection).id }
     @State var showAccessibilityAlert = false
+    /// The alert's preset needs Accessibility only for its virtual controller.
+    @State var accessibilityAlertNamesController = false
     /// A start from the global shortcut is in flight (its first-start
     /// confirmation may be up); a second press meanwhile is ignored.
     @State private var confirmingStart = false
@@ -167,9 +170,19 @@ struct ContentView: View {
     /// permission isn't granted yet, so people aren't left with non-working
     /// mappings just because macOS never surfaced its own prompt.
     @State var showingAccessibilityIntro = false
+    /// The macOS 27.3 steps asked for from the menu bar while the editor or
+    /// Settings is up: they show over that sheet.
+    @State var showingStepsOverSheet = false
     /// User opt-out for the launch explainer above. The persistent banner and
     /// the on-activation alert still cover them if they later need it.
     @AppStorage("suppressAccessibilityIntro") var suppressAccessibilityIntro = false
+    /// Maybe Later on the steps from macOS 27.3. They keep their own answer:
+    /// one given to the earlier sheet, whose instructions no longer work
+    /// there, must not hide the steps that do.
+    @AppStorage("InputConfig.accessibilityStepsLater") var suppressAccessibilitySteps = false
+    var accessibilityIntroSuppressed: Bool {
+        AccessibilityPermissionService.usesProtectionOverride ? suppressAccessibilitySteps : suppressAccessibilityIntro
+    }
     /// The welcome sheet has been shown once on this Mac.
     @AppStorage("InputConfig.welcomeIntroSeen") var welcomeIntroSeen = false
     @State var showingWelcomeIntro = false
@@ -365,7 +378,7 @@ struct ContentView: View {
             return
         }
         lastSeenVersion = Self.currentShortVersion
-        guard !accessibility.isTrusted, !suppressAccessibilityIntro else { return }
+        guard !accessibility.isTrusted, !accessibilityIntroSuppressed else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
             if !anotherSheetIsUp, editingPreset == nil, !accessibility.isTrusted { showingAccessibilityIntro = true }
         }
@@ -427,7 +440,10 @@ struct ContentView: View {
     /// preset that the editor paused because its zones were swapped out for
     /// the edited preset's runs again.
     var pauseToRestoreAfterEdit: Bool {
-        if editorPausedRunning { return outputsPausedBeforeEdit && mappingEngine.activePreset?.id == presetRunningAtEdit }
+        if editorPausedRunning {
+            return (outputsPausedBeforeEdit || mappingEngine.pauseAskedWhileEditing)
+                && mappingEngine.activePreset?.id == presetRunningAtEdit
+        }
         return mappingEngine.outputsPaused && mappingEngine.activePreset?.id == presetRunningAtEdit
     }
     /// The editor paused a different running preset whose zones it swapped out.
@@ -540,11 +556,14 @@ struct ContentView: View {
         // layers) instead of one flat solid fill. Set once at the root; the
         // environment value propagates into every sheet and popover too.
         .symbolRenderingMode(.hierarchical)
+        // Before macOS 27.3 only; from 27.3 the steps sheet asks instead.
         .alert("Accessibility access needed", isPresented: $showAccessibilityAlert) {
             Button("Open Accessibility Settings") { accessibility.requestAccess() }
             Button("Not Now", role: .cancel) { }
         } message: {
-            Text("To send the keyboard and mouse actions in this preset, turn on InputConfig under System Settings → Privacy & Security → Accessibility. Your mappings will start working as soon as you do.")
+            Text(accessibilityAlertNamesController
+                 ? String(localized: "To make this preset's virtual controller, turn on InputConfig under System Settings → Privacy & Security → Accessibility. Your mappings will start working as soon as you do.")
+                 : String(localized: "To send the keyboard and mouse actions in this preset, turn on InputConfig under System Settings → Privacy & Security → Accessibility. Your mappings will start working as soon as you do."))
         }
         .sheet(isPresented: $showingStats) {
             StatsView()
@@ -570,6 +589,7 @@ struct ContentView: View {
             SettingsSheet(tab: tab) { settingsSheetTab = nil }
                 .environmentObject(presetStore)
                 .environmentObject(controllerService)
+                .accessibilityStepsSheet(isPresented: $showingStepsOverSheet)
         }
         .sheet(isPresented: $showingTouchpadCalibrationFromMenu) {
             TouchpadCalibrationView()
@@ -749,6 +769,7 @@ struct ContentView: View {
             // to size the sheet: it measured all of them, every row's text
             // included, on each update to work out the window's limits.
             .glassBackground()
+            .accessibilityStepsSheet(isPresented: $showingStepsOverSheet)
         }
         .onAppear {
             LaunchSignpost.once("ContentView.onAppear")
@@ -797,7 +818,7 @@ struct ContentView: View {
                 // when it closes (afterWhatsNew).
             } else if !welcomeIntroSeen {
                 showingWelcomeIntro = true
-            } else if !accessibility.isTrusted && !suppressAccessibilityIntro {
+            } else if !accessibility.isTrusted && !accessibilityIntroSuppressed {
                 showingAccessibilityIntro = true
             }
         }
@@ -807,6 +828,10 @@ struct ContentView: View {
         .modifier(DebugCloseWhatsNew(showing: $showingWhatsNew))
         // An opened preset's review waits while another sheet is up.
         .modifier(SheetStateRelay(up: anotherSheetIsUp))
+        .modifier(AccessibilityStepsRouter(showingIntro: $showingAccessibilityIntro,
+                                           showingOverSheet: $showingStepsOverSheet,
+                                           hostSheetIsUp: editingPreset != nil || settingsSheetTab != nil,
+                                           sheetIsUp: anotherSheetIsUp))
         .modifier(FirstRunSheets(showingWelcome: $showingWelcomeIntro,
                                  showingAccessibility: $showingAccessibilityIntro,
                                  welcome: { AnyView(welcomeIntroSheet) },
@@ -854,6 +879,7 @@ struct ContentView: View {
             showingMotion: $showingMotionCalibrationFromMenu,
             showingTouchpad: $showingTouchpadCalibrationFromMenu,
             presentedDemoKind: $presentedDemoKind,
+            showingAccessibilityIntro: $showingAccessibilityIntro,
             onToggle: { togglePreset($0) }
         ))
         .debugFakeController(controllerService)

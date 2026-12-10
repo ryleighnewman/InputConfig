@@ -916,7 +916,7 @@ struct VirtualControllerView<Trailing: View>: View {
                 && ($0.input.axisDirection == nil || $0.input.axisDirection == dir)
         }
         guard let row else { return nil }
-        return abs(value) >= (row.deadzone ?? 0.25)
+        return abs(value) >= (row.deadzone ?? MappingEngine.axisDefaultDeadzone(row))
     }
 
     var info: ControllerInfo? {
@@ -1804,6 +1804,9 @@ struct VirtualControllerView<Trailing: View>: View {
         return out
     }
 
+    /// From macOS 27.3 the permission button shows the steps sheet.
+    @State private var showingAccessibilitySteps = false
+
     private var showsAccessibilityNote: Bool {
         #if DEBUG
         // Marketing capture: a test copy has no permission to show for.
@@ -1818,16 +1821,26 @@ struct VirtualControllerView<Trailing: View>: View {
         if showsAccessibilityNote {
             HStack(spacing: 8) {
                 Image(systemName: "hand.raised.fill").foregroundStyle(.orange)
-                Text("Live keys and clicks need the Accessibility permission.")
+                Text(AccessibilityPermissionService.usesProtectionOverride
+                     ? String(localized: "Live keys and clicks need InputConfig allowed in System Settings.")
+                     : String(localized: "Live keys and clicks need the Accessibility permission."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 // The same request as every other Accessibility button: it
                 // adds InputConfig to the list and watches for the grant.
-                Button("Open System Settings") {
-                    AccessibilityPermissionService.shared.requestAccess()
+                // From macOS 27.3 it shows the steps.
+                Button(AccessibilityPermissionService.usesProtectionOverride
+                       ? String(localized: "Show Steps")
+                       : String(localized: "Open System Settings")) {
+                    if AccessibilityPermissionService.usesProtectionOverride {
+                        showingAccessibilitySteps = true
+                    } else {
+                        AccessibilityPermissionService.shared.requestAccess()
+                    }
                 }
                 .buttonStyle(.solidSecondaryCompact)
                 .controlSize(.small)
+                .accessibilityStepsSheet(isPresented: $showingAccessibilitySteps)
             }
         }
     }

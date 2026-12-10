@@ -20,6 +20,8 @@ struct DebugLogView: View, Equatable {
     @EnvironmentObject var controllerService: GameControllerService
     @ObservedObject private var log = ActivityLog.shared
     @ObservedObject private var accessibility = AccessibilityPermissionService.shared
+    /// From macOS 27.3 the permission button shows the steps sheet.
+    @State private var showingAccessibilitySteps = false
 
     /// Persist the user's expand choice across launches via UserDefaults,
     /// but default the log to collapsed so the welcome / home screen
@@ -346,7 +348,25 @@ struct DebugLogView: View, Equatable {
                                   : String(localized: "\(count) controllers")),
                  tint: count == 0 ? .secondary : .blue)
             if !accessibility.isTrusted {
-                chip(icon: "exclamationmark.triangle.fill", text: String(localized: "No Accessibility access"), tint: .red)
+                // The way to fix it, one click away.
+                Button {
+                    if AccessibilityPermissionService.usesProtectionOverride {
+                        showingAccessibilitySteps = true
+                    } else {
+                        accessibility.requestAccess()
+                    }
+                } label: {
+                    chip(icon: "exclamationmark.triangle.fill",
+                         text: AccessibilityPermissionService.usesProtectionOverride
+                            ? String(localized: "InputConfig is not allowed in System Settings")
+                            : String(localized: "No Accessibility access"),
+                         tint: .red)
+                }
+                .buttonStyle(.plain)
+                .help(AccessibilityPermissionService.usesProtectionOverride
+                      ? String(localized: "Shows the steps to allow InputConfig in System Settings")
+                      : String(localized: "Open System Settings, Privacy & Security, Accessibility"))
+                .accessibilityStepsSheet(isPresented: $showingAccessibilitySteps)
             }
             if log.errorCount > 0 || log.warningCount > 0 {
                 Button {

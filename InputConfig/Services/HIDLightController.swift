@@ -196,7 +196,8 @@ final class InProcessLightWriter: @unchecked Sendable {
     private var devices: [(dev: IOHIDDevice, pid: Int32, isBT: Bool, key: UInt64, identity: SonyPadIdentity)] = [] {
         didSet {
             let has = !devices.isEmpty
-            flagLock.lock(); hasDevices = has; flagLock.unlock()
+            let identities = devices.map(\.identity)
+            flagLock.lock(); hasDevices = has; openIdentities = identities; flagLock.unlock()
         }
     }
     /// Whether any pad is open, readable without waiting on `queue`: a
@@ -204,6 +205,7 @@ final class InProcessLightWriter: @unchecked Sendable {
     /// poll and waited behind a slow Bluetooth write to a fading pad.
     private let flagLock = NSLock()
     private var hasDevices = false
+    private var openIdentities: [SonyPadIdentity] = []
     private var sequenceTag: UInt8 = 0
     /// DualSense pads (by registry entry ID) already sent the light bar
     /// setup. Its one value this app uses (0x02) fades out the blue light
@@ -229,7 +231,7 @@ final class InProcessLightWriter: @unchecked Sendable {
             if !on {
                 self.holdColor = nil
                 self.deviceHold.removeAll()
-                if self.rumbles.isEmpty && self.rumbleNeedsStop.isEmpty {
+                if self.rumbles.isEmpty && self.gameRumbles.isEmpty && self.rumbleNeedsStop.isEmpty {
                     self.holdTimer?.cancel()
                     self.holdTimer = nil
                 }
@@ -250,12 +252,17 @@ final class InProcessLightWriter: @unchecked Sendable {
     /// Kept per pad (by device key) so a buzz meant for one slot does not
     /// shake every Sony pad on the Mac.
     private var rumbles: [UInt64: (strong: UInt8, weak: UInt8, until: TimeInterval)] = [:]
+    /// A game's rumble through a virtual controller, apart from the rows'
+    /// own buzzes: its level replaces only itself, so a row's Vibrate or
+    /// the emergency-hold buzz plays to its end beside it. A write sends
+    /// the stronger of the two.
+    private var gameRumbles: [UInt64: (strong: UInt8, weak: UInt8, until: TimeInterval)] = [:]
     #if DEBUG
     /// Which vibration flags the report claims, for measuring on a pad:
     /// 0 the shipped default (the older compatible-vibration flag with
     /// haptics select, and nothing else), 1 the same, 2 the newer
-    /// improved-rumble flag instead. Measured on a DualSense Edge, Sep 18
-    /// 2026, ten variants back to back with a preset running: the newer
+    /// improved-rumble flag instead. Measured on a DualSense Edge, ten
+    /// variants back to back with a preset running: the newer
     /// flag flattened the motors so 100% felt like 20%; the older flag
     /// alone was much stronger and scaled. It is not set any more.
     nonisolated(unsafe) static var debugVibrationMode = 0
@@ -268,8 +275,8 @@ final class InProcessLightWriter: @unchecked Sendable {
     /// from what each pad measured: the plain DualSense (0x0CE6) keeps
     /// both, the report that has worked on it all along; the DualSense
     /// Edge (0x0DF2) gets the classic flag alone, because on the Edge the
-    /// newer mode flattened the motors so 100% felt like 20% (Sep 18 2026,
-    /// ten-variant rig). The debug mode forces it either way.
+    /// newer mode flattened the motors so 100% felt like 20% (measured with
+    /// ten variants back to back). The debug mode forces it either way.
     ///
     /// A deliberate difference from the references: the kernel and SDL read
     /// the pad's firmware version (feature report 0x20) and claim one
@@ -318,6 +325,14 @@ final class InProcessLightWriter: @unchecked Sendable {
     var ownsAnyDualSense: Bool {
         flagLock.lock(); defer { flagLock.unlock() }
         return hasDevices
+    }
+
+    /// Whether one of the pads this writer has open is this one. A write
+    /// aimed at a pad it does not have falls back to every open pad, which
+    /// for a game's feedback would be another player's.
+    func ownsPad(_ target: SonyPadIdentity) -> Bool {
+        flagLock.lock(); defer { flagLock.unlock() }
+        return openIdentities.contains { $0.matches(target) }
     }
 
     #if DEBUG
@@ -375,7 +390,10 @@ final class InProcessLightWriter: @unchecked Sendable {
     }
 
     /// `target` picks the pad (see `SonyPadIdentity`); nil buzzes every pad.
-    func vibrate(intensity: Float, durationMs: Int, target: SonyPadIdentity? = nil) {
+    /// `replacing` sets the level outright instead of joining a buzz still
+    /// running: a game's rumble played again and again, so a softer level
+    /// or a stop takes hold at once.
+    func vibrate(intensity: Float, durationMs: Int, target: SonyPadIdentity? = nil, replacing: Bool = false) {
         let level = UInt8(max(0, min(1, intensity)) * 255)
         let seconds = Double(max(40, min(2000, durationMs))) / 1000
         Self.debugLastVibrate = "intensity=\(intensity) level=\(level) ms=\(durationMs) at=\(Date())"
@@ -385,8 +403,11 @@ final class InProcessLightWriter: @unchecked Sendable {
             let now = Self.steadyNow()
             let until = now + seconds
             for d in self.devices where only == nil || only!.contains(d.key) {
-                self.rumbles[d.key] = Self.mergedRumble(self.rumbles[d.key], level: level, until: until,
-                                                        now: now)
+                if replacing {
+                    self.gameRumbles[d.key] = (strong: level, weak: level, until: until)
+                } else {
+                    self.rumbles[d.key] = Self.mergedRumble(self.rumbles[d.key], level: level, until: until, now: now)
+                }
                 self.rumbleNeedsStop.insert(d.key)
             }
             self.writeLocked(only: only)
@@ -396,7 +417,8 @@ final class InProcessLightWriter: @unchecked Sendable {
             self.queue.asyncAfter(deadline: .now() + seconds) { [weak self] in
                 guard let self else { return }
                 let now = Self.steadyNow()
-                if self.rumbles.values.contains(where: { now >= $0.until }) {
+                if self.rumbles.values.contains(where: { now >= $0.until })
+                    || self.gameRumbles.values.contains(where: { now >= $0.until }) {
                     self.writeLocked(only: only)
                 }
             }
@@ -426,7 +448,7 @@ final class InProcessLightWriter: @unchecked Sendable {
         t.setEventHandler { [weak self] in
             guard let self = self else { return }
             let hasColor = self.hasAnyHoldLocked
-            let hasRumble = !self.rumbles.isEmpty || !self.rumbleNeedsStop.isEmpty
+            let hasRumble = !self.rumbles.isEmpty || !self.gameRumbles.isEmpty || !self.rumbleNeedsStop.isEmpty
             guard hasColor || hasRumble else {
                 self.holdTimer?.cancel(); self.holdTimer = nil; return
             }
@@ -550,6 +572,49 @@ final class InProcessLightWriter: @unchecked Sendable {
         bt[74] = UInt8(crc & 0xFF); bt[75] = UInt8((crc >> 8) & 0xFF)
         bt[76] = UInt8((crc >> 16) & 0xFF); bt[77] = UInt8((crc >> 24) & 0xFF)
         return bt
+    }
+
+    /// The DualSense output report a game's own feedback makes: the
+    /// trigger effect blocks as the game wrote them (flag 0 bits 2 and 3,
+    /// at 11 and 22) and the player lights (flag 1 bit 4, at 44). nil
+    /// leaves that part as it is. USB 0x02, or Bluetooth 0x31 with the
+    /// same payload from byte 3 and the CRC at the end.
+    static func gameFeedbackReport(left: [UInt8]?, right: [UInt8]?, playerLights: UInt8?,
+                                   bluetooth: Bool, sequence: UInt8 = 0) -> [UInt8] {
+        var usb = [UInt8](repeating: 0, count: 48)
+        usb[0] = 0x02
+        if let right, right.count == 11 { usb[1] |= 0x04; for i in 0..<11 { usb[11 + i] = right[i] } }
+        if let left, left.count == 11 { usb[1] |= 0x08; for i in 0..<11 { usb[22 + i] = left[i] } }
+        if let playerLights { usb[2] |= 0x10; usb[44] = playerLights & 0x1F }
+        guard bluetooth else { return usb }
+        var bt = [UInt8](repeating: 0, count: 78)
+        bt[0] = 0x31
+        bt[1] = (sequence & 0x0F) << 4
+        bt[2] = 0x10
+        for i in 1..<48 { bt[i + 2] = usb[i] }
+        let crc = crc32(prefix: [0xA2], buffer: bt, range: 0..<74)
+        bt[74] = UInt8(crc & 0xFF); bt[75] = UInt8((crc >> 8) & 0xFF)
+        bt[76] = UInt8((crc >> 16) & 0xFF); bt[77] = UInt8((crc >> 24) & 0xFF)
+        return bt
+    }
+
+    /// Sends a game's trigger effects and player lights, set through the
+    /// Virtual Controller, to the DualSense pads behind it (`targets`;
+    /// none or no match is every DualSense).
+    func setGameFeedback(left: [UInt8]?, right: [UInt8]?, playerLights: UInt8?, targets: [SonyPadIdentity]) {
+        queue.async { [weak self] in
+            guard let self = self, self.ensureDevicesLocked() else { return }
+            // Only the pads behind that controller, matched one by one: the
+            // single-pad shortcut of resolveLocked would send another
+            // player's effects to the one DualSense that is open.
+            let only = Set(self.devices.filter { d in targets.contains { d.identity.matches($0) } }.map(\.key))
+            for d in self.devices where Self.dualSensePIDs.contains(d.pid) && only.contains(d.key) {
+                if d.isBT { self.sequenceTag = (self.sequenceTag &+ 1) & 0x0F }
+                let report = Self.gameFeedbackReport(left: left, right: right, playerLights: playerLights,
+                                                     bluetooth: d.isBT, sequence: self.sequenceTag)
+                HIDWrite.setReport(d.dev, kIOHIDReportTypeOutput, d.isBT ? 0x31 : 0x02, report, report.count)
+            }
+        }
     }
 
     /// Sets both adaptive triggers on every DualSense and DualSense Edge to
@@ -698,7 +763,7 @@ final class InProcessLightWriter: @unchecked Sendable {
             self.deviceHold.removeAll()
             // The ticker stops itself once nothing is held and no rumble is
             // playing, so a buzz mid-release still finishes.
-            if self.rumbles.isEmpty && self.rumbleNeedsStop.isEmpty {
+            if self.rumbles.isEmpty && self.gameRumbles.isEmpty && self.rumbleNeedsStop.isEmpty {
                 self.holdTimer?.cancel()
                 self.holdTimer = nil
             }
@@ -728,6 +793,10 @@ final class InProcessLightWriter: @unchecked Sendable {
             guard let pid = (pidRef.takeRetainedValue() as? NSNumber)?.int32Value else { continue }
             guard Self.dualSensePIDs.contains(pid) || Self.ds4PIDs.contains(pid) else { continue }
             let identity = SonyPadIdentity.of(entry: entry)
+            // The app's own PlayStation virtual controllers carry the same
+            // IDs. Opened here, a light or rumble meant for a real pad was
+            // written to them too and came back as the game's own feedback.
+            guard !VirtualGamepad.isOwn(serial: identity.serial) else { continue }
             guard !wasOpen.contains(identity.nodeID) else { continue }
             guard let dev = IOHIDDeviceCreate(kCFAllocatorDefault, entry) else { continue }
             // Shared (non-exclusive) open: coexists with gamecontrolleragentd.
@@ -758,6 +827,7 @@ final class InProcessLightWriter: @unchecked Sendable {
         let live = Set(devices.map(\.key))
         deviceHold = deviceHold.filter { live.contains($0.key) }
         rumbles = rumbles.filter { live.contains($0.key) }
+        gameRumbles = gameRumbles.filter { live.contains($0.key) }
         rumbleNeedsStop.formIntersection(live)
         // A pad can arrive already buzzing, left that way by a crash or by a
         // previous run that let go mid-pulse. Silence it on the way in; the
@@ -786,6 +856,7 @@ final class InProcessLightWriter: @unchecked Sendable {
         let saved = quietUntil
         quietUntil = 0
         rumbles.removeAll()
+        gameRumbles.removeAll()
         rumbleNeedsStop = Set(devices.map(\.key))
         writeLocked(touchLight: false)
         rumbleNeedsStop.removeAll()
@@ -868,12 +939,21 @@ final class InProcessLightWriter: @unchecked Sendable {
             var touchMotors = false
             if let r = rumbles[d.key] {
                 if now < r.until {
-                    strong = r.strong; weak = r.weak; touchMotors = true
+                    strong = r.strong; weak = r.weak
                 } else {
                     rumbles[d.key] = nil     // expired: one zero write stops it
-                    touchMotors = true
                 }
-            } else if rumbleNeedsStop.contains(d.key) {
+                touchMotors = true
+            }
+            if let r = gameRumbles[d.key] {
+                if now < r.until {
+                    strong = max(strong, r.strong); weak = max(weak, r.weak)
+                } else {
+                    gameRumbles[d.key] = nil
+                }
+                touchMotors = true
+            }
+            if !touchMotors, rumbleNeedsStop.contains(d.key) {
                 touchMotors = true
                 rumbleNeedsStop.remove(d.key)
             }
@@ -898,7 +978,7 @@ final class InProcessLightWriter: @unchecked Sendable {
             if setup { lightSetupSent.insert(d.key) }
             if isDS {
                 if d.isBT { sequenceTag = (sequenceTag &+ 1) & 0x0F }
-                // Layout verified live (2026-08-17, 09-17): the Bluetooth
+                // Layout verified live on a pad: the Bluetooth
                 // frame carries [1] sequence << 4, [2] 0x10, the USB payload
                 // from [3] and the 0xA2 CRC; the pad drops anything else.
                 let report = Self.dualSenseLightReport(bluetooth: d.isBT, sequence: sequenceTag, touchLight: touchLight,

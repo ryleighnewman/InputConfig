@@ -106,7 +106,7 @@ struct TriggerWidget: View {
                     .offset(y: -CGFloat(threshold) * 80)
             }
             Text(label).font(.caption2).foregroundStyle(.secondary)
-            Text(String(format: "%.0f%%", locale: .current, min(1, max(0, value)) * 100))
+            Text(DeadzoneCalibrationView.percent(Double(min(1, max(0, value)))))
                 .font(.caption2.monospacedDigit())
                 .foregroundStyle(.hint)
         }
@@ -132,7 +132,8 @@ struct ShoulderWidget: View {
                         lineWidth: pressed && (differentiateWithoutColor || colorSchemeContrast == .increased || appHighContrast) ? 3 : 1)
             Text(label)
                 .font(.caption2.weight(.semibold))
-                .foregroundStyle(pressed ? .green : .secondary)
+                .foregroundStyle(colorSchemeContrast == .increased || appHighContrast
+                                 ? Color.primary : (pressed ? Color.green : Color.secondary))
         }
         .frame(width: 56, height: 18)
         // Drawn at its own size, like the controller drawing's labels: the
@@ -874,4 +875,200 @@ struct LightBarChipLabel: View {
         }
     }
 
+}
+
+// MARK: - The virtual controllers, as a game sees them
+
+/// What the virtual controllers are sending, for the live view on the
+/// preset page. The engine writes it about 30 times a second, and only
+/// while a live view is on screen.
+@MainActor @Observable
+final class VirtualPadMonitor {
+    static let shared = VirtualPadMonitor()
+    var states = Array(repeating: VirtualGamepadState(), count: VirtualGamepad.maxPlayers)
+    var connected = Array(repeating: false, count: VirtualGamepad.maxPlayers)
+    @ObservationIgnored var watchers = 0
+    @ObservationIgnored var lastWrite: CFTimeInterval = 0
+}
+
+/// The virtual controllers a running preset sends, drawn with the Live
+/// Visualizer's own sticks, triggers and buttons, so a setup can be checked
+/// without opening a game.
+struct VirtualControllerLiveView: View {
+    let kind: VirtualGamepadKind
+    /// The controllers the preset presses, 1 to 4.
+    let players: [Int]
+    let running: Bool
+    private var monitor: VirtualPadMonitor { .shared }
+    @Environment(\.visualizerSuspended) private var suspended
+    /// Counted as a watcher only while it can be seen: the engine writes
+    /// the states every poll for a watched view, during a game too.
+    @State private var counted = false
+    @State private var windowVisible = MenuBarController.mainWindow?.occlusionState.contains(.visible) ?? true
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
+    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
+    @Environment(\.appHighContrast) private var appHighContrast
+
+    var body: some View {
+        // Read here, in the body itself, so each change redraws the view:
+        // read only inside the ForEach below, the dots never moved.
+        // Another preset's controllers while this one is not running:
+        // drawn at rest, not with the running preset's presses.
+        let states = running ? monitor.states : Array(repeating: VirtualGamepadState(), count: VirtualGamepad.maxPlayers)
+        let connected = running ? monitor.connected : Array(repeating: false, count: VirtualGamepad.maxPlayers)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 6) {
+                Image(systemName: "gamecontroller")
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+                Text("What the game sees")
+                    .font(.subheadline.weight(.medium))
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                if !running {
+                    Text("Shows the Virtual Controller while this preset runs")
+                        .font(.caption)
+                        .foregroundStyle(.hint)
+                }
+            }
+            ForEach(players, id: \.self) { player in
+                let state = states[player - 1]
+                // A controller not connected while the preset runs (still
+                // being made, or one macOS would not make) says so in words,
+                // not only by fading.
+                let missing = running && !connected[player - 1]
+                VStack(alignment: .leading, spacing: 4) {
+                    if players.count > 1 || missing {
+                        HStack(spacing: 6) {
+                            if players.count > 1 {
+                                Text("Controller \(player)")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            if missing {
+                                Text("Disconnected")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        // Said by the group's own name and value below.
+                        .accessibilityHidden(true)
+                    }
+                    // Faded at rest, but not when more contrast is asked for: the
+                    // state is said in words above, and faded names read at
+                    // under 2:1.
+                    pad(state)
+                        .opacity(running && connected[player - 1] || moreContrast ? 1 : 0.45)
+                }
+                // One group per controller, named by its number when there
+                // are several, so VoiceOver tells them apart and says which
+                // one is not connected.
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel(players.count > 1 ? Text("Controller \(player)") : Text("What the game sees"))
+                .accessibilityValue(missing ? Text("Disconnected") : Text(verbatim: ""))
+            }
+        }
+        .onAppear { watch(!suspended && windowVisible) }
+        .onDisappear { watch(false) }
+        .onChange(of: suspended) { _, now in watch(!now && windowVisible) }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didChangeOcclusionStateNotification)) { note in
+            guard let window = note.object as? NSWindow, window === MenuBarController.mainWindow else { return }
+            windowVisible = window.occlusionState.contains(.visible)
+            watch(!suspended && windowVisible)
+        }
+    }
+
+    private func watch(_ on: Bool) {
+        guard on != counted else { return }
+        counted = on
+        if on {
+            monitor.watchers += 1
+            // What the controllers show now, not what this view last saw.
+            if monitor.watchers == 1 { MappingEngine.current?.publishVirtualMonitor() }
+        } else {
+            monitor.watchers = max(0, monitor.watchers - 1)
+        }
+    }
+
+    private var moreContrast: Bool { colorSchemeContrast == .increased || appHighContrast }
+
+    private func name(_ control: GameControllerControl) -> String { control.menuName(as: kind) }
+
+    /// A trigger as the game reads it: on a Switch Pro, on or off.
+    private func shown(_ trigger: Float) -> Float {
+        kind == .switchPro ? (trigger > VirtualSwitchProReport.triggerOn ? 1 : 0) : trigger
+    }
+
+    private func held(_ state: VirtualGamepadState, _ button: VirtualGamepadState.Buttons) -> Bool {
+        state.buttons.contains(button)
+    }
+
+    @ViewBuilder
+    private func pad(_ s: VirtualGamepadState) -> some View {
+        let ps = kind.isPlayStation
+        let nintendo = kind == .switchPro
+        let face: [String] = ps ? ["\u{2715}", "\u{25CB}", "\u{25A1}", "\u{25B3}"] : nintendo ? ["B", "A", "Y", "X"] : ["A", "B", "X", "Y"]
+        let tint: [Color] = ps ? [Color(red: 0.45, green: 0.65, blue: 1.0), .red, .pink, .green]
+            : nintendo ? [.secondary, .secondary, .secondary, .secondary] : [.green, .red, .blue, .yellow]
+        HStack(alignment: .center, spacing: 16) {
+            // The drawing counts down as positive, as a raw axis does;
+            // the state counts up.
+            StickWidget(label: String(localized: "Left stick"), x: s.leftX, y: -s.leftY, pressed: held(s, .leftStick))
+            TriggerWidget(label: name(.leftTrigger), value: shown(s.leftTrigger), threshold: 0, tint: .blue)
+            VStack(spacing: 8) {
+                ShoulderWidget(label: name(.leftShoulder), pressed: held(s, .leftShoulder))
+                    .frame(width: 56, height: 22)
+                // As the controller sends it: opposite directions cancel.
+                let d = VirtualGamepadReport.dpad(s.buttons)
+                DPadWidget(hat: (x: d.contains(.dpadRight) ? 1 : (d.contains(.dpadLeft) ? -1 : 0),
+                                 y: d.contains(.dpadUp) ? 1 : (d.contains(.dpadDown) ? -1 : 0)))
+            }
+            VStack(spacing: 6) {
+                HStack(spacing: 6) {
+                    pill(name(.view), held(s, .view))
+                    pill(name(.guide), held(s, .guide))
+                    pill(name(.menu), held(s, .menu))
+                }
+                pill(name(.share), held(s, .share))
+            }
+            ZStack {
+                FaceButtonGlyph(label: face[3], pressed: held(s, .y), tint: tint[3]).offset(y: -24)
+                FaceButtonGlyph(label: face[0], pressed: held(s, .a), tint: tint[0]).offset(y: 24)
+                FaceButtonGlyph(label: face[2], pressed: held(s, .x), tint: tint[2]).offset(x: -24)
+                FaceButtonGlyph(label: face[1], pressed: held(s, .b), tint: tint[1]).offset(x: 24)
+            }
+            .frame(width: 96, height: 96)
+            VStack(spacing: 8) {
+                ShoulderWidget(label: name(.rightShoulder), pressed: held(s, .rightShoulder))
+                    .frame(width: 56, height: 22)
+                // Room as tall as the D-pad under LB, so the two bumpers sit level.
+                Color.clear.frame(width: 64, height: 64)
+            }
+            TriggerWidget(label: name(.rightTrigger), value: shown(s.rightTrigger), threshold: 0, tint: .red)
+            StickWidget(label: String(localized: "Right stick"), x: s.rightX, y: -s.rightY, pressed: held(s, .rightStick))
+        }
+        // A drawing of the controller: right is right in every language,
+        // as on the hardware visualizer (a stick pushed right moved its dot
+        // left, and left and right swapped places, in Arabic and Hebrew).
+        .environment(\.layoutDirection, .leftToRight)
+    }
+
+    private func pill(_ label: String, _ pressed: Bool) -> some View {
+        Text(label)
+            .font(.caption2.weight(.medium))
+            // Primary under more contrast, as the face buttons and the
+            // hardware drawing's pills: green on green read at about 1.8:1.
+            .foregroundStyle(moreContrast ? Color.primary : (pressed ? Color.green : Color.secondary))
+            .lineLimit(1)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            // Drawn as the shoulder capsules beside it: an outline at rest,
+            // and a thicker one when pressed with more contrast asked for.
+            .background(Capsule().fill(pressed ? Color.green.opacity(0.25) : Color.secondary.opacity(0.15)))
+            .overlay(Capsule().stroke(pressed ? Color.green : Color.secondary.opacity(0.35), lineWidth:
+                pressed && (differentiateWithoutColor || colorSchemeContrast == .increased || appHighContrast) ? 3 : 1))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(label)
+            .accessibilityValue(pressed ? String(localized: "pressed") : String(localized: "released"))
+    }
 }

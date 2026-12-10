@@ -1363,10 +1363,14 @@ final class InputSimulator: @unchecked Sendable {
         if let sink = scrollSink() { sink(deltaX, deltaY, false); return }
         if let event = CGEvent(scrollWheelEvent2Source: eventSource, units: .pixel,
                                wheelCount: 2, wheel1: deltaY, wheel2: deltaX, wheel3: 0) {
-            // Left unset, the flags came from the HID state, where a sprint
-            // row's Shift turned the stick's scroll into a horizontal one.
+            // A modifier a row holds on its own rides on the scroll, as one
+            // held on the keyboard does: a button on Option and a stick on
+            // the wheel zoom an editing app's timeline together, and a
+            // button on Shift turns the scroll sideways. Set here and not
+            // left to the HID state, so a modifier the preset reads as an
+            // input stays off.
             // From the cache: the pump calls this off the main thread.
-            event.flags = cachedMouseEventFlags(includingStandalone: false)
+            event.flags = cachedMouseEventFlags(includingStandalone: true)
             taggedPost(event)
         }
     }
@@ -1403,9 +1407,8 @@ final class InputSimulator: @unchecked Sendable {
         if let event = CGEvent(scrollWheelEvent2Source: eventSource, units: .line,
                                wheelCount: 2, wheel1: vertical ? delta : 0,
                                wheel2: vertical ? 0 : delta, wheel3: 0) {
-            // A notch a row or macro asked for by name keeps a modifier held
-            // on its own: Command then Scroll up zooms. Only the pump's pixel
-            // scrolls leave it off.
+            // A notch keeps a modifier held on its own, as a pixel scroll
+            // does: Command then Scroll up zooms.
             event.flags = cachedMouseEventFlags(includingStandalone: true)
             taggedPost(event)
         }
@@ -1922,8 +1925,16 @@ final class AccessibilityPermissionService: ObservableObject {
     }
 
     /// Re-read the current trust state, publishing only on change.
+    #if DEBUG
+    /// Lets the debug hooks show the allowed state without a real grant.
+    static var pretendTrusted = false
+    #endif
+
     func refresh() {
-        let now = AXIsProcessTrusted()
+        var now = AXIsProcessTrusted()
+        #if DEBUG
+        now = now || Self.pretendTrusted
+        #endif
         if now != isTrusted {
             isTrusted = now
             // Said aloud too: the intro sheet swaps the button that had focus.
@@ -1946,7 +1957,7 @@ final class AccessibilityPermissionService: ObservableObject {
                 NotificationCenter.default.post(name: InputSimulator.outputsForcedReleaseNotification,
                                                 object: nil, userInfo: ["reason": "accessibility"])
             } else {
-                ActivityLog.shared.error("Permissions", "Accessibility access is missing: no key or mouse output can be sent until it is granted in System Settings, Privacy & Security, Accessibility")
+                ActivityLog.shared.error("Permissions", "Accessibility access is missing: no key or mouse output can be sent until InputConfig is allowed in System Settings, Privacy & Security, \(Self.logPaneName)")
                 // macOS accepts nothing from here on, so the engine's held
                 // sets would only drift from what is really down. The ups
                 // posted here are dropped too, so the own-posted record is
@@ -1965,6 +1976,15 @@ final class AccessibilityPermissionService: ObservableObject {
     /// Accessibility pane, and poll so our UI flips to granted the moment
     /// the user enables InputConfig.
     func requestAccess() {
+        // From macOS 27.3, macOS shows no prompt and does not list the app
+        // until the person adds it with the + button: the pane opens, and
+        // the steps are in InputConfig's own sheet.
+        if Self.usesProtectionOverride {
+            refresh()
+            guard !isTrusted else { return }
+            openSystemSettings()
+            return
+        }
         // Use the literal key string rather than the global
         // `kAXTrustedCheckOptionPrompt`, which Swift 6 strict concurrency
         // rejects as a non-Sendable mutable global. The value is stable.
@@ -1973,16 +1993,234 @@ final class AccessibilityPermissionService: ObservableObject {
         openSystemSettings()
     }
 
+    /// macOS 27.3 split the old Accessibility pane in two. The one that
+    /// lets an app send keys and clicks is now System & App Protection
+    /// Override, and an app is added to it by hand: no prompt, no row.
+    nonisolated static let usesProtectionOverride: Bool = {
+        #if DEBUG
+        // Lets a debug launch show what macOS before 27.3 gets.
+        if UserDefaults.standard.bool(forKey: "InputConfig.debug.legacyAccessibility") { return false }
+        #endif
+        return ProcessInfo.processInfo.isOperatingSystemAtLeast(
+            OperatingSystemVersion(majorVersion: 27, minorVersion: 3, patchVersion: 0))
+    }()
+
+    /// The pane's name as System Settings shows it.
+    nonisolated static var paneTitle: String {
+        usesProtectionOverride
+            ? systemSettingsName("ACCESSIBILITY", fallback: "System & App Protection Override")
+            : String(localized: "Accessibility")
+    }
+    var paneName: String { Self.paneTitle }
+
+    /// The pane's English name, for the activity log and other English-only text.
+    nonisolated static var logPaneName: String {
+        usesProtectionOverride ? "System & App Protection Override" : "Accessibility"
+    }
+
+    /// Names of the buttons the steps quote, as System Settings shows them.
+    var overrideButtonName: String { Self.systemSettingsName("ACCESSIBILITY_ADD_BYPASS", fallback: "Override System Protections") }
+    var chooseAppsButtonName: String { Self.systemSettingsName("ACCESSIBILITY_ADD_CHOOSE_APPS", fallback: "Choose Apps") }
+    var okButtonName: String { Self.systemSettingsName("BYPASS_APPROVAL_OK", fallback: "OK") }
+    var allowButtonName: String { Self.systemSettingsName("ACCESSIBILITY_BYPASS_ALLOW", fallback: "Allow System & App Protection Override") }
+
+    /// Privacy & Security's own strings, read from macOS so a step quotes
+    /// exactly what is on screen, in the language System Settings uses
+    /// (the Mac's, which can differ from the one chosen for this app).
+    /// The English fallback is what macOS 27.3 shows.
+    nonisolated private static func systemSettingsName(_ key: String, fallback: String) -> String {
+        guard let value = privacyStrings?[key], !value.isEmpty else { return fallback }
+        return value
+    }
+
+    #if DEBUG
+    /// Whether System Settings' own strings could be read from inside the sandbox.
+    nonisolated static var debugSystemTableCount: Int { privacyStrings?.count ?? 0 }
+    #endif
+
+    nonisolated private static let privacyStrings: [String: String]? = {
+        let url = URL(fileURLWithPath: "/System/Library/ExtensionKit/Extensions/SecurityPrivacyExtension.appex/Contents/Resources/Localizable.loctable")
+        guard let all = NSDictionary(contentsOf: url) as? [String: Any] else { return nil }
+        let available = all.keys.filter { $0 != "LocProvenance" }
+        let macLanguages = CFPreferencesCopyValue("AppleLanguages" as CFString, kCFPreferencesAnyApplication,
+                                                  kCFPreferencesCurrentUser, kCFPreferencesAnyHost) as? [String] ?? ["en"]
+        // The table names Chinese by region (zh_CN, zh_TW, zh_HK), macOS by script.
+        let wanted = macLanguages.map { tag -> String in
+            if tag.hasPrefix("zh-Hans") { return "zh_CN" }
+            if tag.hasPrefix("zh-Hant") { return tag.hasSuffix("HK") || tag.hasSuffix("MO") ? "zh_HK" : "zh_TW" }
+            return tag
+        }
+        let pick = Bundle.preferredLocalizations(from: available, forPreferences: wanted).first ?? "en"
+        let table = (all[pick] as? [String: Any]) ?? (all["en"] as? [String: Any]) ?? [:]
+        return table.compactMapValues { $0 as? String }
+    }()
+
     /// Open System Settings directly to Privacy & Security -> Accessibility,
     /// and start polling for the user to toggle us on.
     func openSystemSettings() {
-        // The modern (Ventura+) pane URL, with the classic one as a fallback.
-        let modern = URL(string: "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility")!
-        if !NSWorkspace.shared.open(modern),
-           let classic = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
-            NSWorkspace.shared.open(classic)
+        if Self.usesProtectionOverride {
+            // A copy the steps started hidden is unhidden, and comes forward
+            // below once its window is on screen. Activated while hidden, it
+            // could take the front with its window still ordered out (a
+            // placeholder early in loading), leaving nothing on screen.
+            if let running = NSRunningApplication.runningApplications(withBundleIdentifier: Self.settingsID).first,
+               running.isHidden {
+                running.unhide()
+            }
+            // A cold System Settings can take ten seconds or more to draw
+            // its window. Made active before that, it gave the front away
+            // with no window to show (to InputConfig, or to another app),
+            // and the window then opened in the Stage Manager strip. So it
+            // opens in the background and comes forward once it has a
+            // window, while InputConfig shows that it is waiting.
+            openPaneInBackground()
+            bringSettingsForwardWhenReady()
+        } else {
+            Self.openInFront(Self.modernPane, fallback: Self.classicPane)
         }
         startPolling()
+    }
+
+    // The modern (Ventura+) pane URL, with the classic one as a fallback.
+    private static let modernPane = URL(string: "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility")!
+    private static let classicPane = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!
+
+    /// Asks System Settings for the page without making it the active app.
+    private func openPaneInBackground() {
+        settingsLastAsked = Date()
+        let config = NSWorkspace.OpenConfiguration()
+        config.activates = false
+        NSWorkspace.shared.open(Self.modernPane, configuration: config) { _, error in
+            guard error != nil else { return }
+            DispatchQueue.main.async {
+                let retry = NSWorkspace.OpenConfiguration()
+                retry.activates = false
+                NSWorkspace.shared.open(Self.classicPane, configuration: retry)
+            }
+        }
+    }
+
+    private var settingsLastAsked = Date.distantPast
+
+    private var settingsForwardTimer: Timer?
+
+    private static let settingsID = "com.apple.systempreferences"
+
+    /// From macOS 27.3: starts System Settings hidden on the Accessibility
+    /// page while the steps are read, so Open System Settings shows it at
+    /// once. On a cold start the Privacy & Security page waits on the
+    /// system's communicationtrustd for the blocked contacts list; on
+    /// macOS 27.3 that service can exceed its memory limit and be stopped,
+    /// and launchd then holds its restart for 10 seconds, so the page drew
+    /// nothing for 10 to 12 seconds. Hidden, it shows no window and no
+    /// Stage Manager thumbnail. The sandbox does not let InputConfig quit
+    /// another app, so after Maybe Later it stays hidden until the person
+    /// opens or quits System Settings.
+    func prepareSystemSettings() {
+        guard Self.usesProtectionOverride, !isTrusted,
+              NSRunningApplication.runningApplications(withBundleIdentifier: Self.settingsID).isEmpty
+        else { return }
+        let config = NSWorkspace.OpenConfiguration()
+        config.activates = false
+        config.hides = true
+        config.addsToRecentItems = false
+        NSWorkspace.shared.open(Self.modernPane, configuration: config)
+    }
+
+    /// True from opening System Settings until its window is in front, or
+    /// the wait ends (the person went to another app, or 30 seconds).
+    @Published private(set) var openingSettings = false
+
+    /// While InputConfig is still the app in front, bring System Settings
+    /// forward as soon as it has a window.
+    private func bringSettingsForwardWhenReady() {
+        settingsForwardTimer?.invalidate()
+        openingSettings = true
+        let started = Date()
+        let settingsID = Self.settingsID
+        let timer = Timer(timeInterval: 0.25, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, self.settingsForwardTimer != nil else { return }
+                let front = NSWorkspace.shared.frontmostApplication
+                let settings = NSRunningApplication.runningApplications(withBundleIdentifier: settingsID).first
+                let window = settings.flatMap { Self.largestWindow(of: $0.processIdentifier) }
+                let settingsReady = front?.bundleIdentifier == settingsID && (window?.width ?? 0) > 200
+                let personMovedOn = front != nil && front?.bundleIdentifier != settingsID
+                    && front?.processIdentifier != ProcessInfo.processInfo.processIdentifier
+                if settingsReady || personMovedOn || Date().timeIntervalSince(started) > 30 {
+                    self.settingsForwardTimer?.invalidate()
+                    self.settingsForwardTimer = nil
+                    self.openingSettings = false
+                    return
+                }
+                guard let settings else { return }
+                guard window != nil else {
+                    // Started hidden, System Settings does not show a window
+                    // it draws after the request for the page: the window
+                    // stays ordered out until it is asked again.
+                    if settings.isHidden { settings.unhide() }
+                    if Date().timeIntervalSince(self.settingsLastAsked) >= 2 { self.openPaneInBackground() }
+                    return
+                }
+                guard front?.bundleIdentifier != settingsID else { return }
+                NSApp.yieldActivation(to: settings)
+                settings.activate(from: .current, options: [])
+            }
+        }
+        settingsForwardTimer = timer
+        RunLoop.main.add(timer, forMode: .common)
+    }
+
+    /// The largest on-screen window of a process, in any size, including a
+    /// Stage Manager strip thumbnail. Window bounds and owners are readable
+    /// without any permission.
+    private static func largestWindow(of pid: pid_t) -> CGSize? {
+        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements],
+                                                   kCGNullWindowID) as? [[String: Any]] else { return nil }
+        var best: CGSize?
+        for info in list {
+            guard (info[kCGWindowOwnerPID as String] as? pid_t) == pid,
+                  (info[kCGWindowLayer as String] as? Int) == 0,
+                  let bounds = info[kCGWindowBounds as String] as? NSDictionary,
+                  let r = CGRect(dictionaryRepresentation: bounds), r.width > 40, r.height > 40 else { continue }
+            if (best.map { r.width * r.height > $0.width * $0.height }) ?? true { best = r.size }
+        }
+        return best
+    }
+
+    /// Brings InputConfig back to the front while another app is active.
+    /// Since macOS 14 a background app's own activate() is refused; opening
+    /// this copy of the app through Launch Services brings the running one
+    /// forward.
+    static func bringAppToFront() {
+        let config = NSWorkspace.OpenConfiguration()
+        config.activates = true
+        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: config)
+    }
+
+    /// Opens a URL with the app that handles it brought to the front.
+    /// Since macOS 14 an app opened by another comes forward only if it
+    /// is asked to and the one opening it hands the front over; a plain
+    /// open left System Settings behind InputConfig, or parked in the
+    /// Stage Manager strip, when it was not already running.
+    static func openInFront(_ url: URL, fallback: URL? = nil) {
+        if let handler = NSWorkspace.shared.urlForApplication(toOpen: url),
+           let id = Bundle(url: handler)?.bundleIdentifier {
+            NSApp.yieldActivation(toApplicationWithBundleIdentifier: id)
+        }
+        let config = NSWorkspace.OpenConfiguration()
+        config.activates = true
+        NSWorkspace.shared.open(url, configuration: config) { app, error in
+            DispatchQueue.main.async {
+                if error != nil, let fallback {
+                    openInFront(fallback)
+                } else {
+                    // A cold launch can take a few seconds; ask again once
+                    // it is up, in case the first request came too early.
+                    app?.activate(from: .current, options: [])
+                }
+            }
+        }
     }
 
     /// Reveal the running copy of the app in the Finder, so it can be
@@ -3194,9 +3432,21 @@ final class InputSimulator: @unchecked Sendable {
 final class AccessibilityPermissionService: ObservableObject {
     static let shared = AccessibilityPermissionService()
     @Published private(set) var isTrusted: Bool = true
+    nonisolated static let usesProtectionOverride = false
+    nonisolated static var logPaneName: String { "Accessibility" }
+    nonisolated static var paneTitle: String { "Accessibility" }
+    var paneName: String { "Accessibility" }
+    var overrideButtonName: String { "" }
+    var chooseAppsButtonName: String { "" }
+    var okButtonName: String { "" }
+    var allowButtonName: String { "" }
     func refresh() {}
     func requestAccess() {}
     func openSystemSettings() {}
+    var openingSettings: Bool { false }
+    func prepareSystemSettings() {}
+    static func openInFront(_ url: URL, fallback: URL? = nil) {}
+    static func bringAppToFront() {}
     func startPolling() {}
 }
 
@@ -3294,6 +3544,97 @@ final class SystemVolumeService: @unchecked Sendable {
 /// media and brightness keys (system-defined aux-key events), Mac
 /// shortcuts (Mission Control, Launchpad, Spotlight, lock screen,
 /// screenshot), and automation (Siri Shortcuts, opening apps and URLs).
+/// The Accessibility outputs (VoiceOver, Zoom, the Accessibility Keyboard,
+/// Voice Control and the rest). macOS lets another app turn these on or off
+/// only through Apple's own Set <feature> actions in Shortcuts, so the app
+/// carries one shortcut, `name` (in its resources), with one of those actions
+/// for each feature, chosen by the word the app passes in, and has the
+/// Shortcuts app run it. Run by `shortcuts run` under this app's sandbox, a
+/// toggle turns a feature on but never off; run by the Shortcuts app through
+/// its URL, it toggles both ways.
+enum AccessibilityShortcut {
+    static let name = "InputConfig Accessibility"
+
+    /// Whether the person's Shortcuts library has the shortcut, read fresh
+    /// each time from `shortcuts list` (about a tenth of a second), so a
+    /// shortcut deleted in Shortcuts is missed at once. Never on the main
+    /// thread.
+    static func isInstalled() -> Bool {
+        let task = Process()
+        task.executableURL = URL(fileURLWithPath: "/usr/bin/shortcuts")
+        task.arguments = ["list"]
+        let out = Pipe()
+        task.standardOutput = out
+        task.standardError = FileHandle.nullDevice
+        do { try task.run() } catch { return false }
+        let data = out.fileHandleForReading.readDataToEndOfFile()
+        task.waitUntilExit()
+        return String(decoding: data, as: UTF8.self)
+            .split(whereSeparator: \.isNewline).contains { $0 == name }
+    }
+
+    /// An output's press: turns its feature on if it is off and off if it is
+    /// on, or asks for the shortcut when it is not added yet.
+    static func toggle(_ kind: SystemActionKind) {
+        guard let word = kind.shortcutWord else { return }
+        #if DEBUG
+        if TestCapture.active { TestCapture.note("accessibility \(word)"); return }
+        #endif
+        DispatchQueue.global(qos: .userInitiated).async {
+            let installed = isInstalled()
+            DispatchQueue.main.async { installed ? run(word) : offerToAdd() }
+        }
+    }
+
+    /// Through the Shortcuts app's URL, without bringing Shortcuts forward:
+    /// the app in front stays in front.
+    private static func run(_ word: String) {
+        var parts = URLComponents(string: "shortcuts://run-shortcut")
+        parts?.queryItems = [URLQueryItem(name: "name", value: name),
+                             URLQueryItem(name: "input", value: "text"),
+                             URLQueryItem(name: "text", value: word)]
+        guard let url = parts?.url else { return }
+        let config = NSWorkspace.OpenConfiguration()
+        config.activates = false
+        NSWorkspace.shared.open(url, configuration: config) { _, error in
+            if let error {
+                ActivityLog.shared.warning("Outputs", "Could not run the InputConfig Accessibility shortcut: \(error.localizedDescription)")
+            }
+        }
+    }
+
+    /// Opens the shortcut in Shortcuts, to see it or delete it there (an app
+    /// cannot delete a shortcut itself).
+    static func show() {
+        var parts = URLComponents(string: "shortcuts://open-shortcut")
+        parts?.queryItems = [URLQueryItem(name: "name", value: name)]
+        guard let url = parts?.url else { return }
+        NSWorkspace.shared.open(url)
+    }
+
+    /// Opens the shortcut the app carries, and Shortcuts asks to add it.
+    static func offerToAdd() {
+        guard let file = Bundle.main.url(forResource: name, withExtension: "shortcut") else {
+            ActivityLog.shared.warning("Outputs", "The InputConfig Accessibility shortcut is missing from the app")
+            return
+        }
+        ActivityLog.shared.info("Outputs", "Shortcuts asks to add InputConfig Accessibility, the shortcut the Accessibility outputs run")
+        NSWorkspace.shared.open(file)
+    }
+
+    /// When such an output is picked in the editor: asks for the shortcut
+    /// once, if the library does not have it yet.
+    static func offerIfMissing(for kind: SystemActionKind) {
+        guard kind.shortcutWord != nil else { return }
+        #if DEBUG
+        if TestCapture.active { return }
+        #endif
+        DispatchQueue.global(qos: .userInitiated).async {
+            if !isInstalled() { DispatchQueue.main.async { offerToAdd() } }
+        }
+    }
+}
+
 /// Everything here is App Sandbox safe.
 /// The Shortcuts and Applications lists, kept ready so a menu never has to
 /// wait for them. Refreshed in the background when an editor row appears.
@@ -3361,8 +3702,8 @@ final class SystemActionService: @unchecked Sendable {
             startDictation()
         case .speakSelection:
             postCombo(keyCode: 53, flags: .maskAlternate)                 // Option+Esc
-        case .zoomToggle:
-            postCombo(keyCode: 28, flags: [.maskAlternate, .maskCommand]) // Option+Cmd+8
+        case .accessibilityKeyboard, .zoomToggle, .voiceOver, .hoverText, .hoverTyping, .increaseContrast, .reduceTransparency, .reduceMotion, .smartInvert, .classicInvert, .colorFilters, .motionCues, .audioDescriptions, .voiceControl, .switchControl, .headPointer, .mouseKeys, .stickyKeys, .slowKeys, .fullKeyboardAccess, .alternatePointer, .liveCaptions, .monoAudio, .backgroundSounds, .captions, .liveSpeech:
+            AccessibilityShortcut.toggle(kind)
         case .zoomIn:
             postCombo(keyCode: 24, flags: [.maskAlternate, .maskCommand]) // Option+Cmd+=
         case .zoomOut:

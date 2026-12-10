@@ -169,14 +169,23 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
         let permission = AccessibilityPermissionService.shared
         permission.refresh()
         guard preset.needsAccessibility, !permission.isTrusted else { return }
-        ActivityLog.shared.warning("Permissions", "\(preset.name) is running but Accessibility is off, so its keys and clicks cannot reach other apps")
+        ActivityLog.shared.warning("Permissions", preset.needsAccessibilityOnlyForVirtualController
+            ? "\(preset.name) is running but InputConfig is not allowed in \(AccessibilityPermissionService.logPaneName), so macOS does not make its virtual controller"
+            : "\(preset.name) is running but InputConfig is not allowed in \(AccessibilityPermissionService.logPaneName), so its keys and clicks cannot reach other apps")
         // The menu bar icon turns orange and its menu says why; a modal
         // alert here would cover the game that just came to the front.
         guard !background, !warnedAboutAccessibility else { return }
         warnedAboutAccessibility = true
+        // From macOS 27.3 the steps, in the main window.
+        if AccessibilityPermissionService.usesProtectionOverride {
+            showAccessibilitySteps()
+            return
+        }
         let alert = NSAlert()
         alert.messageText = String(localized: "Turn On Accessibility")
-        alert.informativeText = String(localized: "\(preset.shownName) is running, but macOS will not deliver its keys and clicks until InputConfig is on in System Settings, Privacy & Security, Accessibility.")
+        alert.informativeText = preset.needsAccessibilityOnlyForVirtualController
+            ? String(localized: "\(preset.shownName) is running, but macOS will not make its virtual controller until InputConfig is on in System Settings, Privacy & Security, Accessibility.")
+            : String(localized: "\(preset.shownName) is running, but macOS will not deliver its keys and clicks until InputConfig is on in System Settings, Privacy & Security, Accessibility.")
         alert.addButton(withTitle: String(localized: "Open System Settings"))
         alert.addButton(withTitle: String(localized: "Not Now"))
         alert.buttons[1].keyEquivalent = "\u{1b}"
@@ -397,12 +406,12 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
     }
 
     /// The menu bar glyph (the app's own controller artwork). Idle: template
-    /// (system tints it for the menu bar). Running: a solid green,
-    /// non-template copy so "mappings on" reads at a glance. Because a colored
-    /// (non-template) image does not auto-invert, the green shade is chosen
-    /// from the menu bar's light/dark appearance: a bright system green on a
-    /// dark bar, a deeper forest green on a light bar, so it stays legible
-    /// either way, like the way macOS menu bar icons adapt.
+    /// (system tints it for the menu bar). Running: a solid copy in the
+    /// running color (accentNSColor: the color picked in Settings, else the
+    /// app's accent), so "mappings on" reads at a glance; Settings can turn
+    /// it off. Because a colored (non-template) image does not auto-invert,
+    /// the shade follows the menu bar's light or dark appearance, so it stays
+    /// legible either way, like the way macOS menu bar icons adapt.
     private static func makeMenuBarImage(running: Bool,
                                          blocked: Bool = false,
                                          tinted: Bool = tintsRunning,
@@ -431,7 +440,7 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
                     NSBezierPath(rect: bar).fill()
                     NSBezierPath(ovalIn: NSRect(x: dot.midX - d * 0.08, y: dot.minY + d * 0.14, width: d * 0.16, height: d * 0.16)).fill()
                 } else if NSWorkspace.shared.accessibilityDisplayShouldDifferentiateWithoutColor {
-                    // Running is green; with Differentiate Without Color it
+                    // Running is colored; with Differentiate Without Color it
                     // also carries a small play mark, as blocked has its "!".
                     let d = min(rect.width, rect.height) * 0.42
                     let dot = NSRect(x: rect.maxX - d, y: rect.maxY - d, width: d, height: d)
@@ -449,7 +458,9 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
             }
             green.isTemplate = false
             green.accessibilityDescription = blocked
-                ? String(localized: "InputConfig (running, Accessibility is off)")
+                ? (AccessibilityPermissionService.usesProtectionOverride
+                   ? String(localized: "InputConfig (running, not allowed in System Settings)")
+                   : String(localized: "InputConfig (running, Accessibility is off)"))
                 : String(localized: "InputConfig (running)")
             return green
         } else {
@@ -795,6 +806,7 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
         case .togglePauseOutputs:
             // Works in the editor too: a running preset keeps working there.
             engine.outputsPaused.toggle()
+            if engine.editorOpen { engine.pauseAskedWhileEditing = engine.outputsPaused }
             AccessibilityNotification.Announcement(engine.outputsPaused ? String(localized: "Outputs paused") : String(localized: "Outputs resumed")).post()
         case .holdMuteMotion, .toggleMotion, .holdEnableMotion:
             // Held-only; MappingEngine gates motion per poll frame.
@@ -842,7 +854,16 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
             ?? NSApp.windows.first { $0.title == "InputConfig" && $0.canBecomeMain && !($0 is NSPanel) }
     }
 
+    /// From macOS 27.3: the main window, showing the steps to allow
+    /// InputConfig in System Settings.
+    static func showAccessibilitySteps() {
+        AccessibilityStepsRequest.shared.pending = true
+        shared.showMainWindow()
+    }
+
     @objc private func openMainWindow() {
+        // Asked for by hand: a login launch's window watch lets it stay.
+        LoginLaunch.stopWatching()
         NSApp.activate()
         if let window = Self.mainWindow, window.isVisible || window.isMiniaturized {
             if window.isMiniaturized { window.deminiaturize(nil) }
@@ -1119,8 +1140,10 @@ private struct MenuBarPopoverView: View {
     fileprivate static func selectorLabel(_ label: String, icon: String, value: String) -> some View {
         HStack(spacing: 6) {
             Image(systemName: icon).font(.caption).iconTint(.accentColor)
+            // A little smaller before it is cut: Russian "Нет контроллера"
+            // lost its end in the pop-up's half-width pill.
             Text(value).font(.caption.weight(.semibold)).foregroundStyle(.primary)
-                .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                .lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity, alignment: .leading)
             Image(systemName: "chevron.up.chevron.down").font(.caption2).foregroundStyle(.secondary)
         }
         .accessibilityLabel("\(label): \(value)")
@@ -1130,7 +1153,7 @@ private struct MenuBarPopoverView: View {
         .contentShape(Capsule())
     }
 
-    // MARK: Quick actions - innerWell square buttons, identical token to YapToText
+    // MARK: Quick actions - innerWell square buttons
 
     private var quickActions: some View {
         VStack(spacing: 8) {
@@ -1298,19 +1321,32 @@ private struct MenuBarPopoverView: View {
                 Button {
                     // requestAccess adds InputConfig's row to the list and
                     // opens the pane; opening the pane alone could show a
-                    // list with no InputConfig in it.
-                    permission.requestAccess()
+                    // list with no InputConfig in it. From macOS 27.3 the
+                    // steps show in the main window.
+                    if AccessibilityPermissionService.usesProtectionOverride {
+                        MenuBarController.showAccessibilitySteps()
+                    } else {
+                        permission.requestAccess()
+                    }
                 } label: {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).accessibilityHidden(true)
-                        Text("Accessibility is off, so this preset's keys and clicks go nowhere. Turn it on in System Settings.")
+                        Text(AccessibilityPermissionService.usesProtectionOverride
+                             ? (activePreset?.needsAccessibilityOnlyForVirtualController == true
+                                ? String(localized: "InputConfig is not allowed in System Settings, so macOS does not make this preset's virtual controller. Click for the steps.")
+                                : String(localized: "InputConfig is not allowed in System Settings, so this preset's keys and clicks go nowhere. Click for the steps."))
+                             : (activePreset?.needsAccessibilityOnlyForVirtualController == true
+                                ? String(localized: "Accessibility is off, so macOS does not make this preset's virtual controller. Turn it on in System Settings.")
+                                : String(localized: "Accessibility is off, so this preset's keys and clicks go nowhere. Turn it on in System Settings.")))
                             .font(.caption)
                             .multilineTextAlignment(.leading)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 .buttonStyle(.plain)
-                .help("Open System Settings, Privacy & Security, Accessibility")
+                .help(AccessibilityPermissionService.usesProtectionOverride
+                      ? String(localized: "Shows the steps to allow InputConfig in System Settings")
+                      : String(localized: "Open System Settings, Privacy & Security, Accessibility"))
             }
             if running, let preset = activePreset, let svc = controllerService {
                 // A group pinned to a controller that is away reads nothing

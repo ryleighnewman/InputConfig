@@ -136,7 +136,10 @@ enum FeatureDemoKind: String, CaseIterable, Identifiable {
     ]
 
     /// The explanation as short dash points, one sentence each.
-    var points: [String] {
+    var points: [String] { Self.points(of: explanation) }
+
+    /// Any card text as its points, in any language.
+    static func points(of explanation: String) -> [String] {
         // Each point keeps the right-to-left mark the whole text opens with.
         let rtl = explanation.hasPrefix("\u{200F}")
         // An abbreviation's period is not a sentence's end: "vs." split
@@ -144,8 +147,16 @@ enum FeatureDemoKind: String, CaseIterable, Identifiable {
         let abbreviations = ["e.g.", "i.e.", "vs.", "etc."]
         var text = explanation.withoutRTLMark
         for a in abbreviations { text = text.replacingOccurrences(of: a + " ", with: a + "\u{00A0}") }
+        // Chinese and Japanese end a sentence with an ideographic full stop
+        // and no space: split there too, or the whole card was one point.
         return text
+            .replacingOccurrences(of: "\u{3002}", with: "\u{3002}\u{1E}")
             .components(separatedBy: ". ")
+            .flatMap { $0.components(separatedBy: "\u{3002}\u{1E}") }
+            // Thai sets sentences apart with a space only: its translations
+            // mark each sentence's end with a line break.
+            .flatMap { $0.components(separatedBy: "\n") }
+            .map { $0.replacingOccurrences(of: "\u{1E}", with: "") }
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
             .map { $0.hasSuffix(".") ? String($0.dropLast()) : $0 }
@@ -200,7 +211,7 @@ enum FeatureDemoKind: String, CaseIterable, Identifiable {
         case .appAutoSwitch:
             return String(localized: "Presets can activate themselves when a chosen app comes to the front: the game preset in the game, the DAW preset in your DAW, the browsing preset everywhere else. Add bundle identifiers in the editor's Utilities panel, flip the global toggle in Settings, and InputConfig does the switching for you.")
         case .virtualController:
-            return String(localized: "A row can press a control on a game controller that InputConfig makes in software: a button, the D-pad, a stick or a trigger. macOS lists it like one that is plugged in, so a game that only takes a controller can be played from a keyboard, switches, a MIDI pad, your voice, or a controller the game does not read. Sticks and triggers follow a stick, a knob or the controller's tilt, or hold a set amount from a key. Macros can tap, hold and release its controls. A game that also reads your own controller sees both.")
+            return String(localized: "InputConfig becomes a virtual game controller, emulating an Xbox, PlayStation 5, PlayStation 4 or Switch Pro controller that games read like one that is plugged in. Play controller games from a keyboard, mouse, switches, a MIDI pad, your voice, or a controller the game does not read. Up to four virtual controllers at once, one for each player, and the preset's page shows live what the game sees.")
         case .voiceCommands:
             return String(localized: "No controller needed: say a phrase and InputConfig fires any output. Show your windows, open search, start dictation or read a selection aloud without touching anything. Recognition runs on this Mac when the language allows it, and nothing is recorded or kept.")
         case .cursorRegions:
@@ -245,6 +256,8 @@ struct FeatureDemoView: View {
     var presetForConnectedController: () -> String = { "FPS (PS5 DualSense)" }
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    /// Right to left (Arabic, Hebrew) the next card's chevron is on the left.
+    @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.appReduceMotion) private var appReduceMotion
     /// The app's own Reduce Motion too: the slide between showcases ran
     /// with it on.
@@ -296,12 +309,13 @@ struct FeatureDemoView: View {
                 // bottom and the top of the gray box, exactly that band: no
                 // spacing is added below, so the box begins where the band
                 // ends.
-                Group {
-                    if heightShortfall > 0 {
-                        ScrollView { pointsBlock }
-                    } else {
-                        pointsBlock
-                    }
+                // Scrolls only when the points are taller than the band (a
+                // short screen, a long language): they ran over the demo.
+                ViewThatFits(in: .vertical) {
+                    pointsBlock
+                    ScrollView { pointsBlock }
+                        // Keys scroll it, with nothing focusable inside.
+                        .focusable()
                 }
                 .padding(.leading, 60)
                 .padding(.top, 8)
@@ -342,11 +356,13 @@ struct FeatureDemoView: View {
         }
         .padding(22)
         .frame(width: 560 * min(1.3, max(1, textScale)), height: sheetHeight)
-        // Left and right arrow keys step too.
+        // Left and right arrow keys step too, each the way the chevron on
+        // its side goes: right to left, the left one is the next card.
         .background {
+            let rtl = layoutDirection == .rightToLeft
             Group {
-                Button("") { step(forward: false) }.keyboardShortcut(.leftArrow, modifiers: [])
-                Button("") { step(forward: true) }.keyboardShortcut(.rightArrow, modifiers: [])
+                Button("") { step(forward: rtl) }.keyboardShortcut(.leftArrow, modifiers: [])
+                Button("") { step(forward: !rtl) }.keyboardShortcut(.rightArrow, modifiers: [])
             }
             .opacity(0)
             .accessibilityHidden(true)
@@ -408,13 +424,13 @@ struct FeatureDemoView: View {
         let action: () -> Void
         switch shown.cta {
         case .preset(let name):
-            label = (String(localized: "Open \(ShippedText.t(name))"), "arrowshape.right.fill")
+            label = (String(localized: "Open \(ShippedText.t(name))"), "arrowshape.forward.fill")
             action = { onJumpToPreset(name) }
         case .controllerPreset:
             // Named after the example that matches the connected pad, so the
             // button says exactly what it opens.
             let name = presetForConnectedController()
-            label = (String(localized: "Open \(ShippedText.t(name))"), "arrowshape.right.fill")
+            label = (String(localized: "Open \(ShippedText.t(name))"), "arrowshape.forward.fill")
             action = { onJumpToPreset(name) }
         case .statistics:
             label = (String(localized: "Open Statistics"), "chart.bar.fill")
@@ -959,10 +975,15 @@ private struct VariableSensitivityDemo: View {
                 }
             }
             .frame(height: 12)
-            Text(String(format: "%.0f%%", abs(value) * 100))
-                .font(.caption.monospaced())
-                .foregroundStyle(.secondary)
-                .frame(width: 36, alignment: .trailing)
+            // Room for "100%" as this language writes it ("100 %" is wider),
+            // unseen, so the reading fits at every Text Size and never moves.
+            ZStack(alignment: .trailing) {
+                Text(DeadzoneCalibrationView.percent(1)).hidden().accessibilityHidden(true)
+                Text(DeadzoneCalibrationView.percent(Double(abs(value))))
+            }
+            .font(.caption.monospaced())
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
         }
     }
 }
@@ -1023,10 +1044,10 @@ private struct DeadzoneDemo: View {
                         .font(.caption.monospaced())
                         .foregroundStyle(.green)
                     Divider().frame(width: 100)
-                    Text("Raw: \(String(format: "%.0f%%", magnitude * 100))")
+                    Text("Raw: \(DeadzoneCalibrationView.percent(magnitude))")
                         .font(.caption.monospaced())
                     let remapped = max(0, min(1, (magnitude - 0.2) / (0.85 - 0.2)))
-                    Text("Output: \(String(format: "%.0f%%", remapped * 100))")
+                    Text("Output: \(DeadzoneCalibrationView.percent(remapped))")
                         .font(.caption.monospaced())
                         .foregroundStyle(.primary)
                 }
@@ -1461,7 +1482,7 @@ private struct ControllersDemo: View {
                         .animation(.easeInOut(duration: 0.3), value: isActive)
                     }
                 }
-                Text("...plus any MFi gamepad")
+                Text("\u{2026}plus any MFi gamepad")
                     .font(.caption)
                     .foregroundStyle(.hint)
             }
@@ -2624,7 +2645,8 @@ private struct VirtualControllerDemo: View {
                 .foregroundStyle(down ? Color.green : Color.secondary.opacity(0.5))
             VStack(spacing: 8) {
                 pad(pressed: down ? step.control : nil)
-                Text(step.control.menuName)
+                // The showcase draws an Xbox controller, whatever preset is open.
+                Text(step.control.menuName(as: .xbox))
                     .font(.caption)
                     .foregroundStyle(down ? .primary : .secondary)
             }
@@ -2670,6 +2692,8 @@ private struct VirtualControllerDemo: View {
             }
             .frame(width: 150, height: 58)
         }
+        // A drawing of the controller: right is right in every language.
+        .environment(\.layoutDirection, .leftToRight)
     }
 
     private func face(_ control: GameControllerControl, _ pressed: GameControllerControl?) -> some View {

@@ -127,6 +127,8 @@ struct PresetDetailView: View {
         let _ = BodyRuns.note("PresetDetailView")
         let _ = BodyRuns.printChangesIfAsked() ? Self._printChanges() : ()
         #endif
+        // Virtual Controller controls are named for the kind this preset sends.
+        let _ = { GameControllerControl.shownKind = preset.virtualControllerKind ?? .xbox }()
         VStack(alignment: .leading, spacing: 0) {
             ScrollViewReader { detailProxy in
             ScrollView {
@@ -702,11 +704,17 @@ struct PresetDetailView: View {
                 .accessibilityAddTraits(.isHeader)
 
                 if slots.count == 1, let only = slots.first {
+                    // Ahead of the spacer, so the name is shortened only
+                    // when the row has no room left.
                     visualizerDeviceChip(only)
+                        .layoutPriority(1)
                 }
                 Spacer(minLength: 4)
                 if showVisualizer, slots.count == 1, let only = slots.first {
+                    // Kept at their own width: in a narrow window the row
+                    // shortens the device's name, never a button's.
                     VisualizerHeaderControls(control: visualizerControl(for: only.slot))
+                        .fixedSize()
                 }
                 Button {
                     withAnimation(.easeInOut(duration: 0.2)) { showVisualizer.toggle() }
@@ -751,6 +759,8 @@ struct PresetDetailView: View {
             Text("Input Device \(viz.idx)")
                 .font(.caption2.weight(.semibold).monospaced())
                 .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .fixedSize()
                 .padding(.horizontal, 6)
                 .padding(.vertical, 2)
                 .background(Capsule().fill(Color.secondary.opacity(0.12)))
@@ -762,6 +772,7 @@ struct PresetDetailView: View {
                 Label(mac.name, systemImage: mac.symbol)
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                    .lineLimit(1)
             } else {
                 // The device the panel draws: the group's own when it reads
                 // another slot.
@@ -878,8 +889,10 @@ struct PresetDetailView: View {
                     if resolvedVisualizerSlots.count > 1 {
                         HStack(spacing: 8) {
                             visualizerDeviceChip(viz)
+                                .layoutPriority(1)
                             Spacer()
                             VisualizerHeaderControls(control: visualizerControl(for: slot))
+                                .fixedSize()
                         }
                     }
                     // Skipped when nothing it draws changed: a keystroke in
@@ -935,9 +948,22 @@ struct PresetDetailView: View {
                     }
                     .equatable()
                 }
-
+                // What a game reads from this preset's virtual controllers.
+                let virtualPlayers = Self.virtualPlayers(of: preset)
+                if !virtualPlayers.isEmpty {
+                    VirtualControllerLiveView(kind: preset.virtualControllerKind ?? .xbox, players: virtualPlayers,
+                                              running: preset.isActive)
+                }
             }
         }
+    }
+
+    /// The virtual controllers a preset presses, 1 to 4, in order.
+    static func virtualPlayers(of preset: Preset) -> [Int] {
+        let players = Set(preset.joysticks.filter { group in
+            group.bindings.contains(where: MappingEngine.pressesVirtualController)
+        }.map { $0.virtualPlayer ?? 1 })
+        return players.sorted()
     }
 
     // MARK: - Section: Joystick Slots card

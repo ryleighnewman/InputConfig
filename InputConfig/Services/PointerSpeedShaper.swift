@@ -4,7 +4,7 @@ import CoreGraphics
 /// Pointer speed on the Mac's own mouse and trackpad, when a preset asks for
 /// it (Apply to my mouse and trackpad, under Pointer speed).
 ///
-/// Measured on a Magic Trackpad, Nov 7 2026 (pointerprobe, twice): a real
+/// Measured on a Magic Trackpad, twice: a real
 /// move comes from process 0 and its deltas always flow. Its location is not
 /// to be trusted: with nothing shaping it is where the move ends, but while
 /// this shaper warps the pointer macOS keeps reporting the last warp point

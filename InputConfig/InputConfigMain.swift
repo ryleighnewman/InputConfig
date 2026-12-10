@@ -1557,6 +1557,10 @@ final class QuitCoordinator: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillFinishLaunching(_ notification: Notification) {
+        LoginLaunch.noteLaunchEvent()
+        #if DEBUG
+        LoginLaunch.debugNote("willFinish")
+        #endif
         LaunchSignpost.event("willFinishLaunching")
         NSAppleEventManager.shared().setEventHandler(
             self, andSelector: #selector(handleQuitEvent(_:withReply:)),
@@ -1711,6 +1715,9 @@ final class QuitCoordinator: NSObject, NSApplicationDelegate {
             alert.addButton(withTitle: String(localized: "Save"))
             alert.addButton(withTitle: String(localized: "Don\u{2019}t Save"))
             alert.addButton(withTitle: String(localized: "Cancel"))
+            // Escape by hand: AppKit gives it to Cancel only when the title is
+            // its own word for Cancel, which some translations are not.
+            alert.buttons[2].keyEquivalent = "\u{1b}"
             NSApp.activate(ignoringOtherApps: true)  // in front, so the keyboard and VoiceOver reach it
             switch alert.runModal() {
             case .alertFirstButtonReturn: editor.save()
@@ -1767,6 +1774,13 @@ final class QuitCoordinator: NSObject, NSApplicationDelegate {
         return true
     }
 
+    /// A Dock click asks for the window: a login launch's window watch
+    /// lets it stay.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        LoginLaunch.stopWatching()
+        return true
+    }
+
     /// Closing the main window never quits. With one `Window` scene, SwiftUI
     /// otherwise terminates when it closes, which stopped the running preset
     /// and took the menu bar item, auto-switch and the hotkeys with it. The
@@ -1790,8 +1804,19 @@ final class QuitCoordinator: NSObject, NSApplicationDelegate {
         LayoutSnapshots.installHook()
         EditorProbe.runIfAsked()
         #endif
+        // A login launch with the window switched off stays in the menu bar.
+        LoginLaunch.noteLaunchEvent()
+        #if DEBUG
+        LoginLaunch.debugNote("didFinish, before closing")
+        #endif
+        LoginLaunch.closeWindowIfAsked()
+        #if DEBUG
+        LoginLaunch.debugNote("didFinish")
+        DispatchQueue.main.async { LoginLaunch.debugNote("next turn") }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { LoginLaunch.debugNote("after 1.5 s") }
+        #endif
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-            guard MenuBarController.mainWindow == nil else { return }
+            guard !LoginLaunch.keepsWindowClosed, MenuBarController.mainWindow == nil else { return }
             MenuBarController.shared.showMainWindow()
         }
     }
@@ -1882,6 +1907,8 @@ struct OpenMainWindowCommand: View {
     @Environment(\.openWindow) private var openWindow
     var body: some View {
         Button(Self.title) {
+            // Asked for by hand: a login launch's window watch lets it stay.
+            LoginLaunch.stopWatching()
             openWindow(id: "main")
             NSApp.activate()
         }

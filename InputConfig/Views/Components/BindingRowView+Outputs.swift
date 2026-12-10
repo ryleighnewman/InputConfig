@@ -110,25 +110,28 @@ extension BindingRowView {
                         get: { current.resolvedControllerControl },
                         set: { control in updateOutput(index, in: list) { $0.controllerControl = control } })) {
                         Section("Buttons") {
-                            ForEach(GameControllerControl.buttons) { Text($0.menuName).tag($0) }
+                            ForEach(GameControllerControl.buttons) { Text($0.menuName(as: presetControllerKind)).tag($0) }
                         }
                         Section("D-pad") {
-                            ForEach(GameControllerControl.dpad) { Text($0.menuName).tag($0) }
+                            ForEach(GameControllerControl.dpad) { Text($0.menuName(as: presetControllerKind)).tag($0) }
                         }
                         Section("Left stick") {
-                            ForEach(GameControllerControl.leftStick) { Text($0.menuName).tag($0) }
+                            ForEach(GameControllerControl.leftStick) { Text($0.menuName(as: presetControllerKind)).tag($0) }
                         }
                         Section("Right stick") {
-                            ForEach(GameControllerControl.rightStick) { Text($0.menuName).tag($0) }
+                            ForEach(GameControllerControl.rightStick) { Text($0.menuName(as: presetControllerKind)).tag($0) }
                         }
                     }
                     .labelsHidden()
                     .controlSize(.small)
                     .frame(width: 150 * max(1, textScale))
-                    .hoverHelp("Presses this control on a virtual controller that games read like a real one. A stick or trigger row moves it as far as the stick or trigger is pushed.")
+                    .help(presetControllerKind == .switchPro
+                          ? String(localized: "Presses this control on a virtual controller that games read like a real one. A stick row moves a stick as far as the stick is pushed; ZL and ZR are on or off, as on the real pad.")
+                          : String(localized: "Presses this control on a virtual controller that games read like a real one. A stick or trigger row moves it as far as the stick or trigger is pushed."))
                     // How far a stick is tilted or a trigger pulled: a walk on one
                     // key, a run on another.
-                    if current.resolvedControllerControl.isAnalog {
+                    if current.resolvedControllerControl.isAnalog, !switchTrigger(current.resolvedControllerControl) {
+                        fieldLabel("How far")
                         Picker("How far", selection: SwiftUI.Binding(
                             get: { Int((current.resolvedControllerAmount * 100).rounded()) },
                             set: { amount in updateOutput(index, in: list) { $0.controllerAmount = amount >= 100 ? nil : amount } })) {
@@ -145,10 +148,11 @@ extension BindingRowView {
                         .hoverHelp("How far the stick is tilted or the trigger pulled. A stick or trigger row pushes it at most this far.")
                     }
                 }
-                // How fast the mouse pushes the stick: mice differ, and so
-                // does how quickly each game turns.
-                if current.resolvedControllerControl.isAnalog, binding.input.type == .extMouse,
-                   binding.input.extMouseKind == .moveX || binding.input.extMouseKind == .moveY {
+                // How fast the mouse or a swipe pushes the stick: mice and
+                // touchpads differ, and so does how quickly each game turns.
+                // Not for a Switch Pro's ZL or ZR: any movement presses it.
+                if current.resolvedControllerControl.isAnalog, !switchTrigger(current.resolvedControllerControl),
+                   MappingEngine.swipeFollowsVirtualStick(binding) {
                     HStack(spacing: 6) {
                         fieldLabel("Speed")
                         Picker("Speed", selection: SwiftUI.Binding(
@@ -164,8 +168,54 @@ extension BindingRowView {
                         .controlSize(.small)
                         .frame(width: 70 * max(1, textScale))
                         .accessibilityLabel("Speed")
-                        .hoverHelp("How fast the mouse pushes the stick: higher reaches all the way with a slower move.")
+                        .help(binding.input.type == .touchpad
+                              ? String(localized: "How fast a swipe pushes the stick: higher reaches all the way with a slower swipe.")
+                              : String(localized: "How fast the mouse pushes the stick: higher reaches all the way with a slower move."))
                     }
+                }
+                // A region or a swipe moves the stick by where the pointer or
+                // finger is, or how fast it moves; off, it pushes the stick
+                // while the row is active, as a button does.
+                if list == .main, current.resolvedControllerControl.isAnalog,
+                   MappingEngine.virtualFollowChoiceApplies(binding),
+                   outputs(in: .main).firstIndex(where: { $0.type == .gameController && $0.resolvedControllerControl.isAnalog }) == index {
+                    Toggle(isOn: SwiftUI.Binding(
+                        get: { binding.holdsVirtualControl != true },
+                        set: { binding.holdsVirtualControl = $0 ? nil : true })) {
+                        Text(virtualFollowLabel)
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                    }
+                    .toggleStyle(.checkbox)
+                    .controlSize(.small)
+                    .help(virtualFollowHelp)
+                }
+                // A key or button easing a stick or trigger in, as a foot
+                // presses a pedal. A stick or trigger row follows its own
+                // input, so it has none.
+                if current.resolvedControllerControl.isAnalog, !switchTrigger(current.resolvedControllerControl),
+                   !MappingEngine.rowFollowsVirtualAnalog(binding) {
+                    let ms = Double(current.controllerRampMs ?? 0)
+                    // The readout follows the thumb while it is dragged.
+                    LiveDragValue(committed: ms) { shown, setLive in
+                    HStack(spacing: 4) {
+                        fieldLabel("Ramp-up")
+                        ThrottledSlider("Ramp-up", value: SwiftUI.Binding(
+                            get: { ms },
+                            set: { value in updateOutput(index, in: list) { $0.controllerRampMs = value < 25 ? nil : Int(value) } }),
+                                        in: 0...3000, step: 50, onLiveChange: setLive)
+                            .controlSize(.small)
+                            .frame(width: 110)
+                            .accessibilityValue(shown < 25 ? String(localized: "Off") : Self.spokenSeconds(shown / 1000))
+                        Text(shown < 25 ? String(localized: "Off") : String(format: String(localized: "%.3g s"), locale: .current, shown / 1000))
+                            .font(.callout.monospacedDigit())
+                            .foregroundStyle(.hint)
+                            .lineLimit(1)
+                            .fixedSize()
+                            .frame(minWidth: 42, alignment: .leading)
+                    }
+                    }
+                    .hoverHelp("Eases the stick or trigger to its amount over this long while the input is held, as a foot presses a pedal, and back to rest the same way when it is let go. Off moves it at once.")
                 }
             }
 
@@ -833,13 +883,29 @@ extension BindingRowView {
 
     // MARK: - Advanced Options
 
+    /// A curve is counted where Options shows its picker: an axis row whose
+    /// curve changes an output. A curve kept from a row's earlier outputs
+    /// (a Switch Pro's ZL or ZR, which are on or off) does nothing there.
+    private var curveShown: Bool {
+        binding.sensitivityCurve != nil && binding.input.type == .axis && curveChangesOutput
+    }
+
+    /// Variable and the pointer's Ramp-up the same way: counted where Options
+    /// shows them (a stick row whose outputs move the pointer or scroll), not
+    /// on a row whose output became a Virtual Controller stick.
+    private var variableShown: Bool { binding.input.type == .axis && variableChangesOutput }
+    private var pointerRampShown: Bool {
+        binding.input.type == .axis && binding.outputs.contains { $0.type == .mouseMotion }
+    }
+
     private var hasAdvancedOptions: Bool {
         !binding.modifiers.isEmpty ||
-        binding.deadzone != nil || binding.invertAxis == true || fullTravelShown || fromNeutralShown ||
+        (binding.deadzone != nil && !regionAxisOptionsHidden)
+            || (binding.invertAxis == true && !regionDrivesOnlyTriggers && !regionAxisOptionsHidden && !invertOnlyMovesTriggers) || fullTravelShown || fromNeutralShown ||
         binding.toggleMode == true || binding.turboEnabled == true ||
-        binding.sensitivityCurve != nil || (binding.repeatCount ?? 1) > 1 ||
+        curveShown || (binding.repeatCount ?? 1) > 1 ||
         (binding.macroSteps?.isEmpty == false) ||
-        binding.variableSensitivity != nil || (binding.rampMs ?? 0) > 0 ||
+        (binding.variableSensitivity != nil && variableShown) || ((binding.rampMs ?? 0) > 0 && pointerRampShown) ||
         binding.holdOutputs != nil || binding.doubleTapOutputs != nil || binding.tripleTapOutputs != nil ||
         binding.hapticEnabled == true || binding.speechEnabled == true ||
         binding.outerDeadzone != nil ||
@@ -866,8 +932,7 @@ extension BindingRowView {
         case .axis, .motion:
             // The row's own default: a gyro pointer row works at 5%, not 25%.
             let pct = Int(((binding.deadzone.map(Double.init) ?? defaultDeadzone) * 100).rounded())
-            return pct == 25 ? String(localized: "(open to edit the deadzone, 25% now, sensitivity and inversion)")
-                : String(localized: "(open to edit the deadzone, \(pct)% now, sensitivity and inversion)")
+            return String(localized: "(open to edit the deadzone, \(pct)% now, sensitivity and inversion)")
         default:
             return String(localized: "(open to edit how it fires; a macro, feedback and extra actions are in the output menu)")
         }
@@ -878,13 +943,15 @@ extension BindingRowView {
     /// `hasAdvancedOptions` checks.
     private var advancedOptionsSummary: String {
         var parts: [String] = []
-        if let dz = binding.deadzone {
+        if let dz = binding.deadzone, !regionAxisOptionsHidden {
             parts.append(String(localized: "Deadzone \(Int((dz * 100).rounded()))%"))
         } else if binding.input.type == .axis {
             // Shown at the default too, so the setting is visible without opening Options.
-            parts.append(String(localized: "Deadzone 25%"))
+            let pct = Int((defaultDeadzone * 100).rounded())
+            parts.append(String(localized: "Deadzone \(pct)%"))
         }
-        if binding.invertAxis == true { parts.append(String(localized: "Inverted")) }
+        // Not on a region row that moves only triggers: it has no Invert.
+        if binding.invertAxis == true, !regionDrivesOnlyTriggers, !regionAxisOptionsHidden, !invertOnlyMovesTriggers { parts.append(String(localized: "Inverted")) }
         if let full = binding.outerDeadzone, binding.input.type == .axis {
             parts.append(String(localized: "Full push at \(Int((full * 100).rounded()))%"))
         }
@@ -901,11 +968,11 @@ extension BindingRowView {
         }
         if fullTravelShown { parts.append(String(localized: "Whole travel")) }
         if fromNeutralShown { parts.append(String(localized: "From the grip")) }
-        if let curve = binding.sensitivityCurve, curve != .linear {
+        if let curve = binding.sensitivityCurve, curve != .linear, curveShown {
             parts.append(curve == .exponential ? String(localized: "Smooth curve") : String(localized: "Aggressive curve"))
         }
-        if binding.variableSensitivity == true { parts.append(String(localized: "Variable")) }
-        if let r = binding.rampMs, r > 0 { parts.append(String(format: String(localized: "Ramp-up %.3g s"), locale: .current, Double(r) / 1000)) }
+        if binding.variableSensitivity == true, variableShown { parts.append(String(localized: "Variable")) }
+        if let r = binding.rampMs, r > 0, pointerRampShown { parts.append(String(format: String(localized: "Ramp-up %.3g s"), locale: .current, Double(r) / 1000)) }
         if !binding.modifiers.isEmpty {
             parts.append(String(localized: "With \(binding.modifiers.map { modifierName($0) }.joined(separator: " + "))"))
         }
@@ -1173,8 +1240,13 @@ extension BindingRowView {
             }
         } else if binding.input.type == .touchpad {
             optionsBox("Finger movement") { advancedAxisOptions }
+        } else if MappingEngine.regionFollowsVirtualStick(binding) {
+            // A region working as a stick or a trigger: its deadzone, and a
+            // stick's direction.
+            optionsBox(regionDrivesOnlyTriggers ? "Trigger" : "Stick") { advancedAxisOptions }
         }
         if ![.motion, .axis, .stickRegion, .stickGesture, .buttonSequence, .keySequence, .touchpad].contains(binding.input.type),
+           !MappingEngine.regionFollowsVirtualStick(binding),
            showsKeyRepeatToggle || showsBlockOriginalToggle || showsBlockKeyToggle {
             optionsBox("Press") {
                 VStack(alignment: .leading, spacing: 8) { pressRowToggles }
@@ -1187,10 +1259,14 @@ extension BindingRowView {
            binding.input.touchpadSurface != 1, presetButtonFamily?.isSteam != true {
             optionsBox("Touchpad") {
                 HStack(spacing: 10) {
-                    Text("Draw tap regions on the touchpad; each one works like a button.")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                    // A region following the finger is explained in its own
+                    // box above; it is no button.
+                    if !MappingEngine.regionFollowsVirtualStick(binding) {
+                        Text("Draw tap regions on the touchpad; each one works like a button.")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     Spacer(minLength: 0)
                     TouchpadRegionsButton { showZones(.touchpad) }
                 }
@@ -1443,10 +1519,23 @@ extension BindingRowView {
                                      setKey: @escaping (Int) -> Void = { _ in },
                                      keyInShortcut: Bool = false,
                                      list: OutputList = .main) -> some View {
-        // A macro is what the row sends, so it is an output to pick.
-        if list == .main {
-            Section("Macro") {
-                Button("Macro, a sequence of steps") { makeMacroOutput() }
+        // Accessibility first: the features this app exists for, in the
+        // groups System Settings uses.
+        Section("Accessibility") {
+            Menu {
+                ForEach(SystemActionKind.accessibilityGroups, id: \.title) { group in
+                    Section(group.title) {
+                        ForEach(group.kinds) { kind in
+                            Button {
+                                selectSystemKind(kind)
+                            } label: {
+                                Label(kind.displayName, systemImage: kind.iconName)
+                            }
+                        }
+                    }
+                }
+            } label: {
+                Label("Accessibility", systemImage: "accessibility")
             }
         }
         Section("Keyboard") {
@@ -1475,9 +1564,70 @@ extension BindingRowView {
             Button(OutputType.mouseWheelStep.displayName) { select(.mouseWheelStep) }
             Button(OutputType.mouseStep.displayName) { select(.mouseStep) }
         }
-        // MIDI and the System functions open as submenus: listed in full
-        // the menu ran taller than a laptop screen and its last entries
-        // (Open App, Open URL, Run Siri Shortcut) sat below the bottom.
+        // A macro is what the row sends, so it is an output to pick.
+        if list == .main {
+            Section("Macro") {
+                Button("Macro, a sequence of steps") { makeMacroOutput() }
+            }
+        }
+        // Everything that reaches a controller: the virtual one games read,
+        // and the real one's rumble, light and profile.
+        Section("Controller") {
+            Button {
+                select(.gameController)
+            } label: {
+                Label(OutputType.gameController.displayName, systemImage: "gamecontroller.fill")
+            }
+            // Feedback belongs to the whole row, so only the main action's
+            // menu offers it. A row can do nothing but vibrate: the engine
+            // fires feedback on every press whether or not the row has outputs.
+            if list == .main {
+                Button(vibrateChoiceTitle) { turnOnVibrate() }
+            }
+            // Every list may color the light: a hold shows it while held, and
+            // a double tap keeps it (see lightModes(for:)).
+            if offersOutputType(.lightBar, in: list) {
+                Button {
+                    select(.lightBar)
+                } label: {
+                    Label(Self.lightBarChoiceTitle, systemImage: "light.beacon.max.fill")
+                }
+                Button {
+                    select(.controllerProfile)
+                } label: {
+                    Label(Self.controllerProfileChoiceTitle, systemImage: "person.crop.rectangle.stack")
+                }
+            }
+        }
+        Section("System") {
+            if list == .main {
+                Button(speakChoiceTitle) { turnOnSpeech() }
+            }
+            if offersOutputType(.absoluteVolume, in: list) {
+                Button(OutputType.absoluteVolume.displayName) { select(.absoluteVolume) }
+            }
+            // The System functions open as a submenu: listed in full the menu
+            // ran taller than a laptop screen and its last entries (Open App,
+            // Open URL, Run Siri Shortcut) sat below the bottom.
+            Menu(OutputType.systemAction.displayName) {
+                ForEach(SystemActionKind.grouped, id: \.category) { group in
+                    Menu(group.category) {
+                        // Run Shortcut and Open App pick the action here; the
+                        // Shortcut or app is chosen beside the output. Every
+                        // row's menu used to hold every installed app and
+                        // Shortcut, thousands of menu items built for each row,
+                        // which slowed the editor's open and its first scroll.
+                        ForEach(group.kinds) { kind in
+                            Button {
+                                selectSystemKind(kind)
+                            } label: {
+                                Label(kind.displayName, systemImage: kind.iconName)
+                            }
+                        }
+                    }
+                }
+            }
+        }
         Section("MIDI") {
             Menu("MIDI Output") {
                 Button(OutputType.midiNote.displayName) { select(.midiNote) }
@@ -1506,18 +1656,11 @@ extension BindingRowView {
                 }
             }
         }
-        // Feedback and the extra actions belong to the whole row, so only
-        // the main action's menus offer them.
+        // The extra actions belong to the whole row, so only the main
+        // action's menu offers them. Same rules as the Options panel: hold
+        // and double tap work on a plain row (not toggle or repeat, not a
+        // macro), and a macro takes over the row.
         if list == .main {
-            Section("Feedback") {
-                // A row can do nothing but vibrate or speak: the engine fires
-                // feedback on every press whether or not the row has outputs.
-                Button(vibrateChoiceTitle) { turnOnVibrate() }
-                Button(speakChoiceTitle) { turnOnSpeech() }
-            }
-            // Same rules as the Options panel: hold and double tap work on a
-            // plain row (not toggle or repeat, not a macro), and a macro takes
-            // over the row. These shortcuts used to make rows that did nothing.
             Section("Extra actions") {
                 let hasMacro = binding.macroSteps?.isEmpty == false
                 Button("Different action when held\u{2026}") { addHoldAction() }
@@ -1526,52 +1669,6 @@ extension BindingRowView {
                     .disabled(hasMacro)
                 Button("Action on a triple tap\u{2026}") { addTripleTapAction() }
                     .disabled(hasMacro)
-            }
-        }
-        // Every list may color the light: a hold shows it while held, and a
-        // double tap keeps it (see lightModes(for:)).
-        if offersOutputType(.lightBar, in: list) {
-            Section("Controller") {
-                Button {
-                    select(.lightBar)
-                } label: {
-                    Label(Self.lightBarChoiceTitle, systemImage: "light.beacon.max.fill")
-                }
-                Button {
-                    select(.controllerProfile)
-                } label: {
-                    Label(Self.controllerProfileChoiceTitle, systemImage: "person.crop.rectangle.stack")
-                }
-            }
-        }
-        Section("Game controllers") {
-            Button {
-                select(.gameController)
-            } label: {
-                Label(OutputType.gameController.displayName, systemImage: "gamecontroller.fill")
-            }
-        }
-        Section("System") {
-            if offersOutputType(.absoluteVolume, in: list) {
-                Button(OutputType.absoluteVolume.displayName) { select(.absoluteVolume) }
-            }
-            Menu(OutputType.systemAction.displayName) {
-                ForEach(SystemActionKind.grouped, id: \.category) { group in
-                    Menu(group.category) {
-                        // Run Shortcut and Open App pick the action here; the
-                        // Shortcut or app is chosen beside the output. Every
-                        // row's menu used to hold every installed app and
-                        // Shortcut, thousands of menu items built for each row,
-                        // which slowed the editor's open and its first scroll.
-                        ForEach(group.kinds) { kind in
-                            Button {
-                                selectSystemKind(kind)
-                            } label: {
-                                Label(kind.displayName, systemImage: kind.iconName)
-                            }
-                        }
-                    }
-                }
             }
         }
     }
@@ -1632,7 +1729,8 @@ extension BindingRowView {
     }
 
     /// The Macro choice in the output menu: the row's output becomes its
-    /// macro. A key or button it sent becomes the first step.
+    /// macro. A key, mouse button or Virtual Controller control it sent
+    /// becomes the first step.
     private func makeMacroOutput() {
         startMacro()
         showMacroEditor = true
@@ -1663,12 +1761,13 @@ extension BindingRowView {
 
     private func startMacro() {
         if binding.macroSteps?.isEmpty != false {
-            // A step presses a key or a button; any other first
-            // output would make a step that does nothing.
+            // A step presses a key, a mouse button or a Virtual Controller
+            // control; any other first output would make a step that does
+            // nothing. A row pressing Virtual Controller A became a Space step.
             // A shortcut row (Command + C) keeps its modifiers on the step,
             // and every other key or button it sent becomes a step of its
             // own: the first key alone was kept and the rest dropped.
-            let pressable = binding.outputs.filter { $0.type == .key || $0.type == .mouseButton }
+            let pressable = binding.outputs.filter { Self.macroHoldableTypes.contains($0.type) }
             let isModifier: (OutputAction) -> Bool = { $0.type == .key && (224...231).contains($0.keyCode ?? 0) }
             let mods = pressable.filter(isModifier).compactMap(\.keyCode)
             let rest = pressable.filter { !isModifier($0) }
@@ -1697,7 +1796,13 @@ extension BindingRowView {
                                              keyInShortcut: Bool = false,
                                              list: OutputList = .main,
                                              @ViewBuilder label: @escaping () -> MenuLabel) -> some View {
-        SearchableMenu(choices: {
+        // Picking an Accessibility output brings up Shortcuts to add the
+        // shortcut it runs, when it is not added yet.
+        let selectSystemKind: (SystemActionKind) -> Void = { kind in
+            selectSystemKind(kind)
+            AccessibilityShortcut.offerIfMissing(for: kind)
+        }
+        return SearchableMenu(choices: {
             outputSearchChoices(select: select, selectSystemKind: selectSystemKind, setAppAction: setAppAction,
                                 setKey: setKey, keyInShortcut: keyInShortcut, list: list)
         }) {
@@ -1718,6 +1823,13 @@ extension BindingRowView {
                                      list: OutputList) -> [MenuSearchChoice] {
         typealias C = MenuSearchChoice
         var out: [C] = []
+        let accessibility = String(localized: "Accessibility")
+        for group in SystemActionKind.accessibilityGroups {
+            for kind in group.kinds {
+                out.append(C(title: kind.displayName, path: C.path(accessibility, group.title),
+                             systemImage: kind.iconName) { selectSystemKind(kind) })
+            }
+        }
         let keyboard = String(localized: "Keyboard")
         let keyMenu = C.path(keyboard, OutputType.key.displayName)
         out.append(C(title: OutputType.key.displayName, path: keyboard) { select(.key) })
@@ -1748,9 +1860,8 @@ extension BindingRowView {
             }
         }
         if list == .main {
-            let feedback = String(localized: "Feedback")
-            out.append(C(title: vibrateChoiceTitle, path: feedback) { turnOnVibrate() })
-            out.append(C(title: speakChoiceTitle, path: feedback) { turnOnSpeech() })
+            out.append(C(title: vibrateChoiceTitle, path: String(localized: "Controller")) { turnOnVibrate() })
+            out.append(C(title: speakChoiceTitle, path: String(localized: "System")) { turnOnSpeech() })
             let extra = String(localized: "Extra actions")
             let hasMacro = binding.macroSteps?.isEmpty == false
             if !hasMacro && !neverHeld {
@@ -1768,7 +1879,7 @@ extension BindingRowView {
             out.append(C(title: Self.controllerProfileChoiceTitle, path: String(localized: "Controller"),
                          systemImage: "person.crop.rectangle.stack") { select(.controllerProfile) })
         }
-        out.append(C(title: OutputType.gameController.displayName, path: String(localized: "Game controllers"),
+        out.append(C(title: OutputType.gameController.displayName, path: String(localized: "Controller"),
                      systemImage: "gamecontroller.fill") { select(.gameController) })
         let system = String(localized: "System")
         if offersOutputType(.absoluteVolume, in: list) {
@@ -1804,5 +1915,55 @@ struct LiveDragValue<Content: View>: View {
     var body: some View {
         content(live ?? committed) { live = $0 }
             .onChange(of: committed) { _, _ in live = nil }
+    }
+}
+
+extension BindingRowView {
+    /// ZL or ZR of a Switch Pro virtual controller: on or off, as on the
+    /// real pad, so How far and Ramp-up have nothing to set.
+    func switchTrigger(_ control: GameControllerControl) -> Bool {
+        presetControllerKind == .switchPro && (control == .leftTrigger || control == .rightTrigger)
+    }
+}
+
+extension BindingRowView {
+    /// The follow switch's name for this row's input.
+    var virtualFollowLabel: String {
+        switch binding.input.type {
+        case .cursorRegion: return String(localized: "virtual-follow.pointer", defaultValue: "Follow the pointer")
+        case .touchpadRegion: return String(localized: "Follow the finger")
+        default: return String(localized: "Follow the swipe")
+        }
+    }
+
+    var virtualFollowHelp: String {
+        if virtualAnalogOutputsAreOnOffTriggers {
+            switch binding.input.type {
+            case .cursorRegion:
+                return String(localized: "On: the trigger is pressed once the pointer moves away from the middle of the region. Off: the trigger is pressed while the pointer is inside, as a button does.")
+            case .touchpadRegion:
+                return String(localized: "On: the trigger is pressed once the finger moves away from the middle of the region. Off: the trigger is pressed while a finger is inside, as a button does.")
+            default:
+                return String(localized: "On: the trigger is pressed while the finger moves this way, and let go a moment after it stops. Off: the trigger is pressed while the finger moves this way, as a button does.")
+            }
+        }
+        if virtualAnalogOutputsAreTriggers {
+            switch binding.input.type {
+            case .cursorRegion:
+                return String(localized: "On: the trigger is pulled by where the pointer is in the region, at rest in the middle and all the way at the edge. Off: the trigger is pulled as far as How far says while the pointer is inside, as a button does.")
+            case .touchpadRegion:
+                return String(localized: "On: the trigger is pulled by where the finger is in the region, at rest in the middle and all the way at the edge. Off: the trigger is pulled as far as How far says while a finger is inside, as a button does.")
+            default:
+                return String(localized: "On: the faster the finger moves, the further the trigger is pulled. Off: the trigger is pulled as far as How far says while the finger moves this way, as a button does.")
+            }
+        }
+        switch binding.input.type {
+        case .cursorRegion:
+            return String(localized: "On: the stick moves by where the pointer is in the region, at rest in the middle and all the way at the edge. Off: the stick is pushed as far as How far says while the pointer is inside, as a button does.")
+        case .touchpadRegion:
+            return String(localized: "On: the stick moves by where the finger is in the region, at rest in the middle and all the way at the edge. Off: the stick is pushed as far as How far says while a finger is inside, as a button does.")
+        default:
+            return String(localized: "On: the stick moves as fast as the finger does. Off: the stick is pushed as far as How far says while the finger moves this way, as a button does.")
+        }
     }
 }

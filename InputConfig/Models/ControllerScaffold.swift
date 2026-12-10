@@ -211,6 +211,9 @@ enum ControllerScaffold {
         /// PlayStation touchpad: both pads on either Steam Controller.
         var trackpads: [(surface: Int, name: String, press: Int?)] = []
         var gyro = false
+        /// A lone Joy-Con held sideways numbers its side face buttons by
+        /// letter: btn 1 (B) on the left, btn 2 (X) on the right.
+        var faceLeftRightByLetter = false
         var mouse = false
         var macTaps = false
         /// Analog inputs past the standard six: an extra trigger or a
@@ -423,6 +426,7 @@ enum ControllerScaffold {
                 let menu = gamepad.profile?.layout == .switch2JoyConLeft ? [8, 11, 14, 16] : [9, 10, 12, 15, 17]
                 caps.buttons = (shared + menu).map { ($0, $0 < names.count ? LayoutText.t(names[$0]) : standardName($0, fam)) }
                 caps.gyro = true
+                caps.faceLeftRightByLetter = true
             case .steamController2026:
                 caps = steam2026Capabilities(deviceName: gamepad.displayName)
             case .switch2Pro:
@@ -511,6 +515,8 @@ enum ControllerScaffold {
             caps.gyro = (controller.motion?.hasRotationRate ?? false)
                 && ControllerTypeDetector.detect(controller) != .accessController
             caps.touchpad = info?.hasTouchpad ?? false
+            // A Joy-Con on its own, not a pair (numbered by position).
+            caps.faceLeftRightByLetter = [.joyConLeft, .joyConRight].contains(ControllerTypeDetector.detect(controller))
 
             // PlayStation Access Controller: one stick, eight button
             // sockets, PS and Options in the middle. macOS reports a full
@@ -591,6 +597,7 @@ enum ControllerScaffold {
             var caps = DeviceCapabilities(deviceName: info.name, family: fam, model: model)
             caps.gyro = info.supportsMotion
             caps.touchpad = info.hasTouchpad
+            caps.faceLeftRightByLetter = info.brand == .joyConLeft || info.brand == .joyConRight
             if purpose == .layout, info.name.localizedCaseInsensitiveContains("access controller") {
                 applyAccessControllerLayout(&caps, family: fam ?? .playstation, ports: service.accessPortDevices(forSlot: slot))
                 return caps
@@ -904,6 +911,94 @@ enum ControllerScaffold {
         var seen: [String] = []
         for c in controls where !seen.contains(c.section) { seen.append(c.section) }
         return seen
+    }
+
+    // MARK: - Passing a controller to the Virtual Controller
+
+    /// The Virtual Controller button each button of the app's numbering
+    /// presses. The numbering is by position, so the bottom face button is
+    /// A (Cross) whatever the pad prints on it. 13 is a PlayStation
+    /// touchpad's press, which the virtual one has as its touchpad press.
+    static let virtualButtons: [Int: GameControllerControl] = [
+        0: .a, 1: .b, 2: .x, 3: .y, 4: .leftShoulder, 5: .rightShoulder, 6: .leftTrigger, 7: .rightTrigger,
+        8: .view, 9: .menu, 10: .guide, 11: .leftStickClick, 12: .rightStickClick, 13: .share, 14: .share,
+    ]
+
+    /// The Virtual Controller control a control is passed to, the same one
+    /// by position, or nil where the virtual controller has no match:
+    /// paddles, motion, a touchpad's surface, a wheel, or buttons a device
+    /// numbers its own way (the 2015 Steam Controller, a Stream Deck, a
+    /// descriptor pad).
+    static func virtualControl(for control: Control, caps: DeviceCapabilities) -> GameControllerControl? {
+        let sticks = [SectionName.leftStick, SectionName.rightStick, SectionName.stick]
+        switch control.input {
+        case "axi 0 -" where sticks.contains(control.section): return .leftStickLeft
+        case "axi 0 +" where sticks.contains(control.section): return .leftStickRight
+        case "axi 1 -" where sticks.contains(control.section): return .leftStickUp
+        case "axi 1 +" where sticks.contains(control.section): return .leftStickDown
+        case "axi 2 -" where sticks.contains(control.section): return .rightStickLeft
+        case "axi 2 +" where sticks.contains(control.section): return .rightStickRight
+        case "axi 3 -" where sticks.contains(control.section): return .rightStickUp
+        case "axi 3 +" where sticks.contains(control.section): return .rightStickDown
+        case "axi 4 +" where control.section == SectionName.triggers: return .leftTrigger
+        case "axi 5 +" where control.section == SectionName.triggers: return .rightTrigger
+        case "hat 0 U": return .dpadUp
+        case "hat 0 D": return .dpadDown
+        case "hat 0 L": return .dpadLeft
+        case "hat 0 R": return .dpadRight
+        default: break
+        }
+        guard case .gamepad = caps.buttonHeadings, caps.family != .steamController,
+              control.input.hasPrefix("btn "), let index = Int(control.input.dropFirst(4)) else { return nil }
+        // A PlayStation pad read raw lists its touchpad press among its
+        // buttons, with no touchpad section.
+        if index == 13 { return control.section == SectionName.touchpad || caps.family == .playstation ? .share : nil }
+        // A GameCube pad numbers B (1) on the left and X (2) on the right,
+        // and so does a lone Joy-Con held sideways: by position they are
+        // the virtual controller's left and right face buttons.
+        if caps.family == .gameCube || caps.faceLeftRightByLetter, index == 1 || index == 2 {
+            return control.section == SectionName.buttons ? (index == 1 ? .x : .b) : nil
+        }
+        // A pad with one stick, read as the left stick (a Joy-Con on its
+        // own): its press is that stick's press, whichever side it is on.
+        if index == 12, caps.sticks.count == 1, caps.sticks.first?.section == SectionName.leftStick {
+            return [SectionName.buttons, SectionName.menuButtons].contains(control.section) ? .leftStickClick : nil
+        }
+        // A trigger's click, where the trigger also reads as a pull: the
+        // pull's row already moves the virtual trigger as far as it goes,
+        // and the click would hold it all the way from the first touch.
+        if (index == 6 || index == 7) && caps.triggers { return nil }
+        guard [SectionName.buttons, SectionName.menuButtons, SectionName.triggers].contains(control.section) else { return nil }
+        return virtualButtons[index]
+    }
+
+    /// Rows that pass every control of a device with a match to the same
+    /// control on the Virtual Controller, skipping inputs the group already
+    /// has. A stick or trigger row follows how far it is pushed; a button
+    /// row holds its button.
+    static func virtualControllerRows(for controls: [Control], caps: DeviceCapabilities, existing: [BindingModel]) -> [BindingModel] {
+        var targets: [String: GameControllerControl] = [:]
+        let passed = controls.filter { control in
+            guard let target = virtualControl(for: control, caps: caps) else { return false }
+            targets[control.input] = target
+            return true
+        }
+        // A row read both ways already takes both halves of its axis.
+        var taken = existing
+        for row in existing where row.input.type == .axis && row.input.axisDirection == nil {
+            for direction in [AxisDirection.negative, .positive] {
+                var half = row.input
+                half.axisDirection = direction
+                taken.append(BindingModel(input: half, outputs: []))
+            }
+        }
+        return bindings(for: passed, existing: taken).map { row in
+            var row = row
+            if let target = targets[row.input.serialized] {
+                row.outputs = [OutputAction(type: .gameController, controllerControl: target)]
+            }
+            return row
+        }
     }
 
     // MARK: - Rows

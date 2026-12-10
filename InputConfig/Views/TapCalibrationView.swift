@@ -325,7 +325,7 @@ private struct TapTracePlot: View {
                 let yy = y(g, in: rect)
                 var p = Path(); p.move(to: CGPoint(x: rect.minX, y: yy)); p.addLine(to: CGPoint(x: rect.maxX, y: yy))
                 ctx.stroke(p, with: .color(.white.opacity(0.08)), lineWidth: 1)
-                ctx.draw(Text(g >= 1 ? "1 g" : String(format: "%.2g g", g)).font(FontScaler.scale(.caption2, by: textScale)).foregroundStyle(.secondary),
+                ctx.draw(Text(g >= 1 ? "1 g" : "\(g.formatted(.number.precision(.significantDigits(1...2)))) g").font(FontScaler.scale(.caption2, by: textScale)).foregroundStyle(.secondary),
                          at: CGPoint(x: rect.minX + 4, y: g >= 1 ? yy + 9 : yy - 8), anchor: .leading)
             }
 

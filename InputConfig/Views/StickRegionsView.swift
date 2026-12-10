@@ -990,7 +990,7 @@ struct StickRegionsView: View {
         let h = gaugeHeight, w: CGFloat = 90
         let regions = svc.regions(forStick: regionKey)
         let trigger = bandAxis == 4 || bandAxis == 5
-        let pct = DeadzoneCalibrationView.percent
+        let pct: (Double) -> String = DeadzoneCalibrationView.percent
         var above: [(color: Color, text: String)] = [
             (.secondary, trigger ? String(localized: "\(pct(1)) Top", comment: "The top of the deadzone bar, 100%")
                                  : "\(pct(1)) \(bandEnds.high)")]

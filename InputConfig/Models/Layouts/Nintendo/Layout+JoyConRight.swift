@@ -19,8 +19,8 @@ extension ControllerLayout {
     /// 057E:2007 as listed by GameController), so R, ZR and the stick press
     /// never reach the app. Motion is read whenever GameController exposes it.
     ///
-    /// Face buttons use the POSITIONAL numbering as held sideways: btn 0 the
-    /// bottom button (A), 1 the right (X), 2 the left (B), 3 the top (Y).
+    /// Face buttons are numbered by letter, as held sideways: btn 0 A (the
+    /// bottom button), 1 B (the left), 2 X (the right), 3 Y (the top).
     /// SDL (SDL_mfijoystick.m) confirms Apple names a single Joy-Con's
     /// buttons by their printed letter: Button A south, Button B west, Button
     /// X east, Button Y north. The profile-only read numbers them by those

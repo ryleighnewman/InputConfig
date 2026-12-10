@@ -495,11 +495,17 @@ class MappingEngine: ObservableObject {
     private var lastPointerWhileEditing = false
 
     /// Pointer motion and scrolling from a held stick carry on through
-    /// those edges; they have no press to repeat.
+    /// those edges; they have no press to repeat. Nor has a virtual stick or
+    /// trigger that follows its input: a throttle held through a preset
+    /// switch read nothing until it was let go.
     private static func waitsForRelease(_ binding: BindingModel) -> Bool {
         guard binding.holdOutputs == nil, binding.doubleTapOutputs == nil, binding.tripleTapOutputs == nil, binding.macroSteps == nil,
               binding.toggleMode != true, binding.turboEnabled != true, !binding.outputs.isEmpty else { return true }
-        return !binding.outputs.allSatisfy { $0.type == .mouseMotion || $0.type == .mouseWheel }
+        let follows = rowFollowsVirtualAnalog(binding)
+        return !binding.outputs.allSatisfy {
+            $0.type == .mouseMotion || $0.type == .mouseWheel
+                || (follows && $0.type == .gameController && $0.resolvedControllerControl.isAnalog)
+        }
     }
 
     /// Starts the wait above for every row.
@@ -593,80 +599,908 @@ class MappingEngine: ObservableObject {
     /// when it stops, so a game sees it connect and disconnect with the
     /// preset. nil in a build without the entitlement, or when macOS
     /// refuses the device; the outputs then do nothing and the log says so.
-    private var virtualPad: VirtualGamepad?
+    /// One for each controller, Controller 1 first: groups set to
+    /// Controller 2, 3 or 4 give each player, or each way of playing, a pad
+    /// of their own.
+    private var virtualPads: [VirtualGamepad?] = Array(repeating: nil, count: VirtualGamepad.maxPlayers) {
+        // The live view hears of a controller made or closed at once, not
+        // at the next flush: a resting poll may not flush for a long time.
+        didSet {
+            let connected = virtualPads.map { $0 != nil }
+            if VirtualPadMonitor.shared.connected != connected { VirtualPadMonitor.shared.connected = connected }
+        }
+    }
     private var presetUsesVirtualPad = false
+    /// The virtual controller each group's rows press, 1 to 4, by group.
+    private var groupPlayers: [Int] = []
+    /// The Controller numbers the running preset sends to.
+    private var virtualPlayersNeeded: Set<Int> = []
+    /// A row for each controller, Controller 1 first.
+    private static var emptyVirtualRows: [[GameControllerControl: Float]] {
+        Array(repeating: [:], count: VirtualGamepad.maxPlayers)
+    }
+    private static var restingVirtualStates: [VirtualGamepadState] {
+        Array(repeating: VirtualGamepadState(), count: VirtualGamepad.maxPlayers)
+    }
     /// The rows holding each control down: a button, a key, a macro step.
+    /// Each row's name begins with its group, which says which controller.
     private var virtualHeld: [GameControllerControl: Set<String>] = [:]
-    /// How far each control is pushed by an analog input this frame.
-    private var virtualAnalog: [GameControllerControl: Float] = [:]
+    /// How far each control is pushed by an analog input this frame, by
+    /// controller: index 0 is Controller 1.
+    private var virtualAnalog: [[GameControllerControl: Float]] = MappingEngine.emptyVirtualRows
     /// The rows holding a stick or trigger part of the way, with how far.
     private var virtualPartial: [GameControllerControl: [String: Float]] = [:]
-    /// What the controller was last asked to show, so a frame with nothing
+    /// A control on one controller, for the edges below.
+    private struct VirtualEdgeKey: Hashable {
+        let control: GameControllerControl
+        let player: Int
+    }
+    /// Controls whose hold changed since the last flush. A second change
+    /// waits for the next flush, so a press and its release inside one
+    /// poll are both sent (a short tap, a fast turbo, a double tap, Play
+    /// once at the editor's slower poll) instead of neither, or one hold.
+    private var virtualChangedSinceFlush: Set<VirtualEdgeKey> = []
+    /// The changes waiting, oldest first, applied after each flush until
+    /// one moves the control: the row, and nil to let go, 1 to hold all
+    /// the way or less to hold part way.
+    private var virtualEdgeBacklog: [VirtualEdgeKey: [(owner: String, amount: Float?)]] = [:]
+    /// A stick or trigger easing toward where a row's Ramp-up takes it:
+    /// from where it was, toward the row's amount while held or toward
+    /// rest once let go, at the same pace both ways.
+    struct VirtualRamp: Equatable {
+        var from: Float
+        var to: Float
+        var start: CFTimeInterval
+        /// How far it moves in a second: the amount over the ramp's time.
+        var perSecond: Float
+
+        func value(at now: CFTimeInterval) -> Float {
+            let moved = Float(max(0, now - start)) * perSecond
+            return to >= from ? min(to, from + moved) : max(to, from - moved)
+        }
+    }
+    /// The rows easing a stick or trigger (Ramp-up), by control and row.
+    private var virtualRamps: [GameControllerControl: [String: VirtualRamp]] = [:]
+    /// Ramp-up rows still held while a later press turned the stick the
+    /// other way: they wait, and take the stick back from where it is once
+    /// that press lets go.
+    private var virtualRampsWaiting: [GameControllerControl: [String: VirtualRamp]] = [:]
+    /// When each held Ramp-up row was pressed, so of the rows that take the
+    /// stick back the one pressed last wins, as among held keys.
+    private var virtualRampPressedAt: [String: CFTimeInterval] = [:]
+    /// When each control was last pressed, by controller, so of two
+    /// opposite stick directions the one pressed last wins.
+    private var virtualPressedAt: [[GameControllerControl: Double]] = Array(repeating: [:], count: VirtualGamepad.maxPlayers)
+    /// When each row pressed each control. A control's time is that of the
+    /// latest row still holding it: with two rows on one direction, the one
+    /// tapped and let go left its own later time behind, and that direction
+    /// kept beating the opposite way pressed in between.
+    private var virtualOwnerPressedAt: [GameControllerControl: [String: Double]] = [:]
+    /// The state each controller was last given, for the live view.
+    private var virtualLastState = MappingEngine.restingVirtualStates
+    /// The same before the Game deadzone lift, for a Ramp-up that turns the
+    /// stick the other way: it starts from where the rows put the stick.
+    private var virtualRowState = MappingEngine.restingVirtualStates
+    /// Bumped when a stopped preset leaves its controllers connected, and
+    /// when the next one starts, so the late close knows it was taken over.
+    private var virtualPadParking = 0
+    /// Bumped when a preset starts or its controllers go, so controllers
+    /// still waiting their turn to connect are not made for a preset that
+    /// is gone.
+    private var virtualPadMaking = 0
+    /// How long a stopped preset's controllers wait for the next preset.
+    static let virtualPadParkSeconds: Double = 2
+    /// The preset's Game deadzone as a fraction, 0 for none.
+    private var virtualGameDeadzone: Float = 0
+    /// Whether a PlayStation virtual controller passes on the real pad's
+    /// motion and touchpad.
+    private var virtualPassMotion = false
+    /// Whether the virtual controllers' triggers are buttons (Switch Pro ZL
+    /// and ZR): on or off, with no How far or Ramp-up.
+    private var virtualOnOffTriggers = false
+    /// The most an output pushes its control. ZL and ZR on a Switch Pro
+    /// press all the way and at once, whatever How far or Ramp-up a row
+    /// kept from another kind (the editor hides both for them).
+    private func virtualAmount(_ output: OutputAction) -> Float {
+        onOffTrigger(output.resolvedControllerControl) ? 1 : output.resolvedControllerAmount
+    }
+    private func virtualRampSeconds(_ output: OutputAction) -> Double {
+        onOffTrigger(output.resolvedControllerControl) ? 0 : output.resolvedControllerRamp
+    }
+    private func onOffTrigger(_ control: GameControllerControl) -> Bool {
+        virtualOnOffTriggers && (control == .leftTrigger || control == .rightTrigger)
+    }
+    /// Whether a preset passes a real pad's motion (and a PlayStation
+    /// touchpad) on to a virtual controller it uses.
+    static func passesVirtualMotion(_ preset: Preset) -> Bool {
+        preset.virtualControllerMotion == true && (preset.virtualControllerKind ?? .xbox).passesMotion
+            && preset.joysticks.contains { group in
+                group.bindings.contains { row in pressesVirtualController(row) }
+            }
+    }
+    /// Whether the touchpad surface is fed by a pad of Controller 1's
+    /// groups, so another player's fingers never reach virtual Controller 1.
+    private var touchesReachControllerOne: Bool {
+        if groupPlayers.allSatisfy({ $0 == 1 }) { return true }
+        guard let source = controllerService.touchpadSourceSlot else { return false }
+        return realPads(forPlayer: 1).contains { $0.slot == source }
+    }
+    /// Slots showing a light bar color a game set through a virtual
+    /// controller, with the color, put back when the preset stops.
+    private var virtualGameLights: [Int: RGBLightColor] = [:]
+    /// The last light color each controller's game set, by Controller
+    /// number: a game sends it once, so it is shown again on that player's
+    /// pads when something repaints them (a pad joining, a reload, the end
+    /// of a pause, a held light row let go).
+    private var virtualGameLightByPlayer: [Int: RGBLightColor] = [:]
+    /// Slots where a light row painted over a game's color: true for a Set
+    /// and keep or rainbow row, which keeps the light until the game picks
+    /// another color; false for a row held down, which gives it back.
+    private var lightRowOverGame: [Int: Bool] = [:]
+    /// Moves on when the controllers close, so a reshow scheduled before
+    /// shows nothing after.
+    private var gameLightEpoch = 0
+    /// Slots a game's color was shown on since the lights were last put
+    /// back. Kept through a reload or a pad change, which clear the record
+    /// above so a color sent again is not skipped, so a pause or a stop
+    /// still puts each slot's own color back.
+    private var virtualGameLitSlots: Set<Int> = []
+    /// Set when what the virtual controllers show is not known (the freeze
+    /// watchdog rested them from its own queue, and a poll may have run
+    /// since): the next flush sends every controller's state as it is.
+    private var virtualMustResend = false
+    /// What a game last set on the real DualSense behind each controller:
+    /// trigger effects and player lights, so a repeat is not sent again.
+    private var virtualGameSent: [Int: VirtualFeedback] = [:]
+    /// The last flush passed a real pad's motion or touches to an open
+    /// virtual controller: only then does motion keep the poll at full rate.
+    private var virtualMotionPassed = false
+    /// Whether a game set a trigger effect on a real DualSense since the
+    /// triggers were last put back. Kept through a reload or a pad change,
+    /// which clear the record above, so a pause or a stop still lets the
+    /// triggers go.
+    private var virtualTriggerEffectsSet = false
+
+    /// How far a state has a control pushed, signed: a stick pushed the
+    /// other way reads below zero.
+    nonisolated static func shownValue(_ control: GameControllerControl, in s: VirtualGamepadState) -> Float {
+        switch control {
+        case .leftStickRight: return s.leftX
+        case .leftStickLeft: return -s.leftX
+        case .leftStickUp: return s.leftY
+        case .leftStickDown: return -s.leftY
+        case .rightStickRight: return s.rightX
+        case .rightStickLeft: return -s.rightX
+        case .rightStickUp: return s.rightY
+        case .rightStickDown: return -s.rightY
+        case .leftTrigger: return s.leftTrigger
+        case .rightTrigger: return s.rightTrigger
+        default: return 0
+        }
+    }
+
+    /// A macro step's Ramp-up at the row's playback speed, as its waits and
+    /// holds are: at 2x, a step that ramps over its hold still reaches its
+    /// How far.
+    nonisolated static func rampsAtSpeed(_ actions: [OutputAction], speed: Double) -> [OutputAction] {
+        let rate = speed.isFinite && speed > 0 ? min(4, max(0.25, speed)) : 1
+        guard rate != 1 else { return actions }
+        return actions.map { action in
+            guard action.type == .gameController, let ms = action.controllerRampMs, ms > 0 else { return action }
+            var out = action
+            out.controllerRampMs = max(1, Int((Double(min(ms, 5000)) / rate).rounded()))
+            return out
+        }
+    }
+
+    /// A press of a row with Ramp-up on a stick or trigger: it eases from
+    /// wherever it is now toward the amount, reaching it from rest in the
+    /// ramp's time.
+    nonisolated static func ramped(_ current: VirtualRamp?, press: Bool, amount: Float, seconds: Double,
+                                   now: CFTimeInterval) -> VirtualRamp {
+        let from = current?.value(at: now) ?? 0
+        let pace = amount / Float(max(0.001, seconds))
+        return VirtualRamp(from: from, to: press ? amount : 0, start: now, perSecond: pace)
+    }
+
+    /// Sticks lifted past a game's own deadzone: the smallest push lands
+    /// just past it and all the way stays all the way, so a slow walk or
+    /// a fine aim reaches a game that ignores the first part of the stick.
+    /// Rest stays rest.
+    nonisolated static func pastGameDeadzone(_ state: VirtualGamepadState, _ deadzone: Float) -> VirtualGamepadState {
+        func lift(_ x: Float, _ y: Float) -> (Float, Float) {
+            let length = (x * x + y * y).squareRoot()
+            guard length > 0.02, deadzone > 0 else { return length > 0.02 ? (x, y) : (0, 0) }
+            let lifted = deadzone + (1 - deadzone) * min(1, length)
+            return (x / length * lifted, y / length * lifted)
+        }
+        var s = state
+        (s.leftX, s.leftY) = lift(s.leftX, s.leftY)
+        (s.rightX, s.rightY) = lift(s.rightX, s.rightY)
+        return s
+    }
+
+    /// The virtual controller a press goes to, from the group at the start
+    /// of its owner's name ("group:row", with any suffix): 1 to 4.
+    private func virtualPlayer(ofOwner owner: String) -> Int {
+        // The editor's Play once names no group: it presses the controller
+        // of the group whose row it plays.
+        // Each chain keeps the controller it started on: an easing it left
+        // finishes there after the next Play once starts on another.
+        if owner.hasPrefix(Self.editorPlayKey) {
+            let rest = owner.dropFirst(Self.editorPlayKey.count + "#macro#".count)
+            if let token = rest.split(separator: "#", maxSplits: 1).first.flatMap({ Int($0) }),
+               let player = editorChainPlayers[token] { return player }
+            return editorPlayPlayer
+        }
+        guard let group = owner.split(separator: ":", maxSplits: 1).first.flatMap({ Int($0) }) else { return 1 }
+        return virtualPlayer(ofGroup: group)
+    }
+
+    private func virtualPlayer(ofGroup group: Int) -> Int {
+        groupPlayers.indices.contains(group) ? groupPlayers[group] : 1
+    }
+
+    /// Pushes a control this far on a controller for this frame.
+    private func pushVirtual(_ control: GameControllerControl, _ value: Float, player: Int) {
+        let p = max(1, min(VirtualGamepad.maxPlayers, player)) - 1
+        virtualAnalog[p][control] = max(virtualAnalog[p][control] ?? 0, value)
+    }
+
+    /// What each controller was last asked to show, so a frame with nothing
     /// new costs no hop to its queue.
-    private var virtualShown = VirtualGamepadState()
+    private var virtualShown = MappingEngine.restingVirtualStates
     /// Mouse movement driving a stick, by row and control: where the
     /// stick is now (signed, toward the control when positive), the counts
     /// of the last few polls (signed the same way), this poll's counts,
-    /// and the most the row pushes. Movement arrives in bursts, at a rate
-    /// that differs from one mouse or trackpad to the next, so the stick
-    /// goes by the average over those polls and eases there and back.
-    private var virtualMouse: [String: (control: GameControllerControl, value: Float, recent: [Float], pending: Float, cap: Float, stamp: Int)] = [:]
+    /// the most the row pushes, and the controller. Movement arrives in
+    /// bursts, at a rate that differs from one mouse or trackpad to the
+    /// next, so the stick goes by the average over those polls and eases
+    /// there and back.
+    private var virtualMouse: [String: (control: GameControllerControl, value: Float, recent: [Float], pending: Float, cap: Float, stamp: Int, player: Int)] = [:]
     #if DEBUG
-    /// Tests only: takes each state the virtual controller would show.
+    /// Tests only: takes each state Controller 1 would show.
     var debugVirtualSink: ((VirtualGamepadState) -> Void)?
     private var debugLastVirtual = VirtualGamepadState()
-    /// Tests only: the state the virtual controller last showed.
-    private(set) var debugVirtualState = VirtualGamepadState()
+    /// Tests only: the state each controller last showed.
+    private(set) var debugVirtualStates = MappingEngine.restingVirtualStates
+    /// Tests only: the state Controller 1 last showed.
+    var debugVirtualState: VirtualGamepadState { debugVirtualStates[0] }
+    /// Tests only: each real virtual controller the engine tried to make, in turn, with how
+    /// many of this app's controllers GameController listed just before.
+    var debugVirtualPadsMade: [(player: Int, listedBefore: Int)] = []
     #endif
 
-    private func startVirtualPad(for preset: Preset) {
-        presetUsesVirtualPad = preset.joysticks.contains { group in
-            group.bindings.contains { row in Self.everyOutput(of: row).contains { $0.type == .gameController } }
-        }
+    private func clearVirtualTables() {
         virtualHeld.removeAll()
-        virtualAnalog.removeAll()
+        virtualAnalog = Self.emptyVirtualRows
         virtualPartial.removeAll()
+        virtualChangedSinceFlush.removeAll()
+        virtualEdgeBacklog.removeAll()
+        virtualRamps.removeAll()
+        virtualPressedAt = Array(repeating: [:], count: VirtualGamepad.maxPlayers)
+        virtualOwnerPressedAt.removeAll()
+        virtualLastState = Self.restingVirtualStates
+        virtualRowState = Self.restingVirtualStates
+        virtualRampsWaiting.removeAll()
+        virtualRampPressedAt.removeAll()
         virtualMouse.removeAll()
+    }
+
+    /// A row holds a control all the way or part way, or lets it go (nil).
+    /// A control already moved in this poll waits its turn.
+    private func setVirtualHold(_ control: GameControllerControl, owner: String, amount: Float?) {
+        let key = VirtualEdgeKey(control: control, player: virtualPlayer(ofOwner: owner))
+        if virtualChangedSinceFlush.contains(key) || virtualEdgeBacklog[key] != nil {
+            var waiting = virtualEdgeBacklog[key] ?? []
+            waiting.append((owner, amount))
+            // Faster than the flushes can show (a turbo quicker than the
+            // poll): the oldest two go at once, a press and its release
+            // in turn, so nothing is lost and the list stays short.
+            while waiting.count > 4 {
+                applyVirtualHold(control, owner: waiting[0].owner, amount: waiting[0].amount)
+                applyVirtualHold(control, owner: waiting[1].owner, amount: waiting[1].amount)
+                waiting.removeFirst(2)
+            }
+            virtualEdgeBacklog[key] = waiting
+        } else if applyVirtualHold(control, owner: owner, amount: amount) {
+            virtualChangedSinceFlush.insert(key)
+        }
+        wakeForVirtualChange()
+    }
+
+    /// How far the rows of one controller hold a control: 1 for all the
+    /// way, the furthest part way hold, or 0.
+    private func virtualHoldLevel(_ control: GameControllerControl, player: Int) -> Float {
+        if virtualHeld[control]?.contains(where: { virtualPlayer(ofOwner: $0) == player }) == true { return 1 }
+        var level: Float = 0
+        for (owner, amount) in virtualPartial[control] ?? [:] where virtualPlayer(ofOwner: owner) == player {
+            level = max(level, amount)
+        }
+        return level
+    }
+
+    /// Applies one row's hold. True when the control moved on its
+    /// controller.
+    @discardableResult
+    private func applyVirtualHold(_ control: GameControllerControl, owner: String, amount: Float?) -> Bool {
+        let player = virtualPlayer(ofOwner: owner)
+        let before = virtualHoldLevel(control, player: player)
+        if virtualHeld[control]?.remove(owner) != nil, virtualHeld[control]?.isEmpty == true {
+            virtualHeld[control] = nil
+        }
+        if virtualPartial[control]?.removeValue(forKey: owner) != nil, virtualPartial[control]?.isEmpty == true {
+            virtualPartial[control] = nil
+        }
+        if let amount {
+            if amount < 1 {
+                virtualPartial[control, default: [:]][owner] = amount
+            } else {
+                virtualHeld[control, default: []].insert(owner)
+            }
+        }
+        return virtualHoldLevel(control, player: player) != before
+    }
+
+    /// After a flush: each waiting control takes its next change, for the
+    /// next flush to send.
+    private func advanceVirtualEdges() {
+        virtualChangedSinceFlush.removeAll(keepingCapacity: true)
+        guard !virtualEdgeBacklog.isEmpty else { return }
+        for (key, pending) in virtualEdgeBacklog {
+            var waiting = pending
+            while !waiting.isEmpty {
+                let next = waiting.removeFirst()
+                if applyVirtualHold(key.control, owner: next.owner, amount: next.amount) {
+                    virtualChangedSinceFlush.insert(key)
+                    break
+                }
+            }
+            virtualEdgeBacklog[key] = waiting.isEmpty ? nil : waiting
+        }
+    }
+
+    /// Whether a row of this player still holds `control` with Ramp-up.
+    private func rampHeld(_ control: GameControllerControl, player: Int, except owner: String? = nil) -> Bool {
+        virtualRamps[control]?.contains { $0.key != owner && $0.value.to != 0 && virtualPlayer(ofOwner: $0.key) == player } == true
+    }
+
+    /// Whether held Ramp-up rows of this player wait on either side of
+    /// `control`'s stick axis.
+    private func rampsWait(around control: GameControllerControl, player: Int) -> Bool {
+        let sides = control.opposite == control ? [control] : [control, control.opposite]
+        return sides.contains { side in
+            virtualRampsWaiting[side]?.contains { virtualPlayer(ofOwner: $0.key) == player } == true
+        }
+    }
+
+    /// The last held Ramp-up row on `control` let go: every row of this
+    /// player that waited while another pushed the stick takes it back, the
+    /// same way from where the stick is and the other way through the
+    /// middle, and of those the one pressed last wins.
+    private func restoreWaitingRamps(around control: GameControllerControl, player: Int, current: Float,
+                                     now: CFTimeInterval) {
+        guard !rampHeld(control, player: player) else { return }
+        let sides: [(GameControllerControl, Float)] = control.opposite == control
+            ? [(control, Float(1))] : [(control, Float(1)), (control.opposite, Float(-1))]
+        for (side, sign) in sides {
+            guard let waiting = virtualRampsWaiting[side] else { continue }
+            var latest: CFTimeInterval?
+            for (owner, held) in waiting where virtualPlayer(ofOwner: owner) == player {
+                virtualRampsWaiting[side]?[owner] = nil
+                virtualRamps[side, default: [:]][owner] = VirtualRamp(from: sign * current, to: held.to, start: now,
+                                                                      perSecond: held.perSecond)
+                latest = max(latest ?? 0, virtualRampPressedAt[owner] ?? 0)
+            }
+            if virtualRampsWaiting[side]?.isEmpty == true { virtualRampsWaiting[side] = nil }
+            if let latest { virtualPressedAt[player - 1][side] = latest }
+        }
+    }
+
+    /// Lets go of every virtual control these rows hold, as their release
+    /// would: a hold is let go, a Ramp-up eases back to rest and a stick
+    /// the mouse drives stops. For rows whose release can no longer come.
+    private func releaseVirtualOwners(where matches: (String) -> Bool) {
+        for (key, waiting) in virtualEdgeBacklog {
+            let kept = waiting.filter { !matches($0.owner) }
+            virtualEdgeBacklog[key] = kept.isEmpty ? nil : kept
+        }
+        for control in Array(virtualHeld.keys) {
+            virtualHeld[control] = virtualHeld[control]?.filter { !matches($0) }
+            if virtualHeld[control]?.isEmpty == true { virtualHeld[control] = nil }
+        }
+        for control in Array(virtualPartial.keys) {
+            virtualPartial[control] = virtualPartial[control]?.filter { !matches($0.key) }
+            if virtualPartial[control]?.isEmpty == true { virtualPartial[control] = nil }
+        }
+        for control in Array(virtualOwnerPressedAt.keys) {
+            virtualOwnerPressedAt[control] = virtualOwnerPressedAt[control]?.filter { !matches($0.key) }
+            if virtualOwnerPressedAt[control]?.isEmpty == true { virtualOwnerPressedAt[control] = nil }
+        }
+        let now = CACurrentMediaTime()
+        for control in Array(virtualRampsWaiting.keys) {
+            virtualRampsWaiting[control] = virtualRampsWaiting[control]?.filter { !matches($0.key) }
+            if virtualRampsWaiting[control]?.isEmpty == true { virtualRampsWaiting[control] = nil }
+        }
+        var handBack: [(control: GameControllerControl, player: Int, current: Float)] = []
+        for control in Array(virtualRamps.keys) {
+            guard var owners = virtualRamps[control] else { continue }
+            for (owner, ramp) in owners where matches(owner) && ramp.to != 0 {
+                let player = virtualPlayer(ofOwner: owner)
+                let current = ramp.value(at: now)
+                virtualRampPressedAt[owner] = nil
+                if rampsWait(around: control, player: player) {
+                    owners[owner] = nil
+                    handBack.append((control, player, current))
+                } else {
+                    owners[owner] = VirtualRamp(from: current, to: 0, start: now, perSecond: ramp.perSecond)
+                }
+            }
+            virtualRamps[control] = owners.isEmpty ? nil : owners
+        }
+        for h in handBack { restoreWaitingRamps(around: h.control, player: h.player, current: h.current, now: now) }
+        virtualMouse = virtualMouse.filter { !matches($0.key) }
+        wakeForVirtualChange()
+    }
+
+    /// A virtual control changed outside the poll while it rests: it runs
+    /// at full rate again, or the change never reached the controller (a
+    /// resting keyboard preset has no poll at all).
+    private func wakeForVirtualChange() {
+        guard idlePolling else { return }
+        // Not from inside the poll: noteInputActivity polls at once.
+        DispatchQueue.main.async { [weak self] in
+            MainActor.assumeIsolated { self?.noteInputActivity() }
+        }
+    }
+
+    private func startVirtualPad(for preset: Preset, isReload: Bool = false) {
+        // A controller a stopped preset left connected is this one's now.
+        virtualPadParking &+= 1
+        let playersBefore = groupPlayers
+        // A group with no Virtual Controller output is Controller 1's: the
+        // editor hides the Controller choice then, and a number left saved
+        // from earlier rows must not keep its pad from Controller 1's
+        // feedback, motion and touchpad.
+        let sendsToPad = preset.joysticks.map { group in
+            group.bindings.contains { row in Self.pressesVirtualController(row) }
+        }
+        groupPlayers = preset.joysticks.indices.map { sendsToPad[$0] ? (preset.joysticks[$0].virtualPlayer ?? 1) : 1 }
+        let players = Set(preset.joysticks.indices.filter { sendsToPad[$0] }.map { groupPlayers[$0] })
+        virtualPlayersNeeded = players
+        presetUsesVirtualPad = !players.isEmpty
+        virtualGameDeadzone = Float(max(0, min(40, preset.virtualControllerDeadzone ?? 0))) / 100
+        // Only with a Virtual Controller to pass it to: the choice stays
+        // saved when the preset's controller rows are changed to keys.
+        virtualPassMotion = presetUsesVirtualPad && preset.virtualControllerMotion == true
+            && (preset.virtualControllerKind ?? .xbox).passesMotion
+        virtualOnOffTriggers = preset.virtualControllerKind == .switchPro
+        clearVirtualTables()
         guard presetUsesVirtualPad else { stopVirtualPad(); return }
         #if DEBUG
         if debugVirtualSink != nil { debugLastVirtual = VirtualGamepadState(); return }
         #endif
-        guard virtualPad == nil else { return }
-        virtualShown = VirtualGamepadState()
-        virtualPad = VirtualGamepad(index: 1)
-        if let pad = virtualPad {
-            pad.onRumble = { strong, weak in
-                Task { @MainActor in MappingEngine.current?.virtualRumble(strong: strong, weak: weak) }
+        let kind = preset.virtualControllerKind ?? .xbox
+        var toMake: [Int] = []
+        var closedOne = false
+        for player in 1...VirtualGamepad.maxPlayers {
+            // One the preset no longer uses, or of the other kind, goes;
+            // the right one stays connected through a switch or an edit.
+            if let existing = virtualPads[player - 1], !players.contains(player) || existing.kind != kind {
+                existing.close()
+                virtualPads[player - 1] = nil
+                virtualShown[player - 1] = VirtualGamepadState()
+                virtualGameLightByPlayer[player] = nil
+                closedOne = true
             }
-            activity(String(localized: "Virtual controller connected"))
-        } else {
-            activity(String(localized: "The virtual controller could not be created, so this preset's Virtual Controller outputs do nothing"))
+            if virtualPads[player - 1] == nil, players.contains(player) { toMake.append(player) }
+        }
+        // What a game set through a controller that just went (a kind
+        // changed in the editor, a Controller number removed) is put back:
+        // the game can no longer undo it.
+        // A group moved to another Controller number in the editor takes
+        // its real pad with it: what the game set for the old number is
+        // put back, or that pad keeps it.
+        let moved = isReload && zip(playersBefore, groupPlayers).contains { $0 != $1 }
+        if closedOne || moved { endGameFeedback() }
+        // A reload paints the preset's own light again; the game's color,
+        // sent once, goes back on its controller's pads.
+        if isReload { reshowGameLightsLater(after: 0.3) }
+        makeVirtualPads(toMake, kind: kind)
+    }
+
+    /// Makes the controllers the running preset needs that macOS refused
+    /// at start, once Accessibility is turned on: nothing else tries again
+    /// until the preset is started anew.
+    private func makeMissingVirtualPads() {
+        guard isRunning, presetUsesVirtualPad, let preset = activePreset else { return }
+        #if DEBUG
+        if debugVirtualSink != nil { return }
+        #endif
+        let missing = virtualPlayersNeeded.sorted().filter { virtualPads[$0 - 1] == nil }
+        guard !missing.isEmpty else { return }
+        makeVirtualPads(missing, kind: preset.virtualControllerKind ?? .xbox)
+    }
+
+    /// Connects the controllers a preset needs, the lowest number first and
+    /// each once macOS lists exactly the ones made before it, at most half
+    /// a second each. Made all at once, SDL numbered them in whatever order
+    /// macOS finished connecting them, so Controller 3 could be a game's
+    /// player 1 (measured: out of order in 2 of 4 runs, in order in 6 of 6
+    /// made this way). Controllers closed a moment ago (another kind, a
+    /// park running out) stay listed until macOS drops them; counted as
+    /// made, they let the next ones connect at once.
+    private func makeVirtualPads(_ players: [Int], kind: VirtualGamepadKind) {
+        virtualPadMaking &+= 1
+        guard !players.isEmpty else { return }
+        var waiting = players[...]
+        if virtualPadsListed {
+            let first = waiting.removeFirst()
+            #if DEBUG
+            debugVirtualPadsMade.append((first, VirtualGamepad.listedOwnCount()))
+            #endif
+            virtualShown[first - 1] = VirtualGamepadState()
+            virtualPads[first - 1] = makeVirtualPad(player: first, kind: kind)
+        }
+        guard !waiting.isEmpty else { return }
+        let ticket = virtualPadMaking
+        Task { @MainActor [weak self] in
+            for player in waiting {
+                for _ in 0..<25 {
+                    guard let self, self.virtualPadMaking == ticket else { return }
+                    if self.virtualPadsListed { break }
+                    try? await Task.sleep(for: .milliseconds(20))
+                }
+                guard let self, self.virtualPadMaking == ticket, self.presetUsesVirtualPad,
+                      self.virtualPads[player - 1] == nil else { return }
+                #if DEBUG
+                self.debugVirtualPadsMade.append((player, VirtualGamepad.listedOwnCount()))
+                #endif
+                self.virtualShown[player - 1] = VirtualGamepadState()
+                self.virtualPads[player - 1] = self.makeVirtualPad(player: player, kind: kind)
+            }
+        }
+    }
+
+    /// Whether macOS lists the virtual controllers that are open, and no
+    /// others.
+    private var virtualPadsListed: Bool {
+        VirtualGamepad.listedOwnCount() == virtualPads.compactMap({ $0 }).count
+    }
+
+    private func makeVirtualPad(player: Int, kind: VirtualGamepadKind) -> VirtualGamepad? {
+        guard let pad = VirtualGamepad(index: player, kind: kind) else {
+            if !AXIsProcessTrusted() {
+                // macOS makes a virtual device only for an app it trusts
+                // with Accessibility; the general reason below would leave
+                // the user guessing.
+                activity(AccessibilityPermissionService.usesProtectionOverride
+                         ? String(localized: "The virtual controller could not be created: macOS makes one only for an app allowed in System Settings, Privacy & Security, \(AccessibilityPermissionService.paneTitle)")
+                         : String(localized: "The virtual controller could not be created: macOS makes one only for an app that is on in System Settings, Privacy & Security, Accessibility"))
+            } else {
+                activity(String(localized: "The virtual controller could not be created, so this preset's Virtual Controller outputs do nothing"))
+            }
+            return nil
+        }
+        let padID = ObjectIdentifier(pad)
+        pad.onFeedback = { feedback in
+            Task { @MainActor in MappingEngine.current?.virtualFeedback(feedback, player: player, from: padID) }
+        }
+        switch (kind.isPlayStation, player) {
+        case (false, 1): activity(String(localized: "Virtual controller connected"))
+        case (true, 1): activity(String(localized: "Virtual PlayStation controller connected"))
+        case (false, _): activity(String(localized: "Virtual controller \(player) connected"))
+        case (true, _): activity(String(localized: "Virtual PlayStation controller \(player) connected"))
+        }
+        return pad
+    }
+
+    /// A preset that stops leaves its controllers connected, at rest, for
+    /// a moment: the next preset that also uses one takes it over, so a
+    /// game does not see its controller leave and come back on a preset
+    /// switch and drop its player. With no such preset they disconnect.
+    private func parkVirtualPad() {
+        guard virtualPads.contains(where: { $0 != nil }) else { stopVirtualPad(); return }
+        clearVirtualTables()
+        endGameFeedback()
+        // The game's color ends with the preset, as the Help says; a preset
+        // that takes the controllers over starts without it.
+        virtualGameLightByPlayer.removeAll()
+        gameLightEpoch &+= 1
+        virtualFeedbackBlocked = false
+        virtualShown = Self.restingVirtualStates
+        for pad in virtualPads { pad?.send(VirtualGamepadState()) }
+        virtualPadParking &+= 1
+        let ticket = virtualPadParking
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(Self.virtualPadParkSeconds))
+            guard let self, self.virtualPadParking == ticket else { return }
+            self.stopVirtualPad()
         }
     }
 
     private func stopVirtualPad() {
-        virtualHeld.removeAll()
-        virtualAnalog.removeAll()
-        virtualPartial.removeAll()
-        virtualMouse.removeAll()
-        virtualPad?.close()
-        virtualPad = nil
+        virtualPadMaking &+= 1
+        clearVirtualTables()
+        endGameFeedback()
+        virtualGameLightByPlayer.removeAll()
+        gameLightEpoch &+= 1
+        virtualFeedbackBlocked = false
+        VirtualPadMonitor.shared.states = Self.restingVirtualStates
+        VirtualPadMonitor.shared.connected = Array(repeating: false, count: VirtualGamepad.maxPlayers)
+        for pad in virtualPads { pad?.close() }
+        virtualPads = Array(repeating: nil, count: VirtualGamepad.maxPlayers)
+        virtualShown = Self.restingVirtualStates
     }
 
-    /// A game's rumble for the virtual controller goes to the real one in
-    /// the first slot, when it has motors.
-    private func virtualRumble(strong: Float, weak: Float) {
-        guard isRunning, let real = controllerService.connectedControllers.first else { return }
-        let level = max(strong, weak)
-        guard level > 0 else { return }
-        FeedbackService.shared.vibrate(controller: real, intensity: level, durationMs: 120)
+    /// The real controllers behind a virtual one, for what a game sends
+    /// back: those of the groups that press it. A preset played from the
+    /// keyboard has no pad of its own, so Controller 1 uses the first.
+    private func realPads(forPlayer player: Int) -> [(slot: Int, pad: GCController)] {
+        let pads = controllerService.connectedControllers
+        var slots: [Int] = []
+        // A group that reads a controller this list does not hold (a raw
+        // HID pad, a Steam Controller, a wheel, or one not connected yet):
+        // its player's feedback has no pad here, and none is borrowed.
+        var readsOther = false
+        for (group, p) in groupPlayers.enumerated() where p == player {
+            // A keyboard or mouse group, and an empty group, read no pad.
+            if let preset = activePreset, preset.joysticks.indices.contains(group),
+               preset.joysticks[group].macInputName != nil || preset.joysticks[group].bindings.isEmpty { continue }
+            let slot = slotForGroup[group] ?? group
+            if slot < pads.count { if !slots.contains(slot) { slots.append(slot) } } else { readsOther = true }
+        }
+        if slots.isEmpty, player == 1, !readsOther {
+            // Never a pad another controller's group reads: Controller 2's
+            // player felt Controller 1's rumble and saw its lights.
+            var taken = Set<Int>()
+            for (group, p) in groupPlayers.enumerated() where p != player {
+                if let preset = activePreset, preset.joysticks.indices.contains(group),
+                   preset.joysticks[group].macInputName != nil { continue }
+                taken.insert(slotForGroup[group] ?? group)
+            }
+            if let free = pads.indices.first(where: { !taken.contains($0) && !controllerService.isIgnored(slot: $0) }) { slots = [free] }
+        }
+        return slots.map { ($0, pads[$0]) }
     }
 
-    /// Shows this frame's controls on the virtual controller. Held back
-    /// while outputs are paused: the controller rests.
+    /// What a game sent a virtual controller, played or shown on the real
+    /// pad behind it: rumble, the Xbox triggers' motors, the light bar,
+    /// and a DualSense's player lights and trigger effects.
+    private func virtualFeedback(_ feedback: VirtualFeedback, player: Int, from padID: ObjectIdentifier) {
+        guard isRunning else { return }
+        // Only from a controller still open for this preset: a report from
+        // one closed by a switch or an edit arrives after the next preset
+        // started, which may have no Virtual Controller at all.
+        guard presetUsesVirtualPad, virtualPads.indices.contains(player - 1),
+              virtualPads[player - 1].map(ObjectIdentifier.init) == padID else { return }
+        // The game's latest color is kept even when it cannot be shown now
+        // (paused, held back, no pad yet): it is shown once it can be.
+        let previousColor = virtualGameLightByPlayer[player]
+        if let color = feedback.light {
+            virtualGameLightByPlayer[player] = color
+            // A new color wins over a light row's even when it cannot be
+            // shown yet: it shows once outputs come back.
+            if previousColor != color { for p in realPads(forPlayer: player) { lightRowOverGame[p.slot] = nil } }
+        }
+        // Paused, locked or held back for another app: the controllers
+        // rest, and nothing a game sends reaches the real pads either.
+        guard !outputsBlocked else { return }
+        // A stop counts even with no pad behind (one reconnecting): the
+        // rumble held from before would come back with it.
+        if feedback.strong != nil || feedback.weak != nil { holdGameRumble(feedback, player: player) }
+        let pads = realPads(forPlayer: player)
+        guard !pads.isEmpty else { return }
+        if let color = feedback.light {
+            // A new color wins over a light row's; the same color again is
+            // shown only where no light row holds the light and something
+            // else painted over it (a refresh, the system), so a held row
+            // keeps its color for the whole hold.
+            let changed = previousColor != color
+            for p in pads {
+                if changed { lightRowOverGame[p.slot] = nil }
+                let rowHolds = lightRowOverGame[p.slot] != nil || heldLights.contains { $0.slots.contains(p.slot) }
+                guard changed || (!rowHolds && !controllerService.showsLight(color, slot: p.slot)) else { continue }
+                showGameLight(color, slot: p.slot)
+            }
+        }
+        // The light bar left to macOS (Settings or the preset) keeps macOS's
+        // player number too, as it keeps the bar's color; trigger effects
+        // still pass. Dropped here, before being recorded as sent, so the
+        // game's next write goes through once the setting is off.
+        let wantLights = controllerService.leaveLightBar ? nil : feedback.playerLights
+        if feedback.leftEffect != nil || feedback.rightEffect != nil || wantLights != nil {
+            // Only to the PlayStation pads behind this controller. With
+            // none, the writer would have set every DualSense on the Mac.
+            let targets = pads.compactMap { SonyPadIdentity.of(controller: $0.pad) }
+            guard !targets.isEmpty else { return }
+            var sent = virtualGameSent[player] ?? VirtualFeedback()
+            let left = feedback.leftEffect.flatMap { $0 == sent.leftEffect ? nil : $0 }
+            let right = feedback.rightEffect.flatMap { $0 == sent.rightEffect ? nil : $0 }
+            let lights = wantLights.flatMap { $0 == sent.playerLights ? nil : $0 }
+            guard left != nil || right != nil || lights != nil else { return }
+            if let left { sent.leftEffect = left }
+            if let right { sent.rightEffect = right }
+            if left != nil || right != nil { virtualTriggerEffectsSet = true }
+            if let lights { sent.playerLights = lights }
+            virtualGameSent[player] = sent
+            InProcessLightWriter.shared.setGameFeedback(left: left, right: right, playerLights: lights, targets: targets)
+        }
+    }
+
+    /// A game's rumble on one controller: the motors, the Xbox triggers'
+    /// motors, and until when it plays.
+    private struct GameRumble {
+        var level: Float
+        var left: Float
+        var right: Float
+        var until: CFTimeInterval
+    }
+    private var gameRumble: [Int: GameRumble] = [:]
+    /// Whether the last flush was held back, for the edge that puts back
+    /// what games set.
+    private var virtualFeedbackBlocked = false
+    private var gameRumbleTimer: Timer?
+    /// The longest a game's rumble plays with no word from the game. SDL
+    /// says it again every 2 seconds and Chrome sets 5.1 at most; a real
+    /// PlayStation pad holds it until told otherwise.
+    static let gameRumbleHoldSeconds: Double = 5
+    /// How often a held rumble is played again, each play lasting as long.
+    static let gameRumbleTickMs = 100
+
+    /// Holds what a game asks of the motors on the real pads behind this
+    /// controller until it asks again, stops, or its time runs out. Played
+    /// once per report, a rumble a game sends once and holds (SDL, Chrome)
+    /// was a single short buzz.
+    private func holdGameRumble(_ feedback: VirtualFeedback, player: Int) {
+        let level = max(feedback.strong ?? 0, feedback.weak ?? 0)
+        let left = feedback.leftTriggerRumble ?? 0, right = feedback.rightTriggerRumble ?? 0
+        guard level > 0 || left > 0 || right > 0 else {
+            // A stop: the motors go quiet now, not when the last play ends.
+            if gameRumble.removeValue(forKey: player) != nil {
+                for p in realPads(forPlayer: player) {
+                    FeedbackService.shared.vibrate(controller: p.pad, intensity: 0, durationMs: 40, replacing: true)
+                }
+            }
+            return
+        }
+        let seconds = min(feedback.rumbleSeconds ?? Self.gameRumbleHoldSeconds, Self.gameRumbleHoldSeconds)
+        let previous = gameRumble[player]
+        gameRumble[player] = GameRumble(level: level, left: left, right: right, until: CACurrentMediaTime() + max(0, seconds))
+        // The same levels again only move the end: the timer plays them
+        // within a tick, and a play on every report (a PlayStation game
+        // sends one for each light or trigger change too) stacked haptic
+        // players on pads without the Sony writer.
+        if let previous, previous.level == level, previous.left == left, previous.right == right, gameRumbleTimer != nil { return }
+        playGameRumble()
+        guard gameRumbleTimer == nil else { return }
+        let timer = Timer(timeInterval: Double(Self.gameRumbleTickMs) / 1000, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.playGameRumble() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        gameRumbleTimer = timer
+    }
+
+    /// One play of every held rumble; the timer stops once none is left.
+    private func playGameRumble() {
+        let now = CACurrentMediaTime()
+        gameRumble = gameRumble.filter { $0.value.until > now }
+        guard isRunning, !outputsBlocked, !gameRumble.isEmpty else {
+            gameRumble.removeAll()
+            gameRumbleTimer?.invalidate()
+            gameRumbleTimer = nil
+            return
+        }
+        for (player, rumble) in gameRumble {
+            for p in realPads(forPlayer: player) {
+                if rumble.level > 0 {
+                    FeedbackService.shared.vibrate(controller: p.pad, intensity: rumble.level, durationMs: Self.gameRumbleTickMs,
+                                                   replacing: true)
+                }
+                if max(rumble.left, rumble.right) > 0 {
+                    FeedbackService.shared.vibrateTriggers(controller: p.pad, left: rumble.left, right: rumble.right,
+                                                           durationMs: Self.gameRumbleTickMs)
+                }
+            }
+        }
+    }
+
+    private func showGameLight(_ color: RGBLightColor, slot: Int) {
+        virtualGameLights[slot] = color
+        virtualGameLitSlots.insert(slot)
+        controllerService.showOutputLight(slot: slot, color: color)
+    }
+
+    /// Shows each controller's game color again on its pads, where no light
+    /// row holds the light: after a pad joined (once the refresh's own
+    /// repaints are done), a reload, or the end of a pause.
+    private func reshowGameLights() {
+        guard isRunning, presetUsesVirtualPad, !outputsBlocked, !virtualGameLightByPlayer.isEmpty else { return }
+        var lit: Set<Int> = []
+        for (player, color) in virtualGameLightByPlayer {
+            for p in realPads(forPlayer: player)
+            where lightRowOverGame[p.slot] == nil && !heldLights.contains(where: { $0.slots.contains(p.slot) }) {
+                showGameLight(color, slot: p.slot)
+                lit.insert(p.slot)
+            }
+        }
+        // A pad still showing a game's color that its controller no longer
+        // has (it moved to another player's slot) gets its own light back:
+        // a rainbow paused under the color resumes.
+        for slot in virtualGameLitSlots.subtracting(lit)
+        where lightRowOverGame[slot] == nil && !heldLights.contains(where: { $0.slots.contains(slot) })
+            && !virtualGameLightByPlayer.contains(where: { realPads(forPlayer: $0.key).contains { $0.slot == slot } }) {
+            controllerService.restoreOutputLight(slot: slot)
+            virtualGameLitSlots.remove(slot)
+        }
+    }
+
+    /// The light bar was left to macOS, or given back (Settings, a reset or
+    /// restore, the preset's own choice): the game's player lights go out on
+    /// its next write even when it repeats the last value (it was dropped,
+    /// not shown), and given back, the game's light bar color shows again.
+    func leaveLightBarChanged() {
+        for player in virtualGameSent.keys { virtualGameSent[player]?.playerLights = nil }
+        if !controllerService.leaveLightBar { reshowGameLights() }
+    }
+
+    /// By its own count, not the engine's generation: a reload bumps that
+    /// right after scheduling this, and the reshow is for exactly a reload.
+    private func reshowGameLightsLater(after seconds: Double) {
+        guard !virtualGameLightByPlayer.isEmpty else { return }
+        let epoch = gameLightEpoch
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
+            guard let self, self.gameLightEpoch == epoch else { return }
+            self.reshowGameLights()
+        }
+    }
+
+    /// The game's color for a slot: its record, or else the color of the
+    /// controller whose real pads include the slot. Only while it can be
+    /// shown (a release during a pause or a stop must not paint it).
+    private func gameColor(forSlot slot: Int) -> RGBLightColor? {
+        guard isRunning, presetUsesVirtualPad, !outputsBlocked else { return nil }
+        if let color = virtualGameLights[slot] { return color }
+        for (player, color) in virtualGameLightByPlayer where realPads(forPlayer: player).contains(where: { $0.slot == slot }) {
+            return color
+        }
+        return nil
+    }
+
+    /// Puts back what games set through the virtual controllers: the
+    /// light bar's own color, and the triggers to the preset's own feel.
+    /// `keepRowMarks` (a pause or a hold-back): a kept or rainbow light row
+    /// still holds its slot when outputs come back.
+    private func endGameFeedback(keepRowMarks: Bool = false) {
+        gameRumble.removeAll()
+        gameRumbleTimer?.invalidate()
+        gameRumbleTimer = nil
+        for slot in virtualGameLitSlots.union(virtualGameLights.keys) { controllerService.restoreOutputLight(slot: slot) }
+        virtualGameLights.removeAll()
+        virtualGameLitSlots.removeAll()
+        lightRowOverGame = keepRowMarks ? lightRowOverGame.filter { $0.value } : [:]
+        if virtualTriggerEffectsSet || virtualGameSent.values.contains(where: { $0.leftEffect != nil || $0.rightEffect != nil }) {
+            virtualTriggerEffectsSet = false
+            // The preset's own Trigger feel, or none: a pause must not leave
+            // the triggers loose when the preset set a feel.
+            let feel = controllerService.presetTriggerFeel
+            InProcessLightWriter.shared.setTriggerResistance(left: feel.left, right: feel.right)
+        }
+        virtualGameSent.removeAll()
+    }
+
+    /// Shows this frame's controls on the virtual controllers. Held back
+    /// while outputs are paused: the controllers rest.
     private func flushVirtualPad(blocked: Bool) {
+        // Paused, locked or held back for another app: what a game set on
+        // the real pads (a stiff trigger, its light bar color, a rumble) is
+        // put back too, as it is when the preset stops.
+        if blocked != virtualFeedbackBlocked {
+            virtualFeedbackBlocked = blocked
+            if blocked { endGameFeedback(keepRowMarks: true) } else { reshowGameLights() }
+        }
         if blocked {
-            // Paused or held back: the controller rests, and a control let
+            // Paused or held back: the controllers rest, and a control let
             // go meanwhile is not still held when outputs come back (its
             // release never reaches fireOutputs). The editor's Play once is
             // let through, as it is for keys.
@@ -678,7 +1512,23 @@ class MappingEngine: ObservableObject {
                 virtualPartial[control] = virtualPartial[control]?.filter { editorPlayPasses($0.key) }
                 if virtualPartial[control]?.isEmpty == true { virtualPartial[control] = nil }
             }
-            virtualAnalog.removeAll(keepingCapacity: true)
+            for control in Array(virtualRamps.keys) {
+                virtualRamps[control] = virtualRamps[control]?.filter { editorPlayPasses($0.key) }
+                if virtualRamps[control]?.isEmpty == true { virtualRamps[control] = nil }
+            }
+            for control in Array(virtualRampsWaiting.keys) {
+                virtualRampsWaiting[control] = virtualRampsWaiting[control]?.filter { editorPlayPasses($0.key) }
+                if virtualRampsWaiting[control]?.isEmpty == true { virtualRampsWaiting[control] = nil }
+            }
+            for (key, waiting) in virtualEdgeBacklog {
+                let kept = waiting.filter { editorPlayPasses($0.owner) }
+                virtualEdgeBacklog[key] = kept.isEmpty ? nil : kept
+            }
+            for control in Array(virtualOwnerPressedAt.keys) {
+                virtualOwnerPressedAt[control] = virtualOwnerPressedAt[control]?.filter { editorPlayPasses($0.key) }
+                if virtualOwnerPressedAt[control]?.isEmpty == true { virtualOwnerPressedAt[control] = nil }
+            }
+            virtualAnalog = Self.emptyVirtualRows
             virtualMouse.removeAll(keepingCapacity: true)
         }
         // A stick the mouse drives eases toward this poll's movement, and
@@ -700,30 +1550,150 @@ class MappingEngine: ObservableObject {
                 if target == 0, abs(entry.value) < 0.03 { virtualMouse[key] = nil; continue }
                 virtualMouse[key] = entry
                 let control = entry.value < 0 ? entry.control.opposite : entry.control
-                virtualAnalog[control] = max(virtualAnalog[control] ?? 0, min(1, abs(entry.value)))
+                pushVirtual(control, min(1, abs(entry.value)), player: entry.player)
             }
         }
         for (control, owners) in virtualPartial {
-            if let most = owners.values.max() { virtualAnalog[control] = max(virtualAnalog[control] ?? 0, most) }
+            for (owner, amount) in owners { pushVirtual(control, amount, player: virtualPlayer(ofOwner: owner)) }
         }
-        let state = VirtualGamepad.state(holders: virtualHeld, analog: virtualAnalog)
-        virtualAnalog.removeAll(keepingCapacity: true)
-        #if DEBUG
-        debugVirtualState = state
-        if let sink = debugVirtualSink {
-            if state != debugLastVirtual { debugLastVirtual = state; sink(state) }
-            return
+        // Who holds each control, and when each control still pressed was
+        // pressed, by controller: the same rule decides which way wins and
+        // whether a Ramp-up's turnover is newer than the other side's press.
+        var holdersByPlayer = Array(repeating: [GameControllerControl: Set<String>](), count: VirtualGamepad.maxPlayers)
+        var latestByPlayer = Array(repeating: [GameControllerControl: Double](), count: VirtualGamepad.maxPlayers)
+        for player in 1...VirtualGamepad.maxPlayers {
+            let p = player - 1
+            var holders: [GameControllerControl: Set<String>] = [:]
+            for (control, owners) in virtualHeld {
+                // Every row on Controller 1: all of them press it, except
+                // the editor's Play once of a row set to another controller.
+                let theirs = player == 1 && groupPlayers.allSatisfy({ $0 == 1 })
+                    ? owners.filter { !$0.hasPrefix(Self.editorPlayKey) || virtualPlayer(ofOwner: $0) == 1 }
+                    : owners.filter { virtualPlayer(ofOwner: $0) == player }
+                if !theirs.isEmpty { holders[control] = theirs }
+            }
+            holdersByPlayer[p] = holders
+            // Only a control still pressed counts: a Ramp-up easing back
+            // after its release, or a key let go, must not beat a stick
+            // pushed the other way.
+            guard !virtualPressedAt[p].isEmpty else { continue }
+            latestByPlayer[p] = virtualPressedAt[p].filter { control, _ in
+                holders[control] != nil
+                    || virtualPartial[control]?.keys.contains(where: { virtualPlayer(ofOwner: $0) == player }) == true
+                    || virtualRamps[control]?.contains(where: { $0.value.to != 0 && virtualPlayer(ofOwner: $0.key) == player }) == true
+                    || virtualRampsWaiting[control]?.keys.contains(where: { virtualPlayer(ofOwner: $0) == player }) == true
+            }
         }
-        #endif
-        guard state != virtualShown else { return }
-        virtualShown = state
-        virtualPad?.send(state)
+        // Ramp-up: each eases by the clock, and one let go is dropped once
+        // it is back at rest.
+        var turnoverCap = Array(repeating: [GameControllerControl: Float](), count: VirtualGamepad.maxPlayers)
+        if !virtualRamps.isEmpty {
+            let now = CACurrentMediaTime()
+            for control in Array(virtualRamps.keys) {
+                guard var owners = virtualRamps[control] else { continue }
+                for (owner, ramp) in owners {
+                    let v = ramp.value(at: now)
+                    if ramp.to == 0, abs(v) < 0.0001 { owners[owner] = nil; continue }
+                    // Below zero while it turns over from the other way.
+                    let player = virtualPlayer(ofOwner: owner)
+                    pushVirtual(v < 0 ? control.opposite : control, abs(v), player: player)
+                    // Held and pressed after the other way: that side's own
+                    // hold (a key, a stick) does not hide the turnover, so
+                    // the stick glides back through the middle.
+                    if v < 0, ramp.to != 0, (1...VirtualGamepad.maxPlayers).contains(player),
+                       (virtualRampPressedAt[owner] ?? 0) > (latestByPlayer[player - 1][control.opposite] ?? 0) {
+                        let side = control.opposite
+                        turnoverCap[player - 1][side] = min(turnoverCap[player - 1][side] ?? 1, abs(v))
+                    }
+                }
+                virtualRamps[control] = owners.isEmpty ? nil : owners
+            }
+        }
+        var motionPassed = false
+        for player in 1...VirtualGamepad.maxPlayers {
+            let p = player - 1
+            var state = VirtualGamepad.state(holders: holdersByPlayer[p], analog: virtualAnalog[p],
+                                             latest: latestByPlayer[p], cap: turnoverCap[p])
+            virtualRowState[p] = state
+            if virtualGameDeadzone > 0 { state = Self.pastGameDeadzone(state, virtualGameDeadzone) }
+            if virtualPassMotion, !blocked {
+                // The real pad's own readings, not the engine's: those have
+                // gravity taken out and drift corrected for the pointer.
+                // From the first of the player's pads with a gyro: an Xbox
+                // pad has none, and the Access controller's motion object
+                // has no sensor behind it.
+                if let motion = realPads(forPlayer: player).lazy.compactMap({ p -> GCMotion? in
+                    // Not from a pad switched off in the Live Visualizer:
+                    // it reads as idle everywhere.
+                    guard !self.controllerService.isIgnored(slot: p.slot), let m = p.pad.motion, m.hasRotationRate,
+                          ControllerTypeDetector.detect(p.pad) != .accessController else { return nil }
+                    return m
+                }).first {
+                    let rate = motion.hasRotationRate
+                        ? SIMD3(Float(motion.rotationRate.x), Float(motion.rotationRate.y), Float(motion.rotationRate.z)) : .zero
+                    let pull = motion.hasGravityAndUserAcceleration
+                        ? SIMD3(Float(motion.gravity.x + motion.userAcceleration.x), Float(motion.gravity.y + motion.userAcceleration.y),
+                                Float(motion.gravity.z + motion.userAcceleration.z))
+                        : SIMD3(Float(motion.acceleration.x), Float(motion.acceleration.y), Float(motion.acceleration.z))
+                    state.motion = VirtualMotion(rotation: rate, acceleration: pull)
+                    if virtualPads[p] != nil { motionPassed = true }
+                }
+                if player == 1, touchesReachControllerOne {
+                    state.touches = TouchpadService.shared.liveFingers
+                    if virtualPads[p] != nil, state.touches.contains(where: { $0 != nil }) { motionPassed = true }
+                }
+            }
+            virtualLastState[p] = state
+            #if DEBUG
+            debugVirtualStates[p] = state
+            if debugVirtualSink != nil {
+                if player == 1, state != debugLastVirtual { debugLastVirtual = state; debugVirtualSink?(state) }
+                continue
+            }
+            #endif
+            guard state != virtualShown[p] || virtualMustResend else { continue }
+            virtualShown[p] = state
+            virtualPads[p]?.send(state)
+        }
+        virtualMustResend = false
+        virtualMotionPassed = motionPassed
+        advanceVirtualEdges()
+        virtualAnalog = Self.emptyVirtualRows
+        // The live view on the preset page, about 30 times a second, and
+        // only while one is on screen.
+        let monitor = VirtualPadMonitor.shared
+        if monitor.watchers > 0 {
+            let now = CACurrentMediaTime()
+            if now - monitor.lastWrite >= 1.0 / 30 {
+                monitor.lastWrite = now
+                publishVirtualMonitor()
+            }
+        }
+    }
+
+    /// Writes what the virtual controllers show now to the live view. Also
+    /// when a live view appears: a resting poll with no timer would leave it
+    /// drawing what it last saw until the next input.
+    func publishVirtualMonitor() {
+        let monitor = VirtualPadMonitor.shared
+        // Without the motion and the fingers, which the view does not
+        // draw: passed through, they change every poll.
+        let drawn = presetUsesVirtualPad ? virtualLastState.map { state -> VirtualGamepadState in
+            var s = state
+            s.motion = nil
+            s.touches = []
+            return s
+        } : Array(repeating: VirtualGamepadState(), count: VirtualGamepad.maxPlayers)
+        if monitor.states != drawn { monitor.states = drawn }
+        let connected = virtualPads.map { $0 != nil }
+        if monitor.connected != connected { monitor.connected = connected }
     }
 
     /// True for a row with no toggle, repeat, macro, hold or tap count: one
     /// that is simply down while its control is.
     nonisolated static func isPlainPress(_ row: BindingModel) -> Bool {
         row.toggleMode != true && row.turboEnabled != true && (row.macroSteps ?? []).isEmpty
+            && (row.repeatCount ?? 1) <= 1
             && (row.holdOutputs ?? []).isEmpty && (row.doubleTapOutputs ?? []).isEmpty
             && (row.tripleTapOutputs ?? []).isEmpty
     }
@@ -735,6 +1705,112 @@ class MappingEngine: ObservableObject {
     nonisolated static func motionFollowsVirtualStick(_ row: BindingModel) -> Bool {
         row.input.type == .motion && isPlainPress(row)
             && row.outputs.contains { $0.type == .gameController && $0.resolvedControllerControl.isAnalog }
+    }
+
+    /// A row whose Virtual Controller stick or trigger follows its input
+    /// as far as it goes: a plain stick, trigger, knob, tilt, mouse
+    /// movement, touchpad swipe or screen region row. Anything else holds
+    /// the control while it is held, at once or over its Ramp-up.
+    static func rowFollowsVirtualAnalog(_ row: BindingModel) -> Bool {
+        let input = row.input
+        let analog = input.type == .axis || isContinuousMIDI(input) || motionFollowsVirtualStick(row)
+            || mouseFollowsVirtualStick(row) || touchpadFollowsVirtualStick(row) || regionFollowsVirtualStick(row)
+        return analog && isPlainPress(row)
+    }
+
+    /// A screen region, touchpad region or touchpad swipe row that can
+    /// either follow the pointer or finger with its Virtual Controller stick
+    /// or trigger, or push it as a button does (holdsVirtualControl).
+    nonisolated static func virtualFollowChoiceApplies(_ row: BindingModel) -> Bool {
+        var follows = row
+        follows.holdsVirtualControl = nil
+        return regionFollowsVirtualStick(follows) || touchpadFollowsVirtualStick(follows)
+    }
+
+    /// A touchpad swipe row that pushes a virtual stick or trigger as fast
+    /// as the finger moves, as a mouse does: a plain row whose Virtual
+    /// Controller output is a stick or a trigger.
+    nonisolated static func touchpadFollowsVirtualStick(_ row: BindingModel) -> Bool {
+        row.holdsVirtualControl != true && row.input.type == .touchpad && row.input.touchpadAxis != nil && isPlainPress(row)
+            && row.outputs.contains { $0.type == .gameController && $0.resolvedControllerControl.isAnalog }
+    }
+
+    /// A screen region or touchpad zone row that pushes a virtual stick or
+    /// trigger by where the pointer, or a finger, is inside it: the middle
+    /// is rest and an edge is all the way. For aiming with a head pointer
+    /// or eye tracking, or with a thumb resting on the touchpad.
+    nonisolated static func regionFollowsVirtualStick(_ row: BindingModel) -> Bool {
+        row.holdsVirtualControl != true
+            && (row.input.type == .cursorRegion || row.input.type == .touchpadRegion) && isPlainPress(row)
+            && row.outputs.contains { $0.type == .gameController && $0.resolvedControllerControl.isAnalog }
+    }
+
+    /// The deadzone of such a row that sets none: a pointer or a finger
+    /// held about still near the middle leaves the stick at rest.
+    static let regionStickDeadzone: Float = 0.12
+
+    /// Where a point sits in a region, from its middle: -1 to 1 across,
+    /// right positive, and -1 to 1 up and down, up positive (the point's
+    /// y counts down, as the region's does). nil for a region with no area.
+    nonisolated static func regionOffset(_ point: CGPoint, in region: TouchpadRegion) -> SIMD2<Float>? {
+        let halfWidth = (region.maxX - region.minX) / 2, halfHeight = (region.maxY - region.minY) / 2
+        guard halfWidth > 0, halfHeight > 0 else { return nil }
+        let x = (Double(point.x) - (region.minX + halfWidth)) / halfWidth
+        let y = ((region.minY + halfHeight) - Double(point.y)) / halfHeight
+        return SIMD2(Float(max(-1, min(1, x))), Float(max(-1, min(1, y))))
+    }
+
+    /// How far a region pushes one control, signed toward the control's
+    /// own way: the distance from the middle, through the row's deadzone
+    /// (`remap`), split between across and up as the point lies, so the
+    /// stick turns as smoothly as the pointer does. A trigger takes the
+    /// distance alone.
+    nonisolated static func regionStickValue(_ offset: SIMD2<Float>, control: GameControllerControl,
+                                             remap: (Float) -> Float) -> Float {
+        let length = (offset.x * offset.x + offset.y * offset.y).squareRoot()
+        guard length > 0, length.isFinite else { return 0 }
+        let pushed = remap(min(1, length))
+        switch control {
+        case .leftStickRight, .rightStickRight: return offset.x / length * pushed
+        case .leftStickLeft, .rightStickLeft: return -offset.x / length * pushed
+        case .leftStickUp, .rightStickUp: return offset.y / length * pushed
+        case .leftStickDown, .rightStickDown: return -offset.y / length * pushed
+        default: return pushed
+        }
+    }
+
+    /// Where the pointer is in a screen region row's region, or a finger
+    /// in a touchpad zone row's zone, from its middle; nil when it is not
+    /// there.
+    private func regionOffset(_ input: InputEvent) -> SIMD2<Float>? {
+        if input.type == .cursorRegion, let id = input.cursorRegionID {
+            let service = CursorRegionService.shared
+            guard service.isTracking, let region = service.region(with: id), service.regionApplies(region) else { return nil }
+            return Self.regionOffset(service.cursorNormalized, in: region)
+        }
+        if input.type == .touchpadRegion, let id = input.touchpadRegionID,
+           let found = touchService(input.touchpadSurface).fingerPoint(inRegion: id) {
+            return Self.regionOffset(found.point, in: found.region)
+        }
+        return nil
+    }
+
+    /// A mouse or touchpad row whose stick goes by how fast it moves.
+    nonisolated static func swipeFollowsVirtualStick(_ row: BindingModel) -> Bool {
+        mouseFollowsVirtualStick(row) || touchpadFollowsVirtualStick(row)
+    }
+
+    /// How fast a finger crosses the touchpad, in pad widths a second, to
+    /// push a stick all the way: a brisk swipe, not a flick.
+    nonisolated static let touchpadStickFullPerSecond: Float = 1.5
+
+    /// A touchpad's movement this poll, a fraction of the pad's width, in
+    /// the mouse counts the stick goes by: all the way at
+    /// `touchpadStickFullPerSecond`, as a mouse is at
+    /// `mouseStickFullCounts` in a 120th of a second.
+    nonisolated static func touchpadStickCounts(_ delta: Float) -> Float {
+        guard delta.isFinite else { return 0 }
+        return delta * mouseStickFullCounts * 120 / touchpadStickFullPerSecond
     }
 
     /// A mouse movement row that pushes a virtual stick or trigger as fast
@@ -779,6 +1855,35 @@ class MappingEngine: ObservableObject {
         return counts < 0 ? -push : push
     }
 
+    /// The deadzone of a stick, trigger or knob row that sets none. One
+    /// that moves a Virtual Controller stick or trigger as far as it goes
+    /// passes nearly the whole travel, so light throttle and slow aim reach
+    /// the game, which keeps its own deadzone: a quarter cut first lost the
+    /// first quarter of a trigger, and cut each stick axis apart, so slow
+    /// diagonals snapped to straight lines. Anything else waits for a
+    /// quarter push. The row's Options show the same number.
+    static func axisDefaultDeadzone(_ row: BindingModel) -> Float {
+        let input = row.input
+        if regionFollowsVirtualStick(row) { return regionStickDeadzone }
+        // Only a row that sends nothing else: a key or a click beside the
+        // stick would fire on drift at the stick's small cut.
+        guard input.type == .axis || isContinuousMIDI(input), isPlainPress(row), !row.outputs.isEmpty,
+              row.outputs.allSatisfy({ $0.type == .gameController && $0.resolvedControllerControl.isAnalog })
+        else { return 0.25 }
+        return input.type == .axis && InputEvent.isTriggerAxis(input.index) ? virtualTriggerDeadzone : virtualStickDeadzone
+    }
+    /// The cut on a stick or a trigger passed to the Virtual Controller:
+    /// past a resting stick's drift, and nothing more.
+    static let virtualStickDeadzone: Float = 0.06
+    static let virtualTriggerDeadzone: Float = 0.03
+
+    /// A row's deadzone: its own, or the default for what it does.
+    private func axisDeadzone(_ binding: BindingModel?) -> Float {
+        if let set = binding?.deadzone { return set }
+        guard let row = binding else { return defaultAxisThreshold }
+        return Self.axisDefaultDeadzone(row)
+    }
+
     /// The deadzone of a motion row that sets none: small for a row that
     /// moves the pointer or a virtual stick, wider for one that works as a
     /// switch. The row's Motion panel shows the same number.
@@ -818,12 +1923,19 @@ class MappingEngine: ObservableObject {
         }
     }
 
-    /// Adds this poll's movement of a mouse row to the stick it drives,
-    /// once a poll for each row and control.
+    /// Adds this poll's movement of a mouse or touchpad row to the stick
+    /// it drives, once a poll for each row and control.
     private func noteMouseStick(_ row: PollRow, output: OutputAction) {
         let wanted = output.resolvedControllerControl
         guard wanted.isAnalog else { return }
-        var counts = externalMoveCounts(row.input)
+        var counts: Float
+        if row.input.type == .touchpad, let axis = row.input.touchpadAxis {
+            let delta = touchService(row.input.touchpadSurface)
+                .peekDelta(finger: row.input.touchpadFinger ?? row.input.index, axis: axis)
+            counts = Self.touchpadStickCounts(delta)
+        } else {
+            counts = Float(externalMoveCounts(row.input))
+        }
         if row.invertsAxis { counts = -counts }
         switch row.input.axisDirection {
         case .positive: counts = max(0, counts)
@@ -832,14 +1944,14 @@ class MappingEngine: ObservableObject {
         }
         guard counts != 0 else { return }
         let key = row.bindKey + "|" + wanted.rawValue
-        var entry = virtualMouse[key] ?? (wanted, 0, [], 0, 1, -1)
+        var entry = virtualMouse[key] ?? (wanted, 0, [], 0, 1, -1, virtualPlayer(ofOwner: row.bindKey))
         guard entry.stamp != pollCount else { return }
         entry.stamp = pollCount
         entry.control = wanted
         // A row on the negative half pushes its own control: "mouse left"
         // on Right stick left.
-        entry.pending += Float(row.input.axisDirection == nil ? counts : abs(counts)) * output.resolvedControllerMouseSpeed
-        entry.cap = output.resolvedControllerAmount
+        entry.pending += (row.input.axisDirection == nil ? counts : abs(counts)) * output.resolvedControllerMouseSpeed
+        entry.cap = virtualAmount(output)
         virtualMouse[key] = entry
     }
 
@@ -910,9 +2022,7 @@ class MappingEngine: ObservableObject {
                     oneShotKey: oneShotKey,
                     oneShotSteamKey: input.type == .touchpadGesture && input.touchpadSurface != 1 ? serialized + " steam" : nil))
                 if row.outputs.contains(where: { $0.type == .gameController }) {
-                    let analog = input.type == .axis || isContinuousMIDI(input) || motionFollowsVirtualStick(row)
-                        || mouseFollowsVirtualStick(row)
-                    entry.rows[entry.rows.count - 1].virtualFollowsAnalog = analog && isPlainPress(row)
+                    entry.rows[entry.rows.count - 1].virtualFollowsAnalog = Self.rowFollowsVirtualAnalog(row)
                     entry.rows[entry.rows.count - 1].invertsAxis = row.invertAxis == true
                 }
             }
@@ -1151,6 +2261,9 @@ class MappingEngine: ObservableObject {
                 // Running macro, turbo and repeat chains stop with them.
                 engineGeneration &+= 1
                 clearLatches()
+                // As at a suspend: the virtual controllers rest at the pause
+                // itself, not at the next poll.
+                if outputsPaused, presetUsesVirtualPad { flushVirtualPad(blocked: true) }
                 applyBlockingPaused()
                 // Recenter, confine and hide pause with everything else:
                 // they kept pulling the pointer to the middle while Pause
@@ -1339,8 +2452,9 @@ class MappingEngine: ObservableObject {
         }
         forcedReleaseObserver = NotificationCenter.default.addObserver(
             forName: InputSimulator.outputsForcedReleaseNotification, object: nil, queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.squareAfterForcedRelease() }
+        ) { [weak self] note in
+            let reason = note.userInfo?["reason"] as? String
+            MainActor.assumeIsolated { self?.squareAfterForcedRelease(reason: reason) }
         }
     }
 
@@ -1349,7 +2463,7 @@ class MappingEngine: ObservableObject {
     /// again here); the engine's side of a press is cleared the way a pause
     /// edge clears it, and nothing is suspended: MIDI, apps, speech and
     /// lights keep working.
-    private func squareAfterForcedRelease() {
+    private func squareAfterForcedRelease(reason: String?) {
         engineGeneration &+= 1
         driveProcessor.releaseAll()
         MIDIService.shared.releaseAllNotes()
@@ -1357,6 +2471,20 @@ class MappingEngine: ObservableObject {
         MouseMotionPump.shared.setVelocity(x: 0, y: 0)
         MouseMotionPump.shared.setScrollVelocity(x: 0, y: 0)
         clearLatches()
+        // The virtual controllers too: a tap's timed release is dropped by
+        // the generation check and a held Hold action never sees its
+        // release, so those controls stayed held until the preset stopped.
+        // The next poll sends them at rest.
+        if presetUsesVirtualPad {
+            clearVirtualTables()
+            // The watchdog set the controllers at rest on their own queue,
+            // and a poll may have sent a newer state since: the next one
+            // sends each as it is, so a stick held steady through the hang,
+            // or a button pressed during it, is right in the game. Any other
+            // release left the controllers as they were, so the record is
+            // kept and the next poll sends them at rest.
+            if reason == "freeze" { virtualMustResend = true }
+        }
     }
 
     /// Release every synthesized output when the machine sleeps, and refresh
@@ -1397,9 +2525,14 @@ class MappingEngine: ObservableObject {
 
     // MARK: - Override in the editor
 
+    /// A pause asked for by name (Siri, a shortcut, the Pause row) while the
+    /// editor holds a running preset paused: it stays when the editor closes.
+    var pauseAskedWhileEditing = false
+
     /// Set by the host while the preset editor is open.
     var editorOpen = false {
         didSet {
+            if editorOpen, !oldValue { pauseAskedWhileEditing = false }
             if !editorOpen { editorOverride = false; editorDraftHeld = false }
             // The paused rate depends on the editor: re-rate when it opens or
             // closes while outputs stay paused.
@@ -1535,8 +2668,8 @@ class MappingEngine: ObservableObject {
             group.bindings.contains { row in
                 if excludingTouchpad, row.input.type == .touchpad || row.input.type == .touchpadGesture { return false }
                 let lists = [row.outputs] + [row.holdOutputs, row.doubleTapOutputs, row.tripleTapOutputs].compactMap { $0 }
-                    + [row.macroSteps?.map(\.action) ?? []]
-                return lists.contains { $0.contains { pointerOutputTypes.contains($0.type) } }
+                    + [row.macroSteps?.filter(\.presses).flatMap(\.pressedActions) ?? []]
+                return lists.contains { $0.contains { pointerOutputTypes.contains($0.type) } } || macroMovesPointer(row)
             }
         }
     }
@@ -1652,6 +2785,10 @@ class MappingEngine: ObservableObject {
         // Reset toggle latches and deferred tap/hold state so nothing
         // resolves against a press from before.
         clearLatches()
+        // The virtual controllers rest now, not at the next poll: with the
+        // latches cleared, a control still held when the Mac woke before a
+        // poll ran stayed pressed with no row to let it go.
+        if presetUsesVirtualPad { flushVirtualPad(blocked: true) }
         CursorGuardService.shared.setSuspended(true)
         applyBlockingPaused()
         if !debugLeavesVoice { VoicePhraseService.shared.setSuspended(true) }
@@ -1712,6 +2849,9 @@ class MappingEngine: ObservableObject {
         if !debugLeavesVoice { VoicePhraseService.shared.setSuspended(false) }
         applyScrollStyle()
         applyLizardMode()
+        // Motion passed to a virtual controller has no input event of its
+        // own to wake a resting poll.
+        if virtualPassMotion { wakeForVirtualChange() }
         // Only in these apps lifting under a paused preset resumes nothing.
         if isRunning, !outputsPaused { log("Outputs resumed") }
     }
@@ -1898,7 +3038,11 @@ class MappingEngine: ObservableObject {
             .removeDuplicates()
             .dropFirst()
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in self?.applyScrollStyle() }
+            .sink { [weak self] trusted in
+                self?.applyScrollStyle()
+                // The virtual controllers macOS refused without it.
+                if trusted { self?.makeMissingVirtualPads() }
+            }
         // A re-zero (Quick Zero, the re-zero button, Motion Calibration)
         // restarts the tilt estimate, so the pointer's neutral moves with
         // it; keeping the old anchor made the pointer leap.
@@ -1960,6 +3104,37 @@ class MappingEngine: ObservableObject {
         let changedSlots = Set(slotOccupants.compactMap { slot, old in occupants[slot] != old ? slot : nil })
         let previousOccupants = slotOccupants
         slotOccupants = occupants
+        // A pad that came back starts with its triggers off and its own
+        // light, and any change to the list (a pad joining an empty slot
+        // too) repaints every slot and sets the preset's Trigger feel
+        // again: what a game sets next is sent again, not skipped as a
+        // repeat.
+        if !changedSlots.isEmpty || occupants != previousOccupants {
+            virtualGameSent.removeAll()
+            virtualGameLights.removeAll()
+            // A pad that moved to another slot (a gap closed, a pad back in
+            // its own slot) takes the light records with it, as the
+            // controller service moves its own by pad: a held color is let
+            // go, and a game's color put back, on the pad that has it now.
+            // A pad that left takes its records away.
+            func pad(_ token: String?) -> String? { token.map { $0.hasSuffix("|off") ? String($0.dropLast(4)) : $0 } }
+            var slotOfPad: [String: Int] = [:]
+            for (slot, token) in occupants { if let p = pad(token) { slotOfPad[p] = slot } }
+            func moved(_ slot: Int) -> Int? {
+                guard let before = previousOccupants[slot] else { return slot }
+                return pad(before).flatMap { slotOfPad[$0] }
+            }
+            heldLights = heldLights.map { ($0.owner, $0.slots.compactMap(moved), $0.color) }
+            virtualGameLitSlots = Set(virtualGameLitSlots.compactMap(moved))
+            var claims: [Int: Bool] = [:]
+            for (slot, kept) in lightRowOverGame { if let now = moved(slot) { claims[now] = kept } }
+            // A kept or rainbow row still holds its pad.
+            lightRowOverGame = claims.filter { $0.value }
+        }
+        // A game sends its color once: shown again on each player's pads
+        // after a refresh's repaints (at once, 0.5 and 1.5 s), which come
+        // with every list change, the same pads refreshed included.
+        reshowGameLightsLater(after: 1.8)
         guard !changedSlots.isEmpty else {
             // A pad arriving in a slot that was empty changes no slot that
             // held one, but a group pinned to it by name is still on its
@@ -2063,6 +3238,10 @@ class MappingEngine: ObservableObject {
                     }
                 }
             }
+            // Its virtual controls too: with the row's state wiped no
+            // release comes, and a trigger or button held when the pad left
+            // stayed held until the preset stopped.
+            if presetUsesVirtualPad { releaseVirtualOwners(where: { $0.hasPrefix(prefix) }) }
             deferredPressStart = deferredPressStart.filter { !$0.key.hasPrefix(prefix) }
             modifierKeyDownMark = modifierKeyDownMark.filter { !$0.key.hasPrefix(prefix) }
             holdFired = holdFired.filter { !$0.hasPrefix(prefix) }
@@ -2290,10 +3469,26 @@ class MappingEngine: ObservableObject {
     }
 
     /// Every output a row can send: its own, held, double and triple tap
-    /// outputs, and its macro's steps.
-    private static func everyOutput(of row: BindingModel) -> [OutputAction] {
+    /// outputs, and what its macro's pressing steps press. A Wait, Move
+    /// pointer or Wait for screen step keeps the action it had and sends
+    /// none of it; a Move pointer step's glide is `macroMovesPointer`.
+    nonisolated static func everyOutput(of row: BindingModel) -> [OutputAction] {
         row.outputs + (row.holdOutputs ?? []) + (row.doubleTapOutputs ?? []) + (row.tripleTapOutputs ?? [])
-            + (row.macroSteps?.map(\.action) ?? [])
+            + (row.macroSteps?.filter(\.presses).flatMap(\.pressedActions) ?? [])
+    }
+
+    /// Whether a row's macro moves the pointer with a Move pointer step.
+    nonisolated static func macroMovesPointer(_ row: BindingModel) -> Bool {
+        row.macroSteps?.contains { $0.eventKind == .moveTo } == true
+    }
+
+    /// Whether a row presses the Virtual Controller: an output, or a macro
+    /// step that presses (a Wait, Move pointer or Wait for screen step keeps
+    /// the control it had and presses nothing).
+    nonisolated static func pressesVirtualController(_ row: BindingModel) -> Bool {
+        let outputs = row.outputs + (row.holdOutputs ?? []) + (row.doubleTapOutputs ?? []) + (row.tripleTapOutputs ?? [])
+        return outputs.contains { $0.type == .gameController }
+            || row.macroSteps?.contains { $0.action.type == .gameController && ($0.eventKind ?? .tap).presses } == true
     }
 
     /// Hands the pause to the taps, with the blocked keys and buttons whose
@@ -2319,9 +3514,9 @@ class MappingEngine: ObservableObject {
                     // fired, as fireOutputs does.
                     let runs = outputs.contains(where: runsWhileHeldBack)
                         || [row.outputs, row.holdOutputs ?? [], row.doubleTapOutputs ?? [], row.tripleTapOutputs ?? []].contains(where: safeKeysPass)
-                        || (row.macroSteps ?? []).contains { safeKeysPass($0.pressedActions) }
+                        || (row.macroSteps ?? []).filter(\.presses).contains { safeKeysPass($0.pressedActions) }
                     let readable = Self.chordIsReadable(row.modifiers)
-                    let pointer = outputs.contains { Self.pointerOutputTypes.contains($0.type) }
+                    let pointer = outputs.contains { Self.pointerOutputTypes.contains($0.type) } || Self.macroMovesPointer(row)
                     if row.blockOriginal == true {
                         switch row.input.type {
                         case .extKey where readable:
@@ -2399,8 +3594,8 @@ class MappingEngine: ObservableObject {
         preset.joysticks.contains { group in
             group.bindings.contains { row in
                 blocksMouseButton(row) && row.input.index == button
-                    // A click in its macro counts too.
-                    && everyOutput(of: row).contains { pointerOutputTypes.contains($0.type) }
+                    // A click or a Move pointer step in its macro counts too.
+                    && (everyOutput(of: row).contains { pointerOutputTypes.contains($0.type) } || macroMovesPointer(row))
             }
         }
     }
@@ -2580,8 +3775,12 @@ class MappingEngine: ObservableObject {
         // times a second for nothing.
         // Motion presets keep it too: the controller re-zero button chosen
         // in Motion Calibration is handled in the same loop.
+        // And a preset that passes a pad's motion and touchpad to its
+        // virtual controller: a DualSense reports no motion until its
+        // sensors are switched on, which this keeps.
         if inputTypes.contains(.touchpad) || inputTypes.contains(.touchpadRegion)
-            || inputTypes.contains(.touchpadGesture) || inputTypes.contains(.motion) {
+            || inputTypes.contains(.touchpadGesture) || inputTypes.contains(.motion)
+            || Self.passesVirtualMotion(preset) {
             controllerService.retainLiveInput("engine")
         } else {
             controllerService.releaseLiveInput("engine")
@@ -2619,7 +3818,7 @@ class MappingEngine: ObservableObject {
         // The voice a Speak row will use is resolved now, off the poll loop.
         if rows.contains(where: { $0.speechEnabled == true }) { FeedbackService.shared.prepareSpeech() }
         isRunning = true
-        startVirtualPad(for: preset)
+        startVirtualPad(for: preset, isReload: isReload)
         // The DualSense stream, on the same main turn the didStart observer
         // used to ask for it.
         updateSupplementWanted()
@@ -2814,10 +4013,12 @@ class MappingEngine: ObservableObject {
         idleReadsPads = inputTypes.contains { !Self.readsNoSlot($0) }
         idlePolling = false
         lastInputChangeAt = CACurrentMediaTime()
-        controllerService.onInputActivity = idleEligible ? { [weak self] in self?.noteInputActivity() } : nil
+        // Only a preset that reads a pad: one on keys or MIDI alone was woken
+        // to the full rate by every press on a controller used in a game.
+        controllerService.onInputActivity = idleEligible && idleReadsPads ? { [weak self] in self?.noteInputActivity() } : nil
         // Raw HID pads, the Steam Controller and wheels: the same wake, sent
         // to main by DirectPadActivity from whichever thread read the report.
-        if idleEligible {
+        if idleEligible && idleReadsPads {
             DirectPadActivity.shared.setWake { [weak self] in self?.noteInputActivity() }
         } else {
             DirectPadActivity.shared.setWake(nil)
@@ -3075,6 +4276,14 @@ class MappingEngine: ObservableObject {
         // A Precision While Held row held as the preset stops, or as it
         // reloads, never sees its release.
         InputSimulator.shared.clearPrecision()
+        // A reload puts the preset's own trigger feel and light back on the
+        // pads; what a game sets afterwards is sent again, not skipped as
+        // a repeat of what it set before.
+        if isReload {
+            virtualGameSent.removeAll()
+            virtualGameLights.removeAll()
+            lightRowOverGame.removeAll()
+        }
         if !isReload, isRunning, !stopLineWritten, let name = activePreset?.shownName { activity(String(localized: "Stopped \u{201C}\(name)\u{201D}")) }
         idlePolling = false
         idleEligible = false
@@ -3118,14 +4327,11 @@ class MappingEngine: ObservableObject {
         // A reload keeps the controller connected, at rest: a game that
         // saw it leave and come back on every edit would drop its player.
         if isReload {
-            virtualHeld.removeAll()
-            virtualAnalog.removeAll()
-            virtualPartial.removeAll()
-            virtualMouse.removeAll()
-            virtualShown = VirtualGamepadState()
-            virtualPad?.send(VirtualGamepadState())
+            clearVirtualTables()
+            virtualShown = Self.restingVirtualStates
+            for pad in virtualPads { pad?.send(VirtualGamepadState()) }
         } else {
-            stopVirtualPad()
+            parkVirtualPad()
             presetUsesVirtualPad = false
         }
         // Clear deferred state so a future start() with a different
@@ -3316,13 +4522,18 @@ class MappingEngine: ObservableObject {
 
     /// Outputs for the log, keys named as they are sent (Command Z for
     /// Undo on every layout).
-    private static func describe(_ outputs: [OutputAction]) -> String {
+    private func describe(_ outputs: [OutputAction]) -> String {
         outputs.isEmpty ? String(localized: "nothing bound") : logNames(outputs).joined(separator: " + ")
     }
 
-    private static func logNames(_ outputs: [OutputAction]) -> [String] {
+    /// Virtual Controller controls named as the running preset's kind
+    /// names them, not the kind of the preset the window shows.
+    private func logNames(_ outputs: [OutputAction]) -> [String] {
         let shown = OutputAction.names(outputs)
-        return zip(outputs, shown).map { o, name in o.type == .key ? name : o.logName }
+        let kind = activePreset?.virtualControllerKind ?? .xbox
+        return zip(outputs, shown).map { o, name in
+            o.type == .key ? name : o.type == .gameController ? o.controllerDisplayName(as: kind) : o.logName
+        }
     }
 
     private func log(_ message: String, joystick: Int? = nil, level known: ActivityLog.Level? = nil) {
@@ -3533,10 +4744,51 @@ class MappingEngine: ObservableObject {
     /// Tests only: starts a preset the way a reload does (no activation
     /// count, stats, Started line or auto-launch), with the poll timer
     /// stopped so the test steps every poll itself.
-    func debugStartQuiet(_ preset: Preset) {
+    func debugStartQuiet(_ preset: Preset, pollHz: Int? = nil) {
         start(with: preset, isReload: true)
         debugStopPollTimer()
+        // A case that feeds movement per poll pins the rate its numbers are
+        // for, whatever the poll rate setting (or Auto by power on battery)
+        // put in.
+        if let pollHz { installedPollHz = pollHz }
     }
+    /// Tests only: the engine's side of a forced release (the freeze
+    /// watchdog, Accessibility revoked).
+    func debugSquareAfterForcedRelease(reason: String = "freeze") { squareAfterForcedRelease(reason: reason) }
+    /// Tests only: Controller 1's left stick tables in words.
+    var debugLeftStickTables: String {
+        let t0 = CACurrentMediaTime()
+        func age(_ t: Double?) -> String { t.map { String(format: "%.2f", t0 - $0) } ?? "-" }
+        let held = [GameControllerControl.leftStickLeft, .leftStickRight].map { c in
+            "\(c.rawValue): held \(virtualHeld[c]?.sorted() ?? []) at \(age(virtualPressedAt[0][c])) ramps \(virtualRamps[c]?.map { "\($0.key) to \($0.value.to)" } ?? []) waiting \(virtualRampsWaiting[c]?.keys.sorted() ?? [])"
+        }
+        return held.joined(separator: "; ")
+    }
+    /// Tests only: no virtual control is held, part way, easing, waiting,
+    /// driven by the mouse or waiting its turn.
+    var debugVirtualTablesEmpty: Bool {
+        virtualHeld.isEmpty && virtualPartial.isEmpty && virtualRamps.isEmpty && virtualRampsWaiting.isEmpty
+            && virtualMouse.isEmpty && virtualEdgeBacklog.isEmpty
+    }
+    /// Tests only: whether, after a forced release for this reason with A
+    /// recorded as shown, the next poll relies on that record (sending the
+    /// controller only if its state differs) rather than sending it anew.
+    func debugShownKeptAfterForcedRelease(reason: String) -> Bool {
+        var held = VirtualGamepadState()
+        held.buttons = [.a]
+        virtualShown[0] = held
+        squareAfterForcedRelease(reason: reason)
+        let kept = virtualShown[0] == held && !virtualMustResend
+        virtualShown = Self.restingVirtualStates
+        virtualMustResend = false
+        return kept
+    }
+    /// Tests only: lets go of one group's virtual controls, as a pad that
+    /// leaves does.
+    func debugReleaseVirtualGroup(_ group: Int) { releaseVirtualOwners(where: { $0.hasPrefix("\(group):") }) }
+    /// Tests only: whether a row waits for its control to come up after a
+    /// preset starts.
+    static func debugWaitsForRelease(_ binding: BindingModel) -> Bool { waitsForRelease(binding) }
     /// Tests only: stops it with no Stopped line.
     func debugStopQuiet() {
         stopLineWritten = true
@@ -3651,8 +4903,18 @@ class MappingEngine: ObservableObject {
             let touchGroups = preset.joysticks.indices.filter { i in
                 preset.joysticks[i].bindings.contains { touchTypes.contains($0.input.type) && $0.input.touchpadSurface != 1 }
             }
-            let touchSlot = touchGroups.lazy.compactMap { resolved[$0] }
-                .first { self.controllerService.controllerDetails[$0]?.hasTouchpad == true && !self.controllerService.isSteamSlot($0) }
+            let touchCapable = { (slot: Int) in
+                self.controllerService.controllerDetails[slot]?.hasTouchpad == true && !self.controllerService.isSteamSlot(slot)
+            }
+            // With no touch rows, a preset that passes the touchpad on to
+            // virtual Controller 1 while other players have controllers
+            // takes it from Controller 1's own pad, not from any Sony pad.
+            let playerOneGroups = preset.joysticks.indices.filter { i in
+                groupPlayers.indices.contains(i) && groupPlayers[i] == 1 && preset.joysticks[i].macInputName == nil
+            }
+            let passOnSlot = virtualPassMotion && groupPlayers.contains { $0 != 1 }
+                ? playerOneGroups.lazy.compactMap { resolved[$0] }.first(where: touchCapable) : nil
+            let touchSlot = touchGroups.lazy.compactMap { resolved[$0] }.first(where: touchCapable) ?? passOnSlot
             let steamSlot = touchGroups.lazy.compactMap { resolved[$0] }.first { self.controllerService.isSteamSlot($0) }
             if controllerService.touchpadSteamSourceSlot != steamSlot {
                 if controllerService.touchpadSteamSourceSlot != nil { TouchpadService.steamRight.touchSourceDisconnected() }
@@ -3966,7 +5228,7 @@ class MappingEngine: ObservableObject {
                             // left the next press only switching it off.
                         } else {
                             if debugEnabled {
-                                log("TOGGLE ON: \(inputKey) -> \(Self.logNames(binding.outputs))", joystick: joystickIndex, level: .info)
+                                log("TOGGLE ON: \(inputKey) -> \(logNames(binding.outputs))", joystick: joystickIndex, level: .info)
                             }
                             // A macro binding with Toggle enabled fires its
                             // chain on the ON transition. The toggle branch
@@ -4006,7 +5268,7 @@ class MappingEngine: ObservableObject {
                             // pressing here too sent it twice (two scroll steps,
                             // text typed twice, Stop after N sending N + 1).
                             toggleStates[bindKey] = true
-                            activity(String(localized: "\(binding.input.displayName) toggled on \u{2192} \(Self.describe(binding.outputs))"), joystick: joystickIndex)
+                            activity(String(localized: "\(binding.input.displayName) toggled on \u{2192} \(describe(binding.outputs))"), joystick: joystickIndex)
                             fireFeedback(for: binding, joystickIndex: joystickIndex)
                         }
                     }
@@ -4050,7 +5312,7 @@ class MappingEngine: ObservableObject {
                     if isActive {
                         if !wasActive {
                             if debugEnabled {
-                                log("TURBO START: \(inputKey) -> \(Self.logNames(binding.outputs))", joystick: joystickIndex, level: .info)
+                                log("TURBO START: \(inputKey) -> \(logNames(binding.outputs))", joystick: joystickIndex, level: .info)
                             }
                             fireFeedback(for: binding, joystickIndex: joystickIndex)
                             // A light bar color follows the physical hold, not
@@ -4088,7 +5350,7 @@ class MappingEngine: ObservableObject {
                     if isActive && !wasActive {
                         if !mouseMoves { StatsService.shared.recordButtonPress(inputKey: inputKey) }
                         if debugEnabled, !mouseMoves {
-                            log("PRESS: \(inputKey) -> \(Self.logNames(binding.outputs))", joystick: joystickIndex, level: .event)
+                            log("PRESS: \(inputKey) -> \(logNames(binding.outputs))", joystick: joystickIndex, level: .event)
                         }
                         // Motion and touchpad rows are continuous; their edges
                         // are not events anyone wants a line for. Nor is a
@@ -4099,9 +5361,9 @@ class MappingEngine: ObservableObject {
                             if let steps = binding.macroSteps, !steps.isEmpty {
                                 what = (steps.count == 1 ? String(localized: "macro, 1 step") : String(localized: "macro, \(steps.count) steps"))
                             } else if binding.holdOutputs != nil || binding.doubleTapOutputs != nil || binding.tripleTapOutputs != nil {
-                                what = String(localized: "tap: \(Self.describe(binding.outputs))")
+                                what = String(localized: "tap: \(describe(binding.outputs))")
                             } else {
-                                what = Self.describe(binding.outputs)
+                                what = describe(binding.outputs)
                             }
                             activity(String(localized: "\(binding.input.displayName) \u{2192} \(what)"), key: bindKey, joystick: joystickIndex)
                         }
@@ -4193,7 +5455,7 @@ class MappingEngine: ObservableObject {
                         }
                         if debugEnabled { log("HOLD: \(inputKey)", joystick: joystickIndex, level: .info) }
                         if !outputsBlocked || pointerOnly {
-                            activity(String(localized: "\(binding.input.displayName) held \u{2192} \(Self.describe(hold))"), joystick: joystickIndex)
+                            activity(String(localized: "\(binding.input.displayName) held \u{2192} \(describe(hold))"), joystick: joystickIndex)
                         }
                         // A discrete action, like the tap: on a stick or
                         // trigger the axis flag sent a hold's MIDI CC or pitch
@@ -4585,7 +5847,7 @@ class MappingEngine: ObservableObject {
             return pollCount <= ((binding?.id).flatMap { keySequenceFiredUntil[$0] } ?? -1)
         case .midi:
             return checkMIDIInput(input, binding: binding,
-                                  threshold: binding?.deadzone ?? defaultAxisThreshold)
+                                  threshold: axisDeadzone(binding))
         default:
             if let s = state {
                 return checkInput(input, state: s, binding: binding)
@@ -4845,7 +6107,7 @@ class MappingEngine: ObservableObject {
     /// scaled so the full 0...1 output range is reached without having to
     /// push the stick to the absolute mechanical limit.
     private func remapMagnitude(_ magnitude: Float, binding: BindingModel?) -> Float {
-        let inner = binding?.deadzone ?? defaultAxisThreshold
+        let inner = axisDeadzone(binding)
         let outer = binding?.outerDeadzone ?? 1.0
         let safeOuter = max(min(outer, 1.0), inner + 0.01)  // never collapse the range
         let m = max(0, min(1, magnitude))
@@ -5115,7 +6377,7 @@ class MappingEngine: ObservableObject {
     }
 
     private func checkInput(_ input: InputEvent, state: ControllerState, binding: BindingModel? = nil) -> Bool {
-        let axisThreshold = binding?.deadzone ?? defaultAxisThreshold
+        let axisThreshold = axisDeadzone(binding)
 
         switch input.type {
         case .button:
@@ -5479,7 +6741,7 @@ class MappingEngine: ObservableObject {
     }
 
     private func bipolarValue(_ v: Float, binding: BindingModel?) -> Float {
-        Self.bipolarValue(v, inner: binding?.deadzone ?? defaultAxisThreshold, outer: binding?.outerDeadzone ?? 1.0)
+        Self.bipolarValue(v, inner: axisDeadzone(binding), outer: binding?.outerDeadzone ?? 1.0)
     }
 
     /// Pitch bend from -1 to 1, centered on 8192: full down is 0, full up
@@ -5855,6 +7117,18 @@ class MappingEngine: ObservableObject {
             || toggleStates.values.contains(true)
             || !macrosInFlight.isEmpty || !deferredPressStart.isEmpty || !holdFired.isEmpty
             || readsRacingWheel
+            // A Ramp-up easing, a stick the mouse drives settling, a Repeat
+            // still pressing, or a change waiting its turn: each needs the
+            // flushes to reach the virtual controller.
+            || !virtualRamps.isEmpty || !virtualMouse.isEmpty || (presetUsesVirtualPad && !repeatsInFlight.isEmpty)
+            || !virtualEdgeBacklog.isEmpty
+            // Motion passed on to a virtual controller changes with no
+            // input event to wake the poll, so it keeps the full rate while
+            // outputs pass (resume wakes it again), and only while a pad
+            // behind an open virtual controller has motion to pass: with
+            // none (an Xbox pad, the pad switched off, no virtual pad made)
+            // the poll rests as it does without pass-through.
+            || (virtualPassMotion && virtualMotionPassed && !outputsBlocked)
         if busy { lastInputChangeAt = now }
         // Raw HID and Steam pads and wheels had no change callback, so they
         // were kept at the full rate for good (a quick tap between two slow
@@ -5885,7 +7159,9 @@ class MappingEngine: ObservableObject {
         let s = controllerService
         let padConnected = !s.connectedControllers.isEmpty || !s.controllerDetails.isEmpty
             || !s.rawHIDGamepadSlots.isEmpty || s.steamControllerSlot != nil || !s.racingWheelSlots.isEmpty
-        return Self.idlePollRate(fullHz: fullHz, padConnected: padConnected, readsPads: idleReadsPads,
+        // Motion pass-through reads the pads too: the resting poll keeps
+        // looking, so a pad with a gyro that connects brings the full rate back.
+        return Self.idlePollRate(fullHz: fullHz, padConnected: padConnected, readsPads: idleReadsPads || virtualPassMotion,
                                  holdEnabled: EmergencyStopService.shared.controllerHoldEnabled,
                                  editorOpen: editorOpen, listenerArmed: Self.editorListenerArmed)
     }
@@ -6038,6 +7314,16 @@ class MappingEngine: ObservableObject {
                 case .mouseButton: StatsService.shared.recordMouseClick()
                 case .midiNote, .midiCC, .midiPitchBend, .midiProgramChange, .midiTransport:
                     StatsService.shared.recordMidiEvent()
+                // A press of a Virtual Controller control. Not a mouse or a
+                // finger on the touchpad driving a stick: each of its reports
+                // arrives as a new press. By owner, as the press path below
+                // tells that row apart: firingRow is the last row polled, and a
+                // macro step, a repeat or a deferred tap fires after the poll.
+                case .gameController where presetUsesVirtualPad
+                    && !(firingRow.map { owner == $0.bindKey && $0.virtualFollowsAnalog
+                            && output.resolvedControllerControl.isAnalog
+                            && ($0.input.type == .extMouse || $0.input.type == .touchpad) } ?? false):
+                    StatsService.shared.recordVirtualControllerPress()
                 default: break
                 }
             }
@@ -6166,6 +7452,10 @@ class MappingEngine: ObservableObject {
                 if press { controllerService.switchAccessProfiles(output.resolvedProfileAction) }
 
             case .gameController:
+                // A preset with no Virtual Controller has no controller to
+                // press: the editor's Play once of another preset's step
+                // left a change no flush would ever take.
+                guard presetUsesVirtualPad else { break }
                 // A plain analog row moves its control every frame it is
                 // active (fireContinuousOutputs); its edge would slam the
                 // control to full. Anything else holds the control while
@@ -6173,25 +7463,82 @@ class MappingEngine: ObservableObject {
                 // a toggle, auto click, hold or macro.
                 let control = output.resolvedControllerControl
                 if press {
-                    if let row = firingRow, owner == row.bindKey, row.virtualFollowsAnalog {
+                    // A button beside it is pressed as any row presses one.
+                    if let row = firingRow, owner == row.bindKey, row.virtualFollowsAnalog, control.isAnalog {
                         // A mouse that reports less often than the poll is a
                         // new press each time: its movement counts here too.
-                        if row.input.type == .extMouse { noteMouseStick(row, output: output) }
+                        if row.input.type == .extMouse || row.input.type == .touchpad { noteMouseStick(row, output: output) }
                         break
                     }
                     // Part of the way: a stick tilted for a walk, a trigger
                     // half pulled.
-                    let amount = output.resolvedControllerAmount
-                    if amount < 1 {
-                        virtualPartial[control, default: [:]][owner] = amount
+                    let amount = virtualAmount(output)
+                    let ramp = virtualRampSeconds(output)
+                    let now = CACurrentMediaTime()
+                    let player = virtualPlayer(ofOwner: owner)
+                    virtualPressedAt[player - 1][control] = now
+                    virtualOwnerPressedAt[control, default: [:]][owner] = now
+                    if ramp > 0 {
+                        // Ramp-up: eased to the amount by the clock
+                        // (flushVirtualPad), as a foot presses a pedal. A
+                        // stick turned the other way goes from where it is,
+                        // through the middle. An easing of the other way
+                        // that was let go is taken over; one still held
+                        // waits, and takes the stick back when this lets go.
+                        var from = virtualRamps[control]?[owner]
+                        if from == nil, control.opposite != control {
+                            let shown = Self.shownValue(control, in: virtualRowState[player - 1])
+                            if shown < 0 { from = VirtualRamp(from: shown, to: shown, start: now, perSecond: 0) }
+                            for (other, otherRamp) in virtualRamps[control.opposite] ?? [:]
+                            where virtualPlayer(ofOwner: other) == player {
+                                virtualRamps[control.opposite]?[other] = nil
+                                if otherRamp.to != 0 { virtualRampsWaiting[control.opposite, default: [:]][other] = otherRamp }
+                            }
+                            if virtualRamps[control.opposite]?.isEmpty == true { virtualRamps[control.opposite] = nil }
+                        }
+                        // Pressed again while it waited behind the other
+                        // way (a macro's next pass): this press stands in
+                        // for that entry, or its release brought it back.
+                        if virtualRampsWaiting[control]?.removeValue(forKey: owner) != nil,
+                           virtualRampsWaiting[control]?.isEmpty == true { virtualRampsWaiting[control] = nil }
+                        virtualRamps[control, default: [:]][owner] = Self.ramped(
+                            from, press: true, amount: amount, seconds: ramp, now: now)
+                        virtualRampPressedAt[owner] = now
+                        wakeForVirtualChange()
                     } else {
-                        virtualHeld[control, default: []].insert(owner)
+                        setVirtualHold(control, owner: owner, amount: amount)
                     }
                 } else {
-                    virtualHeld[control]?.remove(owner)
-                    if virtualPartial[control]?.removeValue(forKey: owner) != nil, virtualPartial[control]?.isEmpty == true {
-                        virtualPartial[control] = nil
+                    // Ramp-up: back to rest at the same pace, or, with a
+                    // row of the other way still held, that row takes the
+                    // stick back from here.
+                    if let ramp = virtualRamps[control]?[owner] {
+                        let now = CACurrentMediaTime()
+                        let player = virtualPlayer(ofOwner: owner)
+                        let current = ramp.value(at: now)
+                        virtualRampPressedAt[owner] = nil
+                        if !rampHeld(control, player: player, except: owner), rampsWait(around: control, player: player) {
+                            virtualRamps[control]?[owner] = nil
+                            if virtualRamps[control]?.isEmpty == true { virtualRamps[control] = nil }
+                            restoreWaitingRamps(around: control, player: player, current: current, now: now)
+                        } else {
+                            virtualRamps[control]?[owner] = VirtualRamp(from: current, to: 0, start: now,
+                                                                        perSecond: ramp.perSecond)
+                        }
+                    } else if virtualRampsWaiting[control]?.removeValue(forKey: owner) != nil {
+                        virtualRampPressedAt[owner] = nil
+                        if virtualRampsWaiting[control]?.isEmpty == true { virtualRampsWaiting[control] = nil }
                     }
+                    // The control's time goes back to the latest row still
+                    // holding it on this controller.
+                    if virtualOwnerPressedAt[control]?.removeValue(forKey: owner) != nil {
+                        let player = virtualPlayer(ofOwner: owner)
+                        if let latest = virtualOwnerPressedAt[control]?.filter({ virtualPlayer(ofOwner: $0.key) == player }).values.max() {
+                            virtualPressedAt[player - 1][control] = latest
+                        }
+                        if virtualOwnerPressedAt[control]?.isEmpty == true { virtualOwnerPressedAt[control] = nil }
+                    }
+                    setVirtualHold(control, owner: owner, amount: nil)
                 }
 
             case .midiNote:
@@ -6311,17 +7658,38 @@ class MappingEngine: ObservableObject {
             return
         }
         let color = output.resolvedLightColor
+        // Over a game's color: a held color gives it back when let go, a
+        // kept color or a rainbow keeps the light until the game picks
+        // another color.
+        for slot in slots where mode != .rainbowToggle && gameColor(forSlot: slot) != nil {
+            if mode == .whileHeld { if lightRowOverGame[slot] != true { lightRowOverGame[slot] = false } }
+            else { lightRowOverGame[slot] = true }
+        }
         switch mode {
         case .whileHeld:
             heldLights.removeAll { $0.owner == owner }
             heldLights.append((owner, slots, color))
-            for slot in slots { controllerService.showOutputLight(slot: slot, color: color) }
+            for slot in slots { controllerService.showHeldLight(slot: slot, color: color) }
         case .set:
             // The newest color wins on the light; a held one still down
             // gives way to it and comes back to this color when let go.
             for slot in slots { controllerService.setOutputLight(slot: slot, color: color) }
         case .rainbowToggle:
-            for slot in slots { controllerService.toggleOutputRainbow(slot: slot) }
+            for slot in slots {
+                let on = controllerService.toggleOutputRainbow(slot: slot)
+                guard let game = gameColor(forSlot: slot) else { continue }
+                if on {
+                    lightRowOverGame[slot] = true
+                } else if heldLights.contains(where: { $0.slots.contains(slot) }) {
+                    // A held row still down has its color back on top, and
+                    // gives the game's color back when let go.
+                    lightRowOverGame[slot] = false
+                } else {
+                    // Switched off over a game's color: the game's comes back.
+                    lightRowOverGame[slot] = nil
+                    showGameLight(game, slot: slot)
+                }
+            }
         }
     }
 
@@ -6331,7 +7699,12 @@ class MappingEngine: ObservableObject {
         let entry = heldLights.remove(at: i)
         for slot in entry.slots {
             if let under = heldLights.last(where: { $0.slots.contains(slot) }) {
-                controllerService.showOutputLight(slot: slot, color: under.color)
+                controllerService.showHeldLight(slot: slot, color: under.color)
+            } else if lightRowOverGame[slot] != true, let game = gameColor(forSlot: slot) {
+                // Only held colors were over the game's (or it arrived
+                // during the hold): its color comes back.
+                lightRowOverGame[slot] = nil
+                showGameLight(game, slot: slot)
             } else {
                 controllerService.restoreOutputLight(slot: slot)
             }
@@ -6585,16 +7958,22 @@ class MappingEngine: ObservableObject {
     /// The editor's Play once began the screen watches for a Wait for
     /// screen step; the chain's end hop balances them.
     private var editorPlayTracksScreen = false
+    /// The virtual controller the editor's Play once presses.
+    private var editorPlayPlayer = 1
+    /// The controller of each of the last few Play once chains, by chain.
+    private var editorChainPlayers: [Int: Int] = [:]
 
     /// `scrollMultiplier` is the edited preset's Scroll speed, so a Scroll
     /// step plays at the speed the preset will run with; nil keeps the
     /// poll cache (the last running preset's speed).
     /// False when nothing started: the Mac locked or slept during the count.
     @discardableResult
-    func playMacroFromEditor(_ steps: [MacroStep], speed: Double, jitterPercent: Int, scrollMultiplier: Double? = nil) -> Bool {
+    func playMacroFromEditor(_ steps: [MacroStep], speed: Double, jitterPercent: Int, scrollMultiplier: Double? = nil,
+                             virtualPlayer: Int = 1) -> Bool {
         guard !steps.isEmpty, !macrosInFlight.contains(Self.editorPlayKey),
               suspendReasons.subtracting([Self.unlistedAppReason]).isEmpty else { return false }
         macrosInFlight.insert(Self.editorPlayKey)
+        editorPlayPlayer = max(1, min(VirtualGamepad.maxPlayers, virtualPlayer))
         editorPlaybackWasCut = false
         macroCancelRequests.remove(Self.editorPlayKey)
         // The same clamp pointerGain applies to the running preset's value.
@@ -6612,8 +7991,34 @@ class MappingEngine: ObservableObject {
             ScreenTextService.shared.beginTracking()
             editorPlayTracksScreen = true
         }
+        if steps.contains(where: { $0.action.type == .gameController && ($0.eventKind ?? .tap).presses }) {
+            switch editorPlayPadReach(player: editorPlayPlayer) {
+            case .reaches: break
+            case .noRunningPreset:
+                activity(String(localized: "Play once: its Virtual Controller steps press nothing, as no running preset has that controller"))
+            case .notMade:
+                activity(String(localized: "Play once: its Virtual Controller steps press nothing, as macOS has not made the running preset's virtual controller, which needs Accessibility"))
+            }
+        }
         executeMacro(steps, joystickIndex: 0, bindKey: Self.editorPlayKey, speed: speed, jitterPercent: jitterPercent)
+        editorChainPlayers[macroChainCounter] = editorPlayPlayer
+        if editorChainPlayers.count > 8, let oldest = editorChainPlayers.keys.min() { editorChainPlayers[oldest] = nil }
         return true
+    }
+
+    enum EditorPadReach { case reaches, noRunningPreset, notMade }
+
+    /// Whether the editor's Play once of a step on this controller reaches
+    /// a virtual controller: only the running preset's are open, and macOS
+    /// may have refused to make one (Accessibility off).
+    func editorPlayPadReach(player: Int) -> EditorPadReach {
+        let p = max(1, min(VirtualGamepad.maxPlayers, player))
+        guard presetUsesVirtualPad else { return .noRunningPreset }
+        #if DEBUG
+        if debugVirtualSink != nil { return .reaches }
+        #endif
+        if virtualPads[p - 1] != nil { return .reaches }
+        return virtualPlayersNeeded.contains(p) ? .notMade : .noRunningPreset
     }
 
     /// Stops the editor's Play once chain, as a second click does.
@@ -6773,7 +8178,7 @@ class MappingEngine: ObservableObject {
                     // and the step has no press/hold phase of its own.
                     // A step can be a shortcut (its modifiers with its key);
                     // everything it presses goes down and up together.
-                    let actions = step.pressedActions
+                    let actions = Self.rampsAtSpeed(step.pressedActions, speed: speed)
                     if kind == .up {
                         // Released by whichever Down step pressed it. A
                         // release of one action lets go of every held copy,
@@ -6946,8 +8351,13 @@ class MappingEngine: ObservableObject {
         let lights = outputs.filter { $0.type == .lightBar }
         let pulse = Self.turboPulseOutputs(outputs)
         func endRun(lightOff: Bool = true) {
-            if repeatsInFlight[bindKey] == run { repeatsInFlight.removeValue(forKey: bindKey) }
-            if lightOff, !lights.isEmpty { fireOutputs(lights, press: false, owner: owner) }
+            // Not when a newer run holds the row (started after a pause or an
+            // app switch cleared this one's entry): the light is that run's.
+            let current = repeatsInFlight[bindKey]
+            if current == run { repeatsInFlight.removeValue(forKey: bindKey) }
+            if lightOff, !lights.isEmpty, current == nil || current == run {
+                fireOutputs(lights, press: false, owner: owner)
+            }
         }
         // The run's own entry too: a controller that disconnects drops its
         // groups' entries, and a run with 100 presses 500 ms apart kept
@@ -7021,7 +8431,7 @@ class MappingEngine: ObservableObject {
                     // Full speed past the deadzone: the stick's side still
                     // counts. Not for a latched row with the stick at rest
                     // (below the release point checkInput uses).
-                    side = Self.bothWaysSide(axisValue, direction: nil, restBelow: (binding?.deadzone ?? defaultAxisThreshold) * 0.9)
+                    side = Self.bothWaysSide(axisValue, direction: nil, restBelow: axisDeadzone(binding) * 0.9)
                 } else if input.type == .touchpad,
                           let tpAxis = input.touchpadAxis {
                     let finger = input.touchpadFinger ?? input.index
@@ -7243,7 +8653,7 @@ class MappingEngine: ObservableObject {
                         magnitude = abs(curve.apply(magnitude))
                     }
                 } else if input.type == .axis, input.axisDirection == nil, let axisValue = axisReading(state, input, binding) {
-                    side = Self.bothWaysSide(axisValue, direction: nil, restBelow: (binding?.deadzone ?? defaultAxisThreshold) * 0.9)
+                    side = Self.bothWaysSide(axisValue, direction: nil, restBelow: axisDeadzone(binding) * 0.9)
                 }
                 // MIDI dial: scroll speed proportional to how far off
                 // center the knob sits, same shaping as the mouse path.
@@ -7288,7 +8698,7 @@ class MappingEngine: ObservableObject {
                 // A stick or a knob pushes the control as far as it is
                 // pushed itself. A button row's press is held by
                 // fireOutputs and has nothing to follow here.
-                guard firingRow?.virtualFollowsAnalog == true else { continue }
+                guard firingRow?.virtualFollowsAnalog == true, output.resolvedControllerControl.isAnalog else { continue }
                 var magnitude: Float = 0
                 var side: Float = 1
                 if input.type == .axis, var v = axisReading(state, input, binding, smoothed: true) {
@@ -7303,11 +8713,24 @@ class MappingEngine: ObservableObject {
                     case .negative: if v > 0 { v = 0 }
                     case .none: break
                     }
-                    side = v < 0 ? -1 : 1
+                    // A row with a direction pushes its own control; only
+                    // a both-ways row picks the side from the sign.
+                    side = Self.bothWaysSide(v, direction: input.axisDirection)
                     magnitude = remapMagnitude(min(abs(v), 1), binding: binding)
-                } else if input.type == .extMouse, let row = firingRow {
-                    // The mouse: the stick goes as far as the mouse is
-                    // moving fast, and eases there (flushVirtualPad).
+                } else if input.type == .cursorRegion || input.type == .touchpadRegion {
+                    // Where the pointer or the finger is in the region: the
+                    // middle is rest, an edge all the way.
+                    guard let offset = regionOffset(input) else { continue }
+                    var v = Self.regionStickValue(offset, control: output.resolvedControllerControl) {
+                        self.remapMagnitude($0, binding: binding)
+                    }
+                    if binding?.invertAxis == true { v = -v }
+                    side = v < 0 ? -1 : 1
+                    magnitude = abs(v)
+                } else if input.type == .extMouse || input.type == .touchpad, let row = firingRow {
+                    // The mouse or a finger on the touchpad: the stick goes
+                    // as far as it is moving fast, and eases there
+                    // (flushVirtualPad).
                     noteMouseStick(row, output: output)
                     continue
                 } else if input.type == .motion, let channel = input.motionChannel, let raw = state.motion[channel],
@@ -7321,18 +8744,22 @@ class MappingEngine: ObservableObject {
                     case .negative: if v > 0 { v = 0 }
                     case .none: break
                     }
-                    side = v < 0 ? -1 : 1
+                    side = Self.bothWaysSide(v, direction: input.axisDirection)
                     let deadzone = binding?.deadzone ?? Float(binding.map(Self.motionDefaultDeadzone) ?? Self.motionSwitchDeadzone)
                     magnitude = Self.motionStickAmount(v, channel: channel, deadzone: deadzone)
                 } else {
                     continue
                 }
-                if let curve = binding?.sensitivityCurve { magnitude = abs(curve.apply(magnitude)) }
+                // Not on a Switch Pro's ZL or ZR, which is on or off: a curve
+                // kept from another kind would only move where it presses.
+                if let curve = binding?.sensitivityCurve, !onOffTrigger(output.resolvedControllerControl) {
+                    magnitude = abs(curve.apply(magnitude))
+                }
                 // The output's amount is the most the row pushes it.
-                magnitude *= output.resolvedControllerAmount
+                magnitude *= virtualAmount(output)
                 let wanted = output.resolvedControllerControl
                 let control = side < 0 ? wanted.opposite : wanted
-                virtualAnalog[control] = max(virtualAnalog[control] ?? 0, magnitude)
+                pushVirtual(control, magnitude, player: virtualPlayer(ofGroup: pollingJoystickIndex))
 
             case .absoluteVolume:
                 // Fader semantics: the system volume tracks the input's

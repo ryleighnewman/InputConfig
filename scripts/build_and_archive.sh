@@ -1,15 +1,15 @@
 #!/bin/bash
 # Build InputConfig with its Steam Controller helper.
-# Usage: ./build_and_archive.sh [debug|release|archive|install]
+# Usage: scripts/build_and_archive.sh [debug|release|archive|install]
 
 set -e
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 
 MODE="${1:-debug}"
-STEAM_HELPER_SRC="SteamControllerHelper/main.swift"
+STEAM_HELPER_SRC="InputConfig/SteamControllerHelper/main.swift"
 # The commands file is shared with the app, so the helper compiles it too.
 STEAM_HELPER_SHARED="InputConfig/Services/Devices/SteamController2015Commands.swift"
-STEAM_HELPER_ENTITLEMENTS="SteamControllerHelper/SteamControllerHelper.entitlements"
+STEAM_HELPER_ENTITLEMENTS="InputConfig/SteamControllerHelper/SteamControllerHelper.entitlements"
 
 # Rebuild the helper, universal (Apple silicon and Intel), when its source is
 # newer than the binary or the binary is not universal.
@@ -30,7 +30,7 @@ build_helper_if_needed() {
         rm -f "$out.arm64" "$out.x86_64"
     fi
 }
-build_helper_if_needed "$STEAM_HELPER_SRC" "$STEAM_HELPER_SHARED" "SteamControllerHelper/SteamControllerHelper" "SteamControllerHelper"
+build_helper_if_needed "$STEAM_HELPER_SRC" "$STEAM_HELPER_SHARED" "InputConfig/SteamControllerHelper/SteamControllerHelper" "SteamControllerHelper"
 
 # Signing is Xcode's: the project's Sign Helpers phase signs the helper with
 # the identity the build uses, and nothing here re-signs after Xcode seals it.

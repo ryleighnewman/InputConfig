@@ -8,10 +8,33 @@ struct BindingRowView: View {
     @ObservedObject private var keyboardLayout = KeyboardLayoutService.shared
     /// The preset's controller family, set by the editor; names the face buttons.
     @Environment(\.presetButtonFamily) var presetButtonFamily
+    /// The kind of virtual controller the preset being edited sends, which
+    /// names every Virtual Controller control in this row.
+    @Environment(\.presetVirtualControllerKind) var presetControllerKind
+
+    /// Names Virtual Controller controls for this row's preset from here
+    /// on. Called as the row is built and before it writes any words, since
+    /// the page behind the editor names them for the saved preset.
+    func nameControlsForPreset() {
+        GameControllerControl.shownKind = presetControllerKind
+    }
     @Environment(\.presetScrollMultiplier) var presetScrollMultiplier
+    @Environment(\.groupVirtualPlayer) var groupVirtualPlayer
     @Environment(\.buttonModelNames) var buttonModelNames
     @Environment(\.deviceButtonNames) var deviceButtonNames
-    @SwiftUI.Binding var binding: BindingModel
+    /// The row's data, read and written through its group. Held in a box,
+    /// not as a `@Binding`: SwiftUI counts a binding made from a pair of
+    /// closures, as the group's are, as changed on every update, so with
+    /// one here this body ran again for any change in the environment
+    /// around it, though the row had not changed (7 to 15 times per row
+    /// while the editor opened). The row is drawn again when its group
+    /// hands it a new value (EquatableBindingRow compares the row's data)
+    /// or when one of its own states changes.
+    let source: UntrackedBinding<BindingModel>
+    var binding: BindingModel {
+        get { source.binding.wrappedValue }
+        nonmutating set { source.binding.wrappedValue = newValue }
+    }
     let onScan: () -> Void
     /// Scan for the chord's second control (any input on any device).
     /// Scans a chord control. The slot index replaces that held control;
@@ -181,22 +204,93 @@ struct BindingRowView: View {
     @Environment(\.appTextScale) var textScale
     /// Column widths grow with Text Size, so the labels in them do not
     /// clip at Extra Large and Huge.
-    var scanColWidth: CGFloat { 54 * max(1, textScale) }
+    var scanColWidth: CGFloat { Self.scanColWidth(scale: textScale) }
+    /// The Scan column at a Text Size, in the app's language: the row and
+    /// the group's column brackets and the Options divider all use it.
+    static func scanColWidth(scale: CGFloat) -> CGFloat { (54 + scanExtra * languageShare(scale: scale)) * max(1, scale) }
+    /// The Scan button's width for "Scan" in the app's language, at the
+    /// compact button's font (callout, medium) and padding (10 a side).
+    /// 54 points held only the short words: German "Scannen" and Finnish
+    /// "Skannaa" were cut to "Sca…" and "Ska…".
+    static let scanLabelWidth: CGFloat = {
+        let size = NSFont.preferredFont(forTextStyle: .callout).pointSize
+        let font = NSFont.systemFont(ofSize: size, weight: .medium)
+        let label = String(localized: "Scan") as NSString
+        return ceil(label.size(withAttributes: [.font: font]).width) + 2 * 10 + 4
+    }()
     /// Wider than before (was 78) so the full input-type names like
     /// "Keyboard Key", "Cursor Region", "Stick Region" actually show
     /// in the picker label instead of getting truncated to "Keyboa…"
     /// which made the picker look locked.
-    var typeColWidth: CGFloat { 116 * max(1, textScale) }
+    var typeColWidth: CGFloat { Self.typeColWidth(scale: textScale) }
+    static func typeColWidth(scale: CGFloat) -> CGFloat { (116 + typeExtra * languageShare(scale: scale)) * max(1, scale) }
     var indexColWidth: CGFloat { 124 * max(1, textScale) }
     /// Wider than before (was 58) because for extKey / extMouse this
     /// column hosts the device picker, and device names like
     /// "Built-in Keyboard" overflowed and visually collided with the
     /// next column's keyboard icon.
-    var dirColWidth: CGFloat { 130 * max(1, textScale) }
+    var dirColWidth: CGFloat { Self.dirColWidth(scale: textScale) }
+    /// At least as wide as "Any keyboard" and "Any mouse" in the app's
+    /// language and the menu's room around it (about 22 points): Finnish
+    /// "Mikä tahansa näppäimistö" was cut to "Mikä tahansa näp…". The rarer
+    /// "Any keypad" is left out, as the outputs' long names are: it is the
+    /// longest of the three in many languages and would widen every row.
+    static func dirColWidth(scale: CGFloat) -> CGFloat { (130 + dirExtra * languageShare(scale: scale)) * max(1, scale) }
+    static let anyDeviceLabelWidth: CGFloat =
+        widestLabel([ExternalInputDeviceService.Kind.keyboard, .mouse].map(\.anyDevice))
     let arrowWidth: CGFloat = 24
     /// Wide enough for "Mission Control" and "Speak Selection" next to their
     /// icon without truncating to "Mission Cont…".
-    var outTypeColWidth: CGFloat { 156 * max(1, textScale) }
+    var outTypeColWidth: CGFloat { Self.outTypeColWidth(scale: textScale) }
+    static func outTypeColWidth(scale: CGFloat) -> CGFloat { (156 + outTypeExtra * languageShare(scale: scale)) * max(1, scale) }
+    /// How much wider each column is in the app's language than in English,
+    /// at the default Text Size.
+    static let scanExtra: CGFloat = max(0, scanLabelWidth - 54)
+    static let typeExtra: CGFloat = max(0, typeLabelWidth + 22 - 116)
+    static let dirExtra: CGFloat = max(0, anyDeviceLabelWidth + 22 - 130)
+    static let outTypeExtra: CGFloat = max(0, outTypeLabelWidth + 43 - 156)
+    /// The share of that extra the columns take, 0 to 1: all of it where the
+    /// screen has room for the wider editor, less on a smaller screen, none
+    /// where the English editor already fills the screen. The rows then
+    /// never need more than the editor sheet can be: a label cut short is
+    /// the lesser harm next to rows running past the sheet's edges.
+    static func languageShare(scale: CGFloat) -> CGFloat {
+        let s = max(1, scale)
+        let extra = (scanExtra + typeExtra + dirExtra + outTypeExtra) * s
+        guard extra > 0 else { return 1 }
+        let room = editorSheetWidthCap - (1240 + englishColumns * (s - 1))
+        return min(1, max(0, room / extra))
+    }
+    /// The English widths of the columns that grow with Text Size: number,
+    /// Scan, input type, index, device, output type.
+    static let englishColumns: CGFloat = 40 + 54 + 116 + 124 + 130 + 156
+    /// The widest the editor sheet can be: the screen, less a margin. Read
+    /// from the screen at most twice a second: every row asks for it.
+    static var editorSheetWidthCap: CGFloat {
+        let now = CACurrentMediaTime()
+        if now - sheetCapReadAt > 0.5 {
+            sheetCapReadAt = now
+            sheetCap = max(900, (NSScreen.main?.visibleFrame.width ?? 1440) - 40)
+        }
+        return sheetCap
+    }
+    private static var sheetCap: CGFloat = 1400
+    private static var sheetCapReadAt: CFTimeInterval = 0
+    /// The type columns hold their longest type name in the app's language,
+    /// plus the room the menu takes around it (about 22 points beside an
+    /// input type: arrows and insets; about 43 beside an output type, which
+    /// also has its icon). A fixed width held English only ("Клавиша
+    /// клавиатуры" was cut to "Клавиша клав…", "Виртуальный контроллер" to
+    /// "Виртуальный кон…"). The outputs' three long names (system volume,
+    /// MIDI CC, MIDI program change) are left out, as in English: they would
+    /// widen every row for one row's sake.
+    static let typeLabelWidth: CGFloat = widestLabel(InputType.allCases.map(\.displayName))
+    static let outTypeLabelWidth: CGFloat = widestLabel(OutputType.allCases
+        .filter { ![.absoluteVolume, .midiCC, .midiProgramChange].contains($0) }.map(\.displayName))
+    private static func widestLabel(_ labels: [String]) -> CGFloat {
+        let font = NSFont.systemFont(ofSize: NSFont.preferredFont(forTextStyle: .callout).pointSize)
+        return ceil(labels.map { ($0 as NSString).size(withAttributes: [.font: font]).width }.max() ?? 0)
+    }
     /// The one horizontal gap used everywhere on the primary row: between
     /// the boxes and the arrow, between controls inside a box, and between
     /// an output's icon and its menu. Consistent spacing is what makes the
@@ -224,7 +318,7 @@ struct BindingRowView: View {
     /// The input columns grow with Text Size, so everything placed from
     /// them takes the same scale.
     static func inputBoxWidth(scale: CGFloat) -> CGFloat {
-        (54 + 116 + 124 + 130) * max(1, scale) + 8 * 3 + boxPadH * 2
+        scanColWidth(scale: scale) + typeColWidth(scale: scale) + 124 * max(1, scale) + dirColWidth(scale: scale) + 8 * 3 + boxPadH * 2
     }
     static let arrowSlotWidth: CGFloat = 24 + 8 * 2
     /// The trailing action buttons plus the row's own right padding.
@@ -244,7 +338,12 @@ struct BindingRowView: View {
     /// How much wider the editor gets at this Text Size: the input and
     /// output columns that scale.
     static func extraEditorWidth(scale: CGFloat) -> CGFloat {
-        (40 + 54 + 116 + 124 + 130 + 156) * (max(1, scale) - 1)
+        // Against the English columns the editor's base width was sized for,
+        // so longer labels widen it at the default size too, as far as the
+        // screen has room (languageShare).
+        numberColWidth(scale: scale) + scanColWidth(scale: scale) + typeColWidth(scale: scale)
+            + 124 * max(1, scale) + dirColWidth(scale: scale) + outTypeColWidth(scale: scale)
+            - englishColumns
     }
 
     /// No `.onHover` here on purpose. A row-level hover flag looks cheap, but
@@ -256,6 +355,12 @@ struct BindingRowView: View {
     /// Tooltips are attached unconditionally instead: static structure, so a
     /// scrolling row costs nothing beyond moving.
     var body: some View {
+        #if DEBUG
+        let _ = BodyRuns.note("BindingRowView")
+        let _ = BodyRuns.printChangesIfAsked() ? Self._printChanges() : ()
+        let _ = RowEcho.sawRow(binding)
+        #endif
+        let _ = nameControlsForPreset()
         rowBody
             // One named container per row for VoiceOver ("Row 3, A to
             // Space"), so a row's start and what it maps are heard before
@@ -538,6 +643,14 @@ struct MacroTextPaneView: View {
         .onChange(of: pane.text) { _, _ in edited() }
         .onChange(of: rowState) { _, _ in rowChanged() }
     }
+}
+
+/// A binding kept where SwiftUI does not look for one: it tracks the
+/// bindings it finds among a view's own stored properties, and this is not
+/// one. For a view that is told of changes some other way.
+struct UntrackedBinding<Value> {
+    let binding: SwiftUI.Binding<Value>
+    init(_ binding: SwiftUI.Binding<Value>) { self.binding = binding }
 }
 
 /// What the Text pane is written from: a change to any of it refills a
@@ -977,11 +1090,18 @@ struct DebugToggleOptionsModifier: ViewModifier {
     let displayNumber: Int
     let toggle: () -> Void
     let adjustLive: () -> Void
+    var write: () -> Void = {}
     func body(content: Content) -> some View {
         #if DEBUG
         content.onReceive(DistributedNotificationCenter.default().publisher(
             for: Notification.Name("inputconfig.debug.toggleoptions"))) { note in
             if let n = Int(note.object as? String ?? ""), n == displayNumber { toggle() }
+        }
+        // `post inputconfig.debug.rowwrite <row number>`: that row writes two
+        // of its own settings one after the other, as its controls do.
+        .onReceive(DistributedNotificationCenter.default().publisher(
+            for: Notification.Name("inputconfig.debug.rowwrite"))) { note in
+            if let n = Int(note.object as? String ?? ""), n == displayNumber { write() }
         }
         // `post inputconfig.debug.adjustlive <row number>` opens that row's
         // Adjust live sheet.
@@ -1262,7 +1382,25 @@ private struct DeviceButtonNamesKey: EnvironmentKey {
 private struct PresetScrollMultiplierKey: EnvironmentKey {
     static let defaultValue: Double? = nil
 }
+/// The kind of virtual controller the preset being edited sends (see
+/// Preset.virtualControllerKind), handed down by the editor.
+private struct PresetVirtualControllerKindKey: EnvironmentKey {
+    static let defaultValue: VirtualGamepadKind = .xbox
+}
+/// Which virtual controller the row's group presses (its Controller
+/// picker), so Play once presses that one.
+private struct GroupVirtualPlayerKey: EnvironmentKey {
+    static let defaultValue = 1
+}
 extension EnvironmentValues {
+    var groupVirtualPlayer: Int {
+        get { self[GroupVirtualPlayerKey.self] }
+        set { self[GroupVirtualPlayerKey.self] = newValue }
+    }
+    var presetVirtualControllerKind: VirtualGamepadKind {
+        get { self[PresetVirtualControllerKindKey.self] }
+        set { self[PresetVirtualControllerKindKey.self] = newValue }
+    }
     var presetButtonFamily: FaceLetters? {
         get { self[PresetButtonFamilyKey.self] }
         set { self[PresetButtonFamilyKey.self] = newValue }

@@ -30,7 +30,9 @@ private func startedDialog(_ p: Preset, engine: MappingEngine) -> IntentDialog {
     // Only for a preset that sends keys or clicks: a MIDI or light bar
     // preset needs no Accessibility.
     if p.needsAccessibility, !AXIsProcessTrusted() {
-        return "Started \(p.shownName), but InputConfig does not have Accessibility, so its keys and clicks do not reach other apps yet."
+        return p.needsAccessibilityOnlyForVirtualController
+            ? "Started \(p.shownName), but InputConfig is not allowed in \(AccessibilityPermissionService.logPaneName), so macOS does not make its virtual controller yet."
+            : "Started \(p.shownName), but InputConfig is not allowed in \(AccessibilityPermissionService.logPaneName), so its keys and clicks do not reach other apps yet."
     }
     if !PresetStore.pointerRestrictions(for: p).isEmpty {
         return "Started \(p.shownName). It holds the pointer while it runs; an emergency stop lets go of it."
@@ -257,6 +259,9 @@ private func setOutputsPaused(_ paused: Bool?) throws -> some IntentResult & Pro
     let (_, engine) = try liveApp()
     guard engine.isRunning else { return .result(dialog: "No preset is running.") }
     let want = paused ?? !engine.outputsPaused
+    // Asked while the editor holds the preset paused: the answer below is
+    // kept when the editor closes, not undone by its own restore.
+    if engine.editorOpen { engine.pauseAskedWhileEditing = want }
     if engine.outputsPaused != want {
         engine.outputsPaused = want
         ActivityLog.shared.info("Shortcuts", want ? "Outputs paused: asked by Siri or a shortcut" : "Outputs resumed: asked by Siri or a shortcut")

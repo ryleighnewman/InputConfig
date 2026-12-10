@@ -1583,8 +1583,9 @@ extension VirtualControllerView {
     /// The deadzones this group's rows set on a drawn control, for the
     /// canvas to mark as the deadzone calibration sheet does. Every axis
     /// row in this group that reads the control counts, at the deadzone the
-    /// engine uses for it (the row's own, else the 25% default its Options
-    /// show, as the sheet does); an outer deadzone only when a row sets one
+    /// engine uses for it (the row's own, else the default for what the row
+    /// does, MappingEngine.axisDefaultDeadzone, which its Options and the
+    /// sheet show); an outer deadzone only when a row sets one
     /// below 100%, as the sheet draws its green ring. Each way takes the
     /// first row to react there; a way no row reads takes the opposite
     /// way's. Nil when no row in this group reads the control.
@@ -1612,7 +1613,7 @@ extension VirtualControllerView {
         var inner: [DeadzoneWay: [Float]] = [:], outer: [DeadzoneWay: Float] = [:]
         for row in rows {
             guard let w = ways[row.input.index] else { continue }
-            let dz = row.deadzone ?? 0.25
+            let dz = row.deadzone ?? MappingEngine.axisDefaultDeadzone(row)
             // The way the control physically moves for this row, after invert.
             var hit: [DeadzoneWay] = []
             switch row.input.axisDirection {
@@ -1705,16 +1706,15 @@ extension VirtualControllerView {
     // MARK: - Thresholds
 
     /// Return the deadzone of the first binding that uses this axis half,
-    /// for display as a marker on the trigger widget. Falls back to 0.25.
+    /// for display as a marker on the trigger widget: the row's own, or the
+    /// engine's default for what the row does; 0.25 with no row.
+    /// Where this panel's own rows start on a trigger, the first to react:
+    /// other groups read other devices.
     private func thresholdForAxis(_ index: Int, dir: AxisDirection) -> Float {
-        for joystick in preset.joysticks {
-            for binding in joystick.bindings
-                where binding.input.type == .axis
-                    && binding.input.index == index
-                    && binding.input.axisDirection == dir {
-                return binding.deadzone ?? 0.25
-            }
-        }
-        return 0.25
+        guard slot < preset.joysticks.count else { return 0.25 }
+        let starts = preset.joysticks[slot].bindings
+            .filter { $0.input.type == .axis && $0.input.index == index && $0.input.axisDirection == dir }
+            .map { $0.deadzone ?? MappingEngine.axisDefaultDeadzone($0) }
+        return starts.min() ?? 0.25
     }
 }

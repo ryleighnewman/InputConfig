@@ -416,6 +416,21 @@ final class TouchpadService: @unchecked Sendable {
     private var currentF0: (x: Int, y: Int)?
     private var currentF1: (x: Int, y: Int)?
 
+    /// The two finger slots of the surface now, 0 to 1 across from the
+    /// left and down from the top, nil for a slot with no finger, for the
+    /// Virtual Controller to pass through. Each finger keeps its own slot:
+    /// a game tracks fingers by slot, so the second finger must not move
+    /// into the first slot when the first one lifts.
+    var liveFingers: [SIMD2<Float>?] {
+        // Written under the lock by the input path, read every poll.
+        lock.lock()
+        let fingers = [currentF0, currentF1]
+        lock.unlock()
+        return fingers.map { finger in
+            finger.map { SIMD2(max(0, min(1, Float($0.x) / surfaceWidth)), max(0, min(1, Float($0.y) / surfaceHeight))) }
+        }
+    }
+
 
     /// Last device the calibration sheet was opened against. Stored in
     /// UserDefaults so the picker remembers the user's preference between
@@ -838,6 +853,24 @@ final class TouchpadService: @unchecked Sendable {
             if let finger, r.contains(normalizedX: Double(finger.x) / w, y: Double(finger.y) / h) { return true }
         }
         return false
+    }
+
+    /// Where a finger inside a zone is, as a fraction of the pad, (0, 0) at
+    /// the top left, for a zone that works as a stick; nil with no finger
+    /// in it. The zone is read a little wider, as for a held press.
+    func fingerPoint(inRegion id: UUID) -> (point: CGPoint, region: TouchpadRegion)? {
+        lock.lock(); defer { lock.unlock() }
+        guard let region = regions.first(where: { $0.id == id }),
+              (region.surface == 1) == (surface == 1) else { return nil }
+        let r = region.widened(by: TouchpadRegion.holdMargin)
+        let w = Double(surfaceWidth), h = Double(surfaceHeight)
+        guard w > 0, h > 0 else { return nil }
+        for finger in [currentF0, currentF1] {
+            guard let finger else { continue }
+            let x = Double(finger.x) / w, y = Double(finger.y) / h
+            if r.contains(normalizedX: x, y: y) { return (CGPoint(x: x, y: y), region) }
+        }
+        return nil
     }
 
     /// Combined regions + pressed-set snapshot under a single lock

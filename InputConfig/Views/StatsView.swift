@@ -200,7 +200,7 @@ struct StatsView: View {
                         : "-"),
                     (String(localized: "Connected vs active"),
                         s.totalConnectedTime > 0
-                        ? String(format: "%.1f%%", locale: .current, min(100, s.totalEngineRunningTime / s.totalConnectedTime * 100))
+                        ? DeadzoneCalibrationView.percent(min(1, s.totalEngineRunningTime / s.totalConnectedTime), decimals: 1)
                         : "-")
                 ],
                 topPresets: topPresets),
@@ -568,6 +568,7 @@ struct StatsView: View {
             (String(localized: "MIDI events"),      s.totalMidiEvents,        .purple),
             (String(localized: "Scroll ticks"),     s.totalScrollTicks,       .mint),
             (String(localized: "Macros"),           s.totalMacroExecutions,   .yellow),
+            (String(localized: "Virtual Controller"), s.totalVirtualControllerPresses, .orange),
         ]
         let nonZero = slices.filter { $0.count > 0 }
         if nonZero.isEmpty {
@@ -631,8 +632,8 @@ struct StatsView: View {
     /// not zero, so a used output never reads as 0%.
     private static func share(_ count: Int, of total: Int) -> String {
         let pct = Double(count) / Double(max(1, total)) * 100
-        if count > 0 && pct < 1 { return "<1%" }
-        return "\(Int(pct.rounded()))%"
+        if count > 0 && pct < 1 { return "<" + DeadzoneCalibrationView.percent(0.01) }
+        return DeadzoneCalibrationView.percent((pct.rounded()) / 100)
     }
 
     /// 12.3K, 1.2M in English; the app's language's own short forms.
@@ -759,12 +760,12 @@ private struct PowerSessionCard: View {
                       tint: .secondary, hint: String(localized: "Time since InputConfig began measuring, or since Reset."))
             powerTile(label: "Energy", value: formatEnergy(c.estimatedEnergyJoules), icon: "bolt.fill",
                       tint: .yellow, hint: String(localized: "Coarse estimate: CPU percent times time times a 5 W package."))
-            powerTile(label: "Avg CPU", value: String(format: "%.1f%%", locale: .current, c.averageCpuPercent), icon: "cpu",
+            powerTile(label: "Avg CPU", value: DeadzoneCalibrationView.percent(c.averageCpuPercent / 100, decimals: 1), icon: "cpu",
                       tint: cpuTint(for: c.averageCpuPercent), hint: String(localized: "Running mean since session start."))
-            powerTile(label: "Peak CPU", value: String(format: "%.1f%%", locale: .current, c.peakCpuPercent), icon: "speedometer",
+            powerTile(label: "Peak CPU", value: DeadzoneCalibrationView.percent(c.peakCpuPercent / 100, decimals: 1), icon: "speedometer",
                       tint: cpuTint(for: c.peakCpuPercent), hint: String(localized: "Highest single sample this session."))
             if let pct = p.batteryPercent {
-                powerTile(label: "Battery", value: "\(pct)%", icon: batteryIcon(for: pct),
+                powerTile(label: "Battery", value: DeadzoneCalibrationView.percent(Double(pct) / 100), icon: batteryIcon(for: pct),
                           tint: batteryTint(for: pct),
                           hint: [p.source.map(PowerText.source), p.batteryState.map(PowerText.state)].compactMap { $0 }.joined(separator: ", "))
             } else if let source = p.source {
@@ -773,7 +774,7 @@ private struct PowerSessionCard: View {
             }
             if abs(p.batteryDeltaPercent) >= 0.5 {
                 let delta = -p.batteryDeltaPercent
-                powerTile(label: "This session", value: String(format: "%+.0f%%", locale: .current, delta),
+                powerTile(label: "This session", value: (delta / 100).formatted(.percent.sign(strategy: .always()).precision(.fractionLength(0))),
                           icon: delta < 0 ? "arrow.down.circle" : "arrow.up.circle",
                           tint: delta < 0 ? .orange : .green,
                           hint: String(localized: "Battery change since InputConfig began measuring, or since Reset."))

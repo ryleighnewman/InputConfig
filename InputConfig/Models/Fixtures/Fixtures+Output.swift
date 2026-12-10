@@ -12,7 +12,7 @@ extension HIDFixtureCorpus {
 
     static let output: [HIDFixture] = [
         // DualSense adaptive trigger report: USB 0x02, flag0 0x0C, right block at 11, left at 22
-        // (measured on the Edge 2026-09-17 and 18 with the light writer's framing).
+        // (measured on an Edge with the light writer's framing).
         out("out.dualsense.triggerfeel.usb.firm", "DualSense", .triggerEffect(left: 3, right: 3, bluetooth: false, sequence: 0),
             [.custom("count=48"), .bytesPrefix([0x02, 0x0C]), .custom("reportID=0x02")],
             "InProcessLightWriter.triggerEffectReport; hid-playstation.c dualsense_output_report", "flags 0x0C claims both trigger blocks"),

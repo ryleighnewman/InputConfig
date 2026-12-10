@@ -11,6 +11,8 @@ struct KeySequenceRecorder: View {
     let onSave: ([Int]) -> Void
 
     @ObservedObject private var accessibility = AccessibilityPermissionService.shared
+    /// From macOS 27.3 the permission button shows the steps sheet.
+    @State private var showingAccessibilitySteps = false
     @Environment(\.dismiss) private var dismiss
 
     @State private var steps: [Int] = []
@@ -39,11 +41,22 @@ struct KeySequenceRecorder: View {
                 .fixedSize(horizontal: false, vertical: true)
             if !accessibility.isTrusted {
                 VStack(alignment: .leading, spacing: 8) {
-                    Label("Accessibility is not allowed for InputConfig", systemImage: "exclamationmark.triangle.fill")
+                    Label(AccessibilityPermissionService.usesProtectionOverride
+                  ? String(localized: "InputConfig is not allowed in System Settings")
+                  : String(localized: "Accessibility is not allowed for InputConfig"), systemImage: "exclamationmark.triangle.fill")
                         .foregroundStyle(.orange)
                         .font(.callout.weight(.medium))
-                    Button("Open Accessibility Settings") { accessibility.requestAccess() }
+                    Button(AccessibilityPermissionService.usesProtectionOverride
+                   ? String(localized: "Show Steps")
+                   : String(localized: "Open Accessibility Settings")) {
+                        if AccessibilityPermissionService.usesProtectionOverride {
+                            showingAccessibilitySteps = true
+                        } else {
+                            accessibility.requestAccess()
+                        }
+                    }
                         .buttonStyle(.solidCompact)
+                        .accessibilityStepsSheet(isPresented: $showingAccessibilitySteps)
                 }
                 .padding(12)
                 .background(RoundedRectangle(cornerRadius: 10).fill(Color.orange.opacity(0.08)))
@@ -107,7 +120,11 @@ struct KeySequenceRecorder: View {
     }
 
     private var status: String {
-        if !accessibility.isTrusted { return String(localized: "Keys cannot be seen without Accessibility.") }
+        if !accessibility.isTrusted {
+            return AccessibilityPermissionService.usesProtectionOverride
+                ? String(localized: "Keys cannot be seen until InputConfig is allowed in System Settings.")
+                : String(localized: "Keys cannot be seen without Accessibility.")
+        }
         if finished {
             return steps.count >= InputEvent.maxSequenceSteps
                 ? String(localized: "\(steps.count) of \(InputEvent.maxSequenceSteps), full. Use this sequence, or start over.")

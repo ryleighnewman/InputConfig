@@ -300,10 +300,15 @@ struct PresetEditorView: View {
     var body: some View {
         #if DEBUG
         let _ = BodyRuns.note("PresetEditorView")
+        let _ = BodyRuns.printChangesIfAsked() ? Self._printChanges() : ()
         #endif
+        // Every Virtual Controller control is named for the kind this
+        // preset sends, here and in whatever the rows put into words.
+        let _ = { GameControllerControl.shownKind = preset.virtualControllerKind ?? .xbox }()
         editorBody
             // Every row names the face buttons for the family this preset is for.
             .environment(\.presetButtonFamily, preset.buttonFamily)
+            .environment(\.presetVirtualControllerKind, preset.virtualControllerKind ?? .xbox)
             .environment(\.presetScrollMultiplier, preset.automation.scrollMultiplier)
             .modifier(TutorialSheetOverlay())
             .onReceive(liveEngine.$isRunning.removeDuplicates()) { engineRunning = $0 }
@@ -375,6 +380,80 @@ struct PresetEditorView: View {
                         .font(.callout)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
+
+                        // macOS marks every device an app makes as virtual,
+                        // and a few apps ignore any controller marked so.
+                        Label {
+                            Text("Some apps, such as PS Remote Play, ignore virtual controllers. A fix will come in a future update, once Apple approves the software it needs.")
+                        } icon: {
+                            Image(systemName: "info.circle")
+                        }
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                        // Which controller a game sees. The rows keep their
+                        // controls; only the names and the device change.
+                        HStack(spacing: 8) {
+                            Text("Controller")
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+                            Picker("Controller", selection: SwiftUI.Binding(
+                                get: { preset.virtualControllerKind ?? .xbox },
+                                set: {
+                                    preset.virtualControllerKind = $0 == .xbox ? nil : $0
+                                    // A kind a newer build wrote, kept as written,
+                                    // is replaced by the one picked here, Xbox too.
+                                    preset.extraFields["virtualControllerKind"] = nil
+                                })) {
+                                ForEach(VirtualGamepadKind.allCases) { Text(verbatim: $0.menuName).tag($0) }
+                            }
+                            .labelsHidden()
+                            .pickerStyle(.segmented)
+                            .controlSize(.small)
+                            .fixedSize()
+                            .hoverHelp("The controller a game sees. Each has its buttons and sticks in the same places; the Switch Pro's triggers are on or off, as on the real pad. Choose the one your game or app knows.")
+                            // A game that ignores the first part of a stick:
+                            // the virtual sticks start just past it.
+                            Text("Game deadzone")
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+                                .padding(.leading, 8)
+                            let deadzones = [0, 10, 15, 20, 25, 30]
+                            Picker("Game deadzone", selection: SwiftUI.Binding(
+                                get: { preset.virtualControllerDeadzone ?? 0 },
+                                set: { preset.virtualControllerDeadzone = $0 == 0 ? nil : $0 })) {
+                                ForEach(deadzones, id: \.self) { value in
+                                    (value == 0 ? Text("Off") : Text("\(value)%")).tag(value)
+                                }
+                                let own = preset.virtualControllerDeadzone ?? 0
+                                if !deadzones.contains(own) { Text("\(own)%").tag(own) }
+                            }
+                            .labelsHidden()
+                            .controlSize(.small)
+                            .fixedSize()
+                            .hoverHelp("For a game that ignores the first part of a stick: the virtual sticks start just past this much, so the smallest push still moves the game. Off sends the sticks as they are. It does not stop drift: for that, raise Deadzone in a stick row's Options.")
+                            // A PlayStation controller has a gyro and a
+                            // touchpad a game can read, a Switch Pro a gyro:
+                            // the real pad's, passed on.
+                            let kind = preset.virtualControllerKind ?? .xbox
+                            if kind.passesMotion {
+                                Toggle(isOn: SwiftUI.Binding(
+                                    get: { preset.virtualControllerMotion == true },
+                                    set: { preset.virtualControllerMotion = $0 ? true : nil })) {
+                                    Text(kind.isPlayStation ? String(localized: "Motion and touchpad") : String(localized: "Motion"))
+                                        .font(.callout)
+                                        .foregroundStyle(.secondary)
+                                }
+                                    .toggleStyle(.checkbox)
+                                    .controlSize(.small)
+                                    .padding(.leading, 8)
+                                    .help(kind.isPlayStation
+                                        ? String(localized: "Passes your controller's tilt, turning and touchpad on to the virtual PlayStation controller, for games that aim by tilting or read the touchpad.")
+                                        : String(localized: "Passes your controller's tilt and turning on to the virtual Switch Pro controller, for games that aim by tilting."))
+                            }
+                        }
+                        .padding(.leading, 28)
                     }
 
                     Divider()
@@ -388,6 +467,7 @@ struct PresetEditorView: View {
                     // Missing device after it was plugged in.
                     let _ = serviceEdits
                     let namesVersion = Self.namesVersion(of: fullState) &+ midiDevicesVersion
+                        &+ (preset.virtualControllerKind ?? .xbox).hashValue
                     // The App Action picker's preset list, built once per
                     // pass (it was built again for every group), and one
                     // hash of it for the rows to compare in place of the
@@ -846,6 +926,30 @@ struct PresetEditorView: View {
             }()) { note in
                 enrichRowForCapture((note.object as? String) ?? "")
             }
+            // `post inputconfig.debug.echocheck <tag>`: adds a line to
+            // echocheck.txt saying whether every row and group last drew
+            // itself from the preset as it is now. `groupwrite <name>`
+            // renames the first group through the editor's own binding,
+            // and `editorundo` is the editor's Undo.
+            .onReceive({ () -> NotificationCenter.Publisher in
+                DebugHookRelay.shared.ensure("inputconfig.debug.echocheck")
+                return NotificationCenter.default.publisher(for: Notification.Name("inputconfig.debug.echocheck"))
+            }()) { note in
+                RowEcho.check(preset, tag: (note.object as? String) ?? "")
+            }
+            .onReceive({ () -> NotificationCenter.Publisher in
+                DebugHookRelay.shared.ensure("inputconfig.debug.groupwrite")
+                return NotificationCenter.default.publisher(for: Notification.Name("inputconfig.debug.groupwrite"))
+            }()) { note in
+                guard !preset.joysticks.isEmpty else { return }
+                binding(for: 0).wrappedValue.tag = (note.object as? String) ?? ""
+            }
+            .onReceive({ () -> NotificationCenter.Publisher in
+                DebugHookRelay.shared.ensure("inputconfig.debug.editorundo")
+                return NotificationCenter.default.publisher(for: Notification.Name("inputconfig.debug.editorundo"))
+            }()) { _ in
+                performUndo()
+            }
             #endif
             .alert("Calibrate motion first?",
                    isPresented: $pendingMotionCalibrationOffer) {
@@ -1094,7 +1198,7 @@ struct PresetEditorView: View {
                 case .axis:
                     live.axisRows.append(GameControllerService.LiveAxisRow(
                         id: row.id, index: row.input.index, direction: row.input.axisDirection,
-                        deadzone: row.deadzone ?? 0.25, invert: row.invertAxis == true,
+                        deadzone: row.deadzone ?? MappingEngine.axisDefaultDeadzone(row), invert: row.invertAxis == true,
                         fullTravel: row.fullTravel == true, onlyInRegion: row.onlyInRegion))
                 case .buttonSequence:
                     live.sequences.append(GameControllerService.LiveSequence(
@@ -1834,12 +1938,7 @@ struct PresetEditorView: View {
     /// Whether any row sends a virtual controller, for its line under the
     /// search.
     private var sendsVirtualController: Bool {
-        preset.joysticks.contains { g in
-            g.bindings.contains { b in
-                (b.outputs + (b.holdOutputs ?? []) + (b.doubleTapOutputs ?? []) + (b.tripleTapOutputs ?? [])
-                    + (b.macroSteps?.map(\.action) ?? [])).contains { $0.type == .gameController }
-            }
-        }
+        preset.joysticks.contains { $0.bindings.contains(where: MappingEngine.pressesVirtualController) }
     }
 
     private var sendsMIDI: Bool {
@@ -1896,7 +1995,7 @@ struct PresetEditorView: View {
         } ?? false
         let feel: (left: Int, right: Int) = (preset.triggerFeelLeft ?? 0, preset.triggerFeelRight ?? 0)
         let group = JoystickGroupView(
-            joystick: binding(for: index),
+            source: UntrackedBinding(binding(for: index)),
             joystickIndex: index,
             controllerName: controllerName,
             onAddBinding: { addBinding(to: index) },
@@ -2348,6 +2447,8 @@ struct PresetEditorView: View {
             // initializer silently dropped turbo, macros, deadzone, etc.
             let clone = original.duplicated()
             preset.joysticks[joystickIndex].bindings.insert(clone, at: bindingIndex + 1)
+            // Fields a newer build wrote on the row, kept for the copy too.
+            preset.joysticks[joystickIndex].rowExtraFields[clone.id] = preset.joysticks[joystickIndex].rowExtraFields[original.id]
         }
         AccessibilityNotification.Announcement(String(localized: "Row duplicated as row \(bindingIndex + 2)")).post()
     }
@@ -2413,6 +2514,7 @@ struct PresetEditorView: View {
     private func copyAllMacrosAsText() {
         let watches = preset.screenPixels.map { (id: $0.id, name: $0.name) }
             + preset.screenTexts.map { (id: $0.id, name: $0.name) }
+        GameControllerControl.shownKind = preset.virtualControllerKind ?? .xbox
         let blocks = macroRows.map { row in
             MacroText.write(steps: row.macroSteps ?? [], options: MacroTextOptions(row: row),
                             watches: watches, heading: row.input.displayName)
@@ -2445,6 +2547,14 @@ struct PresetEditorView: View {
             clone.deviceFingerprint = source.deviceFingerprint
             clone.extraFields = source.extraFields
             clone.unreadableRows = source.unreadableRows
+            // And which virtual controller it presses.
+            clone.virtualPlayer = source.virtualPlayer
+            // What a newer build wrote that this one keeps unread: each
+            // row's own, under the copy's new row id, and the slot kind.
+            for (old, new) in zip(source.bindings, clone.bindings) {
+                clone.rowExtraFields[new.id] = source.rowExtraFields[old.id]
+            }
+            clone.unknownInputKind = source.unknownInputKind
             preset.joysticks.insert(clone, after: index)
         }
         AccessibilityNotification.Announcement(String(localized: "Input device duplicated")).post()

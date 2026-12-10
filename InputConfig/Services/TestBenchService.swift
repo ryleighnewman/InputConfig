@@ -123,10 +123,12 @@ final class TestBenchService: ObservableObject {
         await runKeyboardOutputLoopbackTest()
         await runScrollStyleTests()
         #if DEBUG
-        await runSecondAuditTests()
+        await runStickScrollModifierTests()
+        await runRuleAndCoverageTests()
         await runEditorRowCases()
         await runHandlerQueueHoldCases()
         await runMicrophoneCases()
+        runAccessibilityKeyboardCases()
         #endif
         runHardwareSnapshot()
 
@@ -811,7 +813,7 @@ final class TestBenchService: ObservableObject {
     // MARK: - 7b. PlayStation Access controller raw report and profiles
 
     /// The Access controller's own report, decoded the way the reader does,
-    /// against the layout measured on a real controller (2026-10-18) and
+    /// against the layout measured on a real controller and
     /// published by titania, dualsense-ts and ps-access. Bluetooth report
     /// 0x31 byte numbers; the USB report is the same shifted down by one.
     private func runAccessControllerTests() {
@@ -868,7 +870,7 @@ final class TestBenchService: ObservableObject {
         record(cat, "Compact and odd reports ignored", pass: S.decode([0x01] + [UInt8](repeating: 0, count: 9)) == nil
                && S.decode([0x31] + [UInt8](repeating: 0, count: 63)) == nil)
 
-        // Measured at rest with a stick in E1 (USB, 2026-10-18):
+        // Measured at rest with a stick in E1 (USB):
         // 17=0 18=0 19=131 20=128 21=128 22=129 23...28=0, byte 50 = 3.
         var rest = [UInt8](repeating: 0, count: 64)
         rest[0] = 0x01
@@ -900,7 +902,7 @@ final class TestBenchService: ObservableObject {
         // A stored profile, laid out as the controller sends it over USB:
         // 0x02, the name in UTF-16LE at 4, ten button entries of 5 bytes at
         // 100, five port entries of 45 bytes at 152. The assignments are the
-        // ones read from a real controller on 2026-10-18.
+        // ones read from a real controller.
         var blob = [UInt8](repeating: 0, count: 956)
         blob[0] = 0x02
         for (i, u) in "One hand".utf16.enumerated() { blob[4 + 2 * i] = UInt8(u & 0xFF); blob[5 + 2 * i] = UInt8(u >> 8) }
@@ -1292,7 +1294,7 @@ final class TestBenchService: ObservableObject {
 
         #if DEBUG
         // Port type debounce, through the reader itself: the E3 flap
-        // measured on 2026-10-18 (nibble 3 and 0 on alternate reports)
+        // measured on a real controller (nibble 3 and 0 on alternate reports)
         // must never publish E3; a steady nibble publishes after 25.
         let flapA = HIDFixtureCorpus.access.first { $0.id == "access.usb.flap.e3present" }
         let flapB = HIDFixtureCorpus.access.first { $0.id == "access.usb.flap.e3absent" }
@@ -2643,9 +2645,11 @@ final class TestBenchService: ObservableObject {
         if MacroRecorderService.sameAction(plainKey, other) { unlike.append("controllerAmount") }
         other = OutputAction(type: .key, keyCode: 4); other.controllerMouseSpeed = 150
         if MacroRecorderService.sameAction(plainKey, other) { unlike.append("controllerMouseSpeed") }
+        other = OutputAction(type: .key, keyCode: 4); other.controllerRampMs = 500
+        if MacroRecorderService.sameAction(plainKey, other) { unlike.append("controllerRampMs") }
         let fields = Mirror(reflecting: plainKey).children.count
         record(cat, "Two outputs compare by every field but the id",
-               pass: unlike.isEmpty && fields == 28, detail: "\(unlike), \(fields) stored fields")
+               pass: unlike.isEmpty && fields == 29, detail: "\(unlike), \(fields) stored fields")
 
         // continueOnTimeout: absent from older JSON, nil on decode; true survives.
         do {
@@ -3297,6 +3301,13 @@ final class TestBenchService: ObservableObject {
             MacroText.parse(t, watches: [], currentOptions: MacroTextOptions(), isToggle: toggle)
         }
         func text(_ r: MacroTextResult) -> String { r.issues.map(\.message).joined(separator: " ") }
+        // A control the macro text does not know is named in the error,
+        // digits and all; a bare controller asks for one.
+        let l3 = text(parse("controller l3")), held = text(parse("hold controller cros 50%")), bare = text(parse("controller"))
+        record(cat, "Macro text names an unknown Virtual Controller control, and a bare controller asks for one",
+               pass: l3.contains("l3") && !l3.contains("is not a step") && held.contains("cros") && !held.contains("cros 50")
+                   && bare.contains(String(localized: "Line \(1): controller needs a control, as in controller a or controller left stick up.")),
+               detail: "\(l3) | \(held) | \(bare)")
         var escapes = MacroRecording()
         escapes.add(.key(4), down: true, at: 0)
         escapes.add(.key(4), down: false, at: 0.05)
@@ -4809,9 +4820,9 @@ final class TestBenchService: ObservableObject {
     /// The preset's Scroll direction and Smooth scrolling, caught before
     /// they reach the system so nothing in front scrolls.
     #if DEBUG
-    // MARK: - Second review
+    // MARK: - Rules, catalogs and coverage
 
-    private func runSecondAuditTests() async {
+    private func runRuleAndCoverageTests() async {
         runCatalogTests()
         runMacroTextEdgeTests()
         runRecorderRuleTests()
@@ -4821,31 +4832,35 @@ final class TestBenchService: ObservableObject {
         runShippedAndLimitTests()
         runHelpCoverageTests()
         runScreenDisplayTests()
-        runThirdAuditTests()
-        runFourthAuditTests()
-        await runNov9DevicePulseTests()
+        runAccessibilityNameTests()
+        runScanMacroAndArrivalTests()
+        runLaneTests()
+        await runDevicePulseLaneTests()
         // These take the simulator's posting path, its held state, the key
         // tap's state and the engine's suspend edges: one skip per section.
         if MappingEngine.current?.isRunning ?? false {
             let why = "A preset is running; stop it and run the Test Bench again"
-            for section in ["Key Blocking", "Clicks and Modifiers", "Lizard Mode", "Precision While Held", "Macro Release", "Freeze Watchdog", "Play Once", "Engine Rows"] {
+            for section in ["Key Blocking", "Clicks and Modifiers", "Lizard Mode", "Precision While Held", "Macro Release", "Freeze Watchdog", "Play Once", "Engine Rows", "MIDI Strikes", "Virtual Controller"] {
                 skip(section, "\(section) cases", detail: why)
             }
+            skip("Localization", Self.featureCardCaseName, detail: why)
             return
         }
         guard MappingEngine.current != nil else {
-            for section in ["Key Blocking", "Clicks and Modifiers", "Lizard Mode", "Precision While Held", "Macro Release", "Freeze Watchdog", "Play Once", "Engine Rows"] {
+            for section in ["Key Blocking", "Clicks and Modifiers", "Lizard Mode", "Precision While Held", "Macro Release", "Freeze Watchdog", "Play Once", "Engine Rows", "MIDI Strikes", "Virtual Controller"] {
                 skip(section, "\(section) cases", detail: "No engine")
             }
+            skip("Localization", Self.featureCardCaseName, detail: "No engine")
             return
         }
         runKeyTapTests()
         runKeyTapThreadTests()
         // A deadlock left a thread holding the mouse lock: what follows takes it.
         guard runClickAndFlagTests() else {
-            for section in ["Lizard Mode", "Precision While Held", "Macro Release", "Freeze Watchdog", "Play Once", "Engine Rows"] {
+            for section in ["Lizard Mode", "Precision While Held", "Macro Release", "Freeze Watchdog", "Play Once", "Engine Rows", "MIDI Strikes", "Virtual Controller"] {
                 skip(section, "\(section) cases", detail: "A click case did not finish; the mouse lock is held")
             }
+            skip("Localization", Self.featureCardCaseName, detail: "A click case did not finish; the mouse lock is held")
             return
         }
         runLizardEdgeTests()
@@ -4856,8 +4871,1174 @@ final class TestBenchService: ObservableObject {
         runLockedPlayOnceTest()
         runEngineRowsBench()
         runMIDIStrikeEngineTest()
-        runVirtualControllerDepthTests()
+        await runVirtualControllerBlock(withDepth: true)
+    }
+
+    /// The Virtual Controller checks, with every pad slot reading rest: their
+    /// rows are pressed by debugHold and debugFire only. A real pad in slot 0
+    /// (a game played while the bench ran) pressed the same rows and failed
+    /// a different case now and then.
+    static let featureCardCaseName = "Every feature card splits into one point per sentence in every language"
+
+    /// `withDepth`: the full bench's cases that start the built-in preset
+    /// through the engine (its keys blocked for a moment), which the
+    /// virtual-only run leaves out.
+    private func runVirtualControllerBlock(withDepth: Bool = false) async {
+        #if DEBUG
+        let saved = GameControllerService.debugScriptedStates
+        for slot in 0..<16 where saved[slot] == nil { GameControllerService.debugScriptedStates[slot] = ControllerState() }
+        defer { GameControllerService.debugScriptedStates = saved }
+        #endif
+        if withDepth { runVirtualControllerDepthTests() }
         runGameControllerOutputTests()
+        runVirtualRampTests()
+        runVirtualController112Tests()
+        await runVirtualControllerPlayersAndInputsTests()
+        await runVirtualControllerEdgeTests()
+        runVirtualFeedbackParsingTests()
+        runFeatureCardPointTests()
+        runVirtualFollowSwitchTests()
+    }
+
+    #if DEBUG
+    /// Only the Virtual Controller checks, for a run from the shell that
+    /// sends no key, click or note. It does move the real pointer to five
+    /// places on the main display and back, and connects four Xbox virtual
+    /// controllers, keeps them through a preset switch, then replaces them
+    /// with four PlayStation 5 ones, for several seconds in all. False when
+    /// another run was going, which
+    /// it leaves alone.
+    @discardableResult
+    func runVirtualControllerOnly() async -> Bool {
+        guard !isRunning else { return false }
+        // Two runs interleave at every await, as runAll says.
+        isRunning = true
+        defer { isRunning = false }
+        results = []
+        await runVirtualControllerBlock()
+        return true
+    }
+    #endif
+
+    /// The 1.12 Virtual Controller: the pass-through deadzone, round
+    /// diagonals, the last of two opposite keys, Game deadzone, what a
+    /// game sends back, the PlayStation 4 and Switch Pro reports, motion,
+    /// two controllers, and the preset fields that hold it all.
+    private func runVirtualController112Tests() {
+        let cat = "Virtual Controller"
+        typealias Engine = MappingEngine
+        typealias C = GameControllerControl
+        func near(_ a: Float, _ b: Float, _ e: Float = 0.002) -> Bool { abs(a - b) < e }
+        // A stick or trigger passed to the virtual controller keeps nearly
+        // its whole travel; anything else waits for a quarter push.
+        let pad = OutputAction(type: .gameController, controllerControl: .rightTrigger)
+        let passTrigger = BindingModel(input: InputEvent(type: .axis, index: 5, axisDirection: .positive), outputs: [pad])
+        let passStick = BindingModel(input: InputEvent(type: .axis, index: 0, axisDirection: .positive),
+                                     outputs: [OutputAction(type: .gameController, controllerControl: .leftStickRight)])
+        let stickToKey = BindingModel(input: InputEvent(type: .axis, index: 0, axisDirection: .positive), outputs: [OutputAction(type: .key, keyCode: 4)])
+        let keyToTrigger = BindingModel(input: .button(0), outputs: [pad])
+        record(cat, "A stick or trigger passed to the Virtual Controller loses only a sliver at rest, not a quarter of its travel",
+               pass: Engine.axisDefaultDeadzone(passTrigger) == Engine.virtualTriggerDeadzone
+                   && Engine.axisDefaultDeadzone(passStick) == Engine.virtualStickDeadzone
+                   && Engine.axisDefaultDeadzone(stickToKey) == 0.25 && Engine.axisDefaultDeadzone(keyToTrigger) == 0.25
+                   && Engine.virtualTriggerDeadzone < 0.05 && Engine.virtualStickDeadzone < 0.1,
+               detail: "trigger \(Engine.axisDefaultDeadzone(passTrigger)), stick \(Engine.axisDefaultDeadzone(passStick)), stick to key \(Engine.axisDefaultDeadzone(stickToKey))")
+        // Two directions make a diagonal as long as one; of two opposite
+        // keys the last pressed wins; without times they cancel as before.
+        let diagonal = VirtualGamepad.state(holders: [.leftStickRight: ["0:a"], .leftStickUp: ["0:b"]], analog: [:])
+        let rightLast = VirtualGamepad.state(holders: [.leftStickRight: ["0:a"], .leftStickLeft: ["0:b"]], analog: [:],
+                                             latest: [.leftStickLeft: 1, .leftStickRight: 2])
+        let leftLast = VirtualGamepad.state(holders: [.leftStickRight: ["0:a"], .leftStickLeft: ["0:b"]], analog: [:],
+                                            latest: [.leftStickLeft: 3, .leftStickRight: 2])
+        let untimed = VirtualGamepad.state(holders: [.leftStickRight: ["0:a"], .leftStickLeft: ["0:b"]], analog: [:])
+        let halfDiagonal = VirtualGamepad.state(holders: [:], analog: [.rightStickRight: 0.5, .rightStickDown: 0.5])
+        record(cat, "Two directions make a round diagonal, and of two opposite keys the last pressed wins",
+               pass: near(diagonal.leftX, 0.7071) && near(diagonal.leftY, 0.7071)
+                   && rightLast.leftX == 1 && leftLast.leftX == -1 && untimed.leftX == 0
+                   && near(halfDiagonal.rightX, 0.5) && near(halfDiagonal.rightY, -0.5),
+               detail: "diagonal \(diagonal.leftX), \(diagonal.leftY); right last \(rightLast.leftX), left last \(leftLast.leftX), untimed \(untimed.leftX)")
+        // Game deadzone lifts a small push just past the game's own cut,
+        // keeps all the way at all the way, and rest at rest.
+        var small = VirtualGamepadState(); small.leftX = 0.1
+        var full = VirtualGamepadState(); full.rightY = 1
+        let lifted = Engine.pastGameDeadzone(small, 0.2), fullLifted = Engine.pastGameDeadzone(full, 0.2)
+        let rest = Engine.pastGameDeadzone(VirtualGamepadState(), 0.2)
+        record(cat, "Game deadzone starts the sticks just past the game's own deadzone and leaves rest and all the way alone",
+               pass: near(lifted.leftX, 0.28) && lifted.leftY == 0 && near(fullLifted.rightY, 1) && rest == VirtualGamepadState(),
+               detail: "0.1 became \(lifted.leftX), 1 became \(fullLifted.rightY)")
+        // What a game sends back: Xbox trigger motors, and a DualSense's
+        // light bar, player lights and trigger effects. A report with no
+        // rumble bits stops the motors, as on the real pad.
+        let xboxRumble: [UInt8] = [0x03, 0x0F, 40, 60, 100, 50, 0xFF, 0x00, 0x00]
+        let xboxBack = VirtualGamepadReport.feedback(report: xboxRumble)
+        var dsOut = [UInt8](repeating: 0, count: VirtualDualSenseReport.outputLength)
+        dsOut[0] = 0x02; dsOut[1] = 0x0C; dsOut[2] = 0x14
+        dsOut[11] = 0x01; dsOut[22] = 0x02; dsOut[44] = 0x04; dsOut[45] = 255; dsOut[46] = 128; dsOut[47] = 0
+        let dsBack = VirtualDualSenseReport.feedback(report: dsOut)
+        let report = InProcessLightWriter.gameFeedbackReport(left: dsBack?.leftEffect, right: dsBack?.rightEffect,
+                                                              playerLights: dsBack?.playerLights, bluetooth: false)
+        record(cat, "What a game sends the virtual controller is read: Xbox trigger rumble, and a DualSense's light bar, player lights and trigger effects, written to a real DualSense as sent",
+               pass: xboxBack.map { near($0.strong ?? 0, 1) && near($0.weak ?? 0, 0.5) && near($0.leftTriggerRumble ?? 0, 0.4) && near($0.rightTriggerRumble ?? 0, 0.6) } == true
+                   && dsBack?.light == RGBLightColor(r: 255, g: 128, b: 0) && dsBack?.playerLights == 0x04
+                   && dsBack?.rightEffect?.first == 0x01 && dsBack?.leftEffect?.first == 0x02 && dsBack?.strong == 0 && dsBack?.weak == 0
+                   && report[1] == 0x0C && report[2] == 0x10 && report[11] == 0x01 && report[22] == 0x02 && report[44] == 0x04,
+               detail: "xbox \(String(describing: xboxBack)), ds \(String(describing: dsBack))")
+        // The PlayStation 4 report, as SDL's driver reads it.
+        var ds4State = VirtualGamepadState(); ds4State.buttons = [.a, .leftShoulder, .guide]; ds4State.leftTrigger = 1
+        ds4State.touches = [[0.25, 0.5]]
+        let ds4 = VirtualDualShock4Report.input(ds4State, counter: 3, clock: 0x1234)
+        let ds4Out: [UInt8] = [0x05, 0x03, 0x04, 0x00, 64, 128, 10, 20, 30] + [UInt8](repeating: 0, count: 23)
+        // The finger at a quarter across and half way down of a 1920 by
+        // 920 pad: 479 and 459, twelve bits each.
+        let touchX = Int(ds4[36]) | Int(ds4[37] & 0x0F) << 8
+        let touchY = Int(ds4[37] >> 4) | Int(ds4[38]) << 4
+        // The calibration SDL scales the motion by, as a wired pad stores it.
+        let cal = VirtualDualShock4Report.feature(id: 0x02, index: 1) ?? []
+        func calAt(_ i: Int) -> Int16 { i + 1 < cal.count ? Int16(bitPattern: UInt16(cal[i]) | UInt16(cal[i + 1]) << 8) : 0 }
+        let calOK = cal.count == 37 && cal[1...6].allSatisfy { $0 == 0 } && calAt(19) == 540 && calAt(21) == 540
+            && (0..<3).allSatisfy { a in calAt(7 + a * 4) == 8640 && calAt(9 + a * 4) == -8640 && calAt(23 + a * 4) == 8192 && calAt(25 + a * 4) == -8192 }
+        record(cat, "PlayStation 4: buttons, triggers, the touchpad and the calibration land where a DualShock 4 has them",
+               pass: ds4.count == 64 && ds4[1] == 0x80 && ds4[5] == 0x28 && ds4[6] == 0x05 && ds4[7] & 0x03 == 0x01 && ds4[8] == 255
+                   && ds4[30] == 0x1B && ds4[35] == 0x00 && ds4[39] == 0x80 && ds4[10] == 0x34 && touchX == 479 && touchY == 459
+                   && calOK && VirtualDualShock4Report.feature(id: 0x99, index: 1) == nil
+                   && VirtualDualShock4Report.feedback(report: ds4Out)?.light == RGBLightColor(r: 10, g: 20, b: 30),
+               detail: "bytes 1...9 \(Array(ds4[1...9])), touch \(touchX), \(touchY), calibration \(calOK)")
+        // Motion: 16 per degree a second and 8192 per g, on the axes and
+        // signs the calibration above describes; at rest gravity points down.
+        var ds4Moving = VirtualGamepadState()
+        ds4Moving.motion = VirtualMotion(rotation: [1, -0.5, 0.25], acceleration: [0, 0, -1])
+        let ds4Motion = VirtualDualShock4Report.input(ds4Moving, counter: 0, clock: 0)
+        let motionBytes = (0..<6).map { i in Int16(bitPattern: UInt16(ds4Motion[13 + i * 2]) | UInt16(ds4Motion[14 + i * 2]) << 8) }
+        record(cat, "PlayStation 4: the controller's motion reaches the report scaled as its calibration says",
+               pass: VirtualDualShock4Report.motionRaw(nil) == [0, 0, 0, 0, 8192, 0] && motionBytes == [917, 229, 458, 0, 8192, 0],
+               detail: "at rest \(VirtualDualShock4Report.motionRaw(nil)), moving \(motionBytes)")
+        // The Switch Pro answers a reader's startup before it reports.
+        var swState = VirtualGamepadState(); swState.buttons = [.a, .menu, .dpadLeft]; swState.leftX = 1
+        let status = VirtualSwitchProReport.reply(to: [0x80, 0x01] + [UInt8](repeating: 0, count: 62), state: swState, timer: 1, index: 1)
+        let handshake = VirtualSwitchProReport.reply(to: [0x80, 0x02] + [UInt8](repeating: 0, count: 62), state: swState, timer: 1, index: 1)
+        let forceUSB = VirtualSwitchProReport.reply(to: [0x80, 0x04] + [UInt8](repeating: 0, count: 62), state: swState, timer: 1, index: 1)
+        var info = [UInt8](repeating: 0, count: 64); info[0] = 0x01; info[10] = 0x02
+        var read = [UInt8](repeating: 0, count: 64); read[0] = 0x01; read[10] = 0x10
+        read[11] = 0x3D; read[12] = 0x60; read[15] = 18
+        let infoReply = VirtualSwitchProReport.reply(to: info, state: swState, timer: 2, index: 1)
+        let readReply = VirtualSwitchProReport.reply(to: read, state: swState, timer: 3, index: 1)
+        let swInput = VirtualSwitchProReport.input(swState, timer: 4)
+        record(cat, "Switch Pro: the status, handshake, device info and flash reads a reader asks for are answered, and the state carries its buttons by position",
+               pass: status?[0] == 0x81 && status?[1] == 0x01 && status?[3] == 0x03 && handshake?[1] == 0x02 && forceUSB == nil
+                   && infoReply?[0] == 0x21 && infoReply?[13] == 0x82 && infoReply?[14] == 0x02 && infoReply?[17] == 0x03
+                   && readReply?[13] == 0x90 && readReply?[15] == 0x3D && readReply?[16] == 0x60 && readReply?[19] == 18
+                   && swInput[0] == 0x30 && swInput[3] & 0x04 != 0 && swInput[4] & 0x02 != 0 && swInput[5] & 0x08 != 0
+                   && (Int(swInput[6]) | Int(swInput[7] & 0x0F) << 8) == VirtualSwitchProReport.stickCenter + VirtualSwitchProReport.stickTravel,
+               detail: "status \(status.map { Array($0.prefix(10)) } ?? []), input \(Array(swInput.prefix(12)))")
+        // Motion passed on: GameController's reading of a real pad lands on
+        // the report's axes as measured, and reads back the same.
+        let still = VirtualDualSenseReport.motionRaw(nil)
+        let turned = VirtualDualSenseReport.motionRaw(VirtualMotion(rotation: [1, -0.5, 0.25], acceleration: [0, 0, -1]))
+        record(cat, "Motion passed to a PlayStation controller lands on its axes as GameController reads them",
+               pass: still == [0, 0, 0, 0, 8192, 0] && turned[0] == 938 && turned[1] == 234 && turned[2] == 469
+                   && turned[3] == 0 && turned[4] == 8192 && turned[5] == 0,
+               detail: "\(turned)")
+        // The preset fields and the group's controller survive a save, and
+        // a file from before reads as before.
+        var preset = Preset(name: "Bench 1.12", tag: "Tests", joysticks: [JoystickMapping(tag: "A"), JoystickMapping(tag: "B")])
+        preset.virtualControllerKind = .switchPro
+        preset.virtualControllerDeadzone = 20
+        preset.virtualControllerMotion = true
+        preset.joysticks[1].virtualPlayer = 2
+        let back = (try? JSONEncoder().encode(preset)).flatMap { try? JSONDecoder().decode(Preset.self, from: $0) }
+        let plainText = (try? JSONEncoder().encode(Preset(name: "Plain", tag: "Tests", joysticks: [JoystickMapping(tag: "A")])))
+            .map { String(decoding: $0, as: UTF8.self) } ?? ""
+        record(cat, "Which controller, Game deadzone, Motion and touchpad, and a group's Controller 2 are saved and read back",
+               pass: back?.virtualControllerKind == .switchPro && back?.virtualControllerDeadzone == 20 && back?.virtualControllerMotion == true
+                   && back?.joysticks[1].virtualPlayer == 2 && back?.joysticks[0].virtualPlayer == nil
+                   && !plainText.contains("virtualControllerDeadzone") && !plainText.contains("virtualPlayer")
+                   && VirtualGamepadKind.allCases.count == 4 && VirtualGamepadKind.dualShock4.isPlayStation && !VirtualGamepadKind.switchPro.isPlayStation
+                   && C.a.menuName(as: .switchPro) == "B" && C.a.menuName(as: .dualShock4) == C.a.menuName(as: .playStation)
+                   && C.view.menuName(as: .dualShock4) == String(localized: "ps.share", defaultValue: "Share")
+                   && C.view.menuName(as: .playStation) == String(localized: "ps.create", defaultValue: "Create"),
+               detail: "\(String(describing: back?.virtualControllerKind)) \(String(describing: back?.virtualControllerDeadzone))")
+        // Two controllers through the engine: each group presses its own.
+        let name = "A group set to Controller 2 presses the second virtual controller, the other the first"
+        #if DEBUG
+        guard let engine = MappingEngine.current else { return }
+        guard !engine.outputsPaused, !engine.isSuspended, !engine.editorOpen, !engine.isRunning else {
+            skip(cat, name, detail: "A preset is running, outputs are paused or held back, or the editor is open")
+            return
+        }
+        var one = JoystickMapping(tag: "One", bindings: [BindingModel(input: .button(0), outputs: [OutputAction(type: .gameController, controllerControl: .a)])])
+        var two = JoystickMapping(tag: "Two", bindings: [BindingModel(input: .button(1), outputs: [OutputAction(type: .gameController, controllerControl: .b)])])
+        one.virtualPlayer = nil
+        two.virtualPlayer = 2
+        let duo = Preset(name: "Bench two pads", tag: "Tests", joysticks: [one, two])
+        let keyOne = MappingEngine.rowKey(group: 0, row: one.bindings[0].id)
+        let keyTwo = MappingEngine.rowKey(group: 1, row: two.bindings[0].id)
+        let savedStats = StatsService.shared.stats
+        engine.debugLizardSink = { _ in }
+        engine.debugQuiet = true
+        engine.debugVirtualSink = { _ in }
+        defer {
+            engine.debugQuiet = false
+            engine.debugLizardSink = nil
+            engine.debugVirtualSink = nil
+            StatsService.shared.debugRestore(savedStats)
+        }
+        func poll(_ times: Int) { for _ in 0..<times { engine.debugPollOnce() } }
+        engine.debugStartQuiet(duo)
+        poll(3)
+        engine.debugHold(keyOne, true); engine.debugHold(keyTwo, true); poll(3)
+        let first = engine.debugVirtualStates[0].buttons, second = engine.debugVirtualStates[1].buttons
+        engine.debugHold(keyOne, false); engine.debugHold(keyTwo, false); poll(3)
+        let rested = engine.debugVirtualStates[0] == VirtualGamepadState() && engine.debugVirtualStates[1] == VirtualGamepadState()
+        engine.debugStopQuiet()
+        record(cat, name, pass: first == [.a] && second == [.b] && rested, detail: "first \(first), second \(second), rested \(rested)")
+        #endif
+    }
+
+    /// Four controllers, Switch Pro motion, a touchpad swipe and a screen
+    /// region or touchpad zone as a stick, and a toggle and a turbo on
+    /// virtual controls through the engine.
+    private func runVirtualControllerPlayersAndInputsTests() async {
+        let cat = "Virtual Controller"
+        typealias Engine = MappingEngine
+        func near(_ a: Float, _ b: Float, _ e: Float = 0.002) -> Bool { abs(a - b) < e }
+        func roundTrip(_ p: Preset) -> Preset? {
+            (try? JSONEncoder().encode(p)).flatMap { try? JSONDecoder().decode(Preset.self, from: $0) }
+        }
+        // A group keeps Controller 2, 3 or 4 through a save; a number past
+        // four, or below two, reads as Controller 1.
+        var four = Preset(name: "Bench four", tag: "Tests", joysticks: (0..<4).map { JoystickMapping(tag: "G\($0)") })
+        for g in 1..<4 { four.joysticks[g].virtualPlayer = g + 1 }
+        var odd = four
+        odd.joysticks[1].virtualPlayer = 5
+        odd.joysticks[2].virtualPlayer = 0
+        let fourBack = roundTrip(four)?.joysticks.map(\.virtualPlayer) ?? []
+        let oddBack = roundTrip(odd)?.joysticks.map(\.virtualPlayer) ?? []
+        record(cat, "A group's Controller 2, 3 or 4 is saved and read back, and a number past four reads as Controller 1",
+               pass: fourBack == [nil, 2, 3, 4] && oddBack == [nil, nil, nil, 4] && VirtualGamepad.maxPlayers == 4,
+               detail: "\(fourBack) \(oddBack)")
+
+        // Switch Pro motion: GameController's reading of a real pad lands on
+        // the axes SDL turns into the PlayStation pads' own, in every one of
+        // the report's three samples.
+        let swStill = VirtualSwitchProReport.motionRaw(nil)
+        let swTurned = VirtualSwitchProReport.motionRaw(VirtualMotion(rotation: [1, -0.5, 0.25], acceleration: [0.5, 0, -1]))
+        var moving = VirtualGamepadState()
+        moving.motion = VirtualMotion(rotation: [1, -0.5, 0.25], acceleration: [0.5, 0, -1])
+        let swReport = VirtualSwitchProReport.input(moving, timer: 1)
+        let restReport = VirtualSwitchProReport.input(VirtualGamepadState(), timer: 1)
+        func sample(_ r: [UInt8], _ n: Int) -> [Int16] {
+            (0..<6).map { i in Int16(bitPattern: UInt16(r[13 + n * 12 + i * 2]) | UInt16(r[14 + n * 12 + i * 2]) << 8) }
+        }
+        record(cat, "Motion passed to a Switch Pro controller fills its three motion samples, on the axes SDL reads as the PlayStation pads'",
+               pass: swStill == [0, 0, 4096, 0, 0, 0] && swTurned == [0, 2048, 4096, -409, -818, 205]
+                   && sample(swReport, 0) == swTurned && sample(swReport, 1) == swTurned && sample(swReport, 2) == swTurned
+                   && sample(restReport, 0) == swStill && swReport.count == VirtualSwitchProReport.inputLength
+                   && VirtualGamepadKind.switchPro.passesMotion && VirtualGamepadKind.playStation.passesMotion
+                   && VirtualGamepadKind.dualShock4.passesMotion && !VirtualGamepadKind.xbox.passesMotion,
+               detail: "still \(swStill), turned \(swTurned), first sample \(sample(swReport, 0))")
+
+        // A touchpad swipe pushes a stick as a mouse does: by how fast the
+        // finger moves, all the way at a brisk swipe.
+        let rightStick = OutputAction(type: .gameController, controllerControl: .rightStickRight)
+        let swipe = BindingModel(input: InputEvent(type: .touchpad, index: 0, axisDirection: nil, touchpadFinger: 0, touchpadAxis: .x),
+                                 outputs: [rightStick])
+        var swipeToggle = swipe; swipeToggle.toggleMode = true
+        let swipeToKey = BindingModel(input: swipe.input, outputs: [OutputAction(type: .key, keyCode: 4)])
+        let fullSwipe = Engine.mouseStickTarget(Engine.touchpadStickCounts(Engine.touchpadStickFullPerSecond / 120))
+        let halfSwipe = Engine.mouseStickTarget(Engine.touchpadStickCounts(Engine.touchpadStickFullPerSecond / 240))
+        let backSwipe = Engine.mouseStickTarget(Engine.touchpadStickCounts(-Engine.touchpadStickFullPerSecond / 120))
+        record(cat, "A touchpad swipe row pushes a virtual stick by how fast the finger moves, as a mouse row does",
+               pass: Engine.touchpadFollowsVirtualStick(swipe) && Engine.rowFollowsVirtualAnalog(swipe)
+                   && Engine.swipeFollowsVirtualStick(swipe) && !Engine.touchpadFollowsVirtualStick(swipeToggle)
+                   && !Engine.touchpadFollowsVirtualStick(swipeToKey)
+                   && near(fullSwipe, 1) && near(halfSwipe, 0.6) && near(backSwipe, -1)
+                   && Engine.mouseStickTarget(Engine.touchpadStickCounts(0)) == 0 && Engine.touchpadStickCounts(.nan) == 0,
+               detail: "full \(fullSwipe), half \(halfSwipe), back \(backSwipe)")
+
+        // A screen region or a touchpad zone works as a stick: the middle
+        // is rest, an edge all the way, a corner a round diagonal, past the
+        // row's deadzone.
+        let zone = TouchpadRegion(name: "Aim", minX: 0.2, maxX: 0.6, minY: 0.1, maxY: 0.5)
+        let middle = Engine.regionOffset(CGPoint(x: 0.4, y: 0.3), in: zone)
+        let rightEdge = Engine.regionOffset(CGPoint(x: 0.6, y: 0.3), in: zone)
+        let top = Engine.regionOffset(CGPoint(x: 0.4, y: 0.1), in: zone)
+        let past = Engine.regionOffset(CGPoint(x: 0.9, y: 0.9), in: zone)
+        let flat = Engine.regionOffset(CGPoint(x: 0.4, y: 0.3), in: TouchpadRegion(name: "Line", minX: 0.2, maxX: 0.2, minY: 0, maxY: 1))
+        let plain: (Float) -> Float = { $0 }
+        let dz = Engine.regionStickDeadzone
+        let cut: (Float) -> Float = { $0 <= dz ? 0 : ($0 - dz) / (1 - dz) }
+        let corner = SIMD2<Float>(1, 1)
+        func at(_ v: SIMD2<Float>?, _ x: Float, _ y: Float) -> Bool { v.map { near($0.x, x, 1e-5) && near($0.y, y, 1e-5) } ?? false }
+        var regionInput = InputEvent(type: .cursorRegion, index: 0)
+        regionInput.cursorRegionID = zone.id
+        let aim = BindingModel(input: regionInput, outputs: [OutputAction(type: .gameController, controllerControl: .rightStickRight),
+                                                             OutputAction(type: .gameController, controllerControl: .rightStickUp)])
+        let regionKey = BindingModel(input: regionInput, outputs: [OutputAction(type: .key, keyCode: 4)])
+        var zoneInput = InputEvent(type: .touchpadRegion, index: 0)
+        zoneInput.touchpadRegionID = zone.id
+        let thumb = BindingModel(input: zoneInput, outputs: [OutputAction(type: .gameController, controllerControl: .leftStickUp)])
+        record(cat, "A screen region or a touchpad zone works as a stick: the middle is rest, an edge all the way, a corner a round diagonal",
+               pass: at(middle, 0, 0) && at(rightEdge, 1, 0) && at(top, 0, 1) && at(past, 1, -1) && flat == nil
+                   && Engine.regionStickValue(SIMD2(0, 0), control: .leftStickRight, remap: plain) == 0
+                   && near(Engine.regionStickValue(SIMD2(1, 0), control: .leftStickRight, remap: plain), 1)
+                   && near(Engine.regionStickValue(SIMD2(1, 0), control: .leftStickLeft, remap: plain), -1)
+                   && near(Engine.regionStickValue(corner, control: .rightStickUp, remap: plain), 0.7071)
+                   && near(Engine.regionStickValue(corner, control: .rightStickRight, remap: plain), 0.7071)
+                   && near(Engine.regionStickValue(SIMD2(0, -0.5), control: .rightTrigger, remap: plain), 0.5)
+                   && near(Engine.regionStickValue(SIMD2(0.5, 0), control: .leftStickRight, remap: cut), (0.5 - dz) / (1 - dz))
+                   && Engine.regionStickValue(SIMD2(0.05, 0), control: .leftStickRight, remap: cut) == 0
+                   && Engine.regionFollowsVirtualStick(aim) && Engine.regionFollowsVirtualStick(thumb)
+                   && Engine.rowFollowsVirtualAnalog(aim) && !Engine.regionFollowsVirtualStick(regionKey)
+                   && Engine.axisDefaultDeadzone(aim) == dz && Engine.axisDefaultDeadzone(regionKey) == 0.25,
+               detail: "middle \(String(describing: middle)), edge \(String(describing: rightEdge)), top \(String(describing: top)), past \(String(describing: past))")
+
+        // Through the engine: four groups press four controllers, a toggled
+        // row holds its stick until pressed again, and a turbo row pulses
+        // its button while held and lets it go after.
+        let name = "Four groups press four virtual controllers, a toggle holds a stick until pressed again, and a turbo button pulses while held"
+        #if DEBUG
+        guard let engine = MappingEngine.current else { return }
+        guard !engine.outputsPaused, !engine.isSuspended, !engine.editorOpen, !engine.isRunning else {
+            skip(cat, name, detail: "A preset is running, outputs are paused or held back, or the editor is open")
+            return
+        }
+        let faces: [GameControllerControl] = [.a, .b, .x, .y]
+        var groups = (0..<4).map { g in
+            JoystickMapping(tag: "Player \(g + 1)", bindings: [BindingModel(input: .button(g), outputs: [OutputAction(type: .gameController, controllerControl: faces[g])])])
+        }
+        for g in 1..<4 { groups[g].virtualPlayer = g + 1 }
+        var toggled = BindingModel(input: .button(10), outputs: [OutputAction(type: .gameController, controllerControl: .leftStickUp)])
+        toggled.toggleMode = true
+        var turbo = BindingModel(input: .button(11), outputs: [OutputAction(type: .gameController, controllerControl: .rightShoulder)])
+        turbo.turboEnabled = true
+        turbo.turboRate = 10
+        groups[0].bindings += [toggled, turbo]
+        let party = Preset(name: "Bench four pads", tag: "Tests", joysticks: groups)
+        let keys = groups.indices.map { MappingEngine.rowKey(group: $0, row: groups[$0].bindings[0].id) }
+        let toggleKey = MappingEngine.rowKey(group: 0, row: toggled.id)
+        let turboKey = MappingEngine.rowKey(group: 0, row: turbo.id)
+        let savedStats = StatsService.shared.stats
+        engine.debugLizardSink = { _ in }
+        engine.debugQuiet = true
+        engine.debugVirtualSink = { _ in }
+        defer {
+            engine.debugQuiet = false
+            engine.debugLizardSink = nil
+            engine.debugVirtualSink = nil
+            StatsService.shared.debugRestore(savedStats)
+        }
+        func poll(_ times: Int) { for _ in 0..<times { engine.debugPollOnce() } }
+        engine.debugStartQuiet(party)
+        poll(3)
+        for key in keys { engine.debugHold(key, true) }
+        poll(3)
+        let pressed = (0..<4).map { engine.debugVirtualStates[$0].buttons }
+        for key in keys { engine.debugHold(key, false) }
+        poll(3)
+        let rested = engine.debugVirtualStates.allSatisfy { $0 == VirtualGamepadState() }
+        engine.debugHold(toggleKey, true); poll(2); engine.debugHold(toggleKey, false); poll(3)
+        let toggledOn = engine.debugVirtualStates[0].leftY
+        engine.debugHold(toggleKey, true); poll(2); engine.debugHold(toggleKey, false); poll(3)
+        let toggledOff = engine.debugVirtualStates[0].leftY
+        // The main loop runs between polls, as it does live: a turbo press
+        // is let go by a timer on it.
+        engine.debugHold(turboKey, true)
+        var seen: [Bool] = []
+        let turboStart = CACurrentMediaTime()
+        for _ in 0..<45 {
+            poll(1)
+            seen.append(engine.debugVirtualStates[0].buttons.contains(.rightShoulder))
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        let turboExpected = (CACurrentMediaTime() - turboStart) * 10
+        engine.debugHold(turboKey, false)
+        poll(2)
+        try? await Task.sleep(for: .milliseconds(150))
+        poll(2)
+        let pulses = zip([false] + seen, seen).filter { !$0 && $1 }.count
+        let turboLetGo = !engine.debugVirtualStates[0].buttons.contains(.rightShoulder)
+        engine.debugStopQuiet()
+        record(cat, name,
+               pass: pressed == [[.a], [.b], [.x], [.y]] && rested && toggledOn == 1 && toggledOff == 0
+                   && pulses >= max(2, Int(turboExpected) - 2) && pulses <= Int(turboExpected.rounded(.up)) + 2 && turboLetGo,
+               detail: "pressed \(pressed), rested \(rested), toggle \(toggledOn) then \(toggledOff), turbo pulses \(pulses) of about \(Int(turboExpected.rounded())), let go \(turboLetGo)")
+
+        // Hold, tap, double tap and repeat on virtual buttons, with the
+        // main loop free between polls as it is live: a tap's release and a
+        // repeat's next press come from timers on it.
+        let tapHoldName = "On virtual buttons, a hold presses its action until let go, a tap and a double tap each press theirs once, and a repeat presses three times"
+        var tapHold = BindingModel(input: .button(20), outputs: [OutputAction(type: .gameController, controllerControl: .a)])
+        tapHold.holdOutputs = [OutputAction(type: .gameController, controllerControl: .b)]
+        tapHold.holdThresholdMs = 300
+        var doubled = BindingModel(input: .button(21), outputs: [OutputAction(type: .gameController, controllerControl: .x)])
+        doubled.doubleTapOutputs = [OutputAction(type: .gameController, controllerControl: .y)]
+        doubled.doubleTapWindowMs = 300
+        var repeated = BindingModel(input: .button(22), outputs: [OutputAction(type: .gameController, controllerControl: .dpadUp)])
+        repeated.repeatCount = 3
+        repeated.repeatDelayMs = 100
+        let timing = Preset(name: "Bench virtual timing", tag: "Tests",
+                            joysticks: [JoystickMapping(tag: "Pad", bindings: [tapHold, doubled, repeated])])
+        let holdKey = MappingEngine.rowKey(group: 0, row: tapHold.id)
+        let doubleKey = MappingEngine.rowKey(group: 0, row: doubled.id)
+        let repeatKey = MappingEngine.rowKey(group: 0, row: repeated.id)
+        var timeline: [VirtualGamepadState.Buttons] = []
+        func run(_ ms: Int) async {
+            for _ in 0..<max(1, ms / 10) {
+                engine.debugPollOnce()
+                timeline.append(engine.debugVirtualStates[0].buttons)
+                try? await Task.sleep(for: .milliseconds(10))
+            }
+        }
+        func presses(_ b: VirtualGamepadState.Buttons) -> Int {
+            zip([VirtualGamepadState.Buttons()] + timeline, timeline).filter { !$0.contains(b) && $1.contains(b) }.count
+        }
+        engine.debugStartQuiet(timing)
+        await run(50)
+        // Held past the threshold: B, not A, held while held.
+        timeline = []
+        engine.debugHold(holdKey, true); await run(500)
+        let heldB = engine.debugVirtualStates[0].buttons.contains(.b)
+        engine.debugHold(holdKey, false); await run(150)
+        let holdResult = (presses(.b), presses(.a), engine.debugVirtualStates[0].buttons.contains(.b))
+        // A short tap: A once, B never.
+        timeline = []
+        engine.debugHold(holdKey, true); await run(80); engine.debugHold(holdKey, false); await run(200)
+        let tapResult = (presses(.a), presses(.b))
+        // Two quick taps: Y once, X never.
+        timeline = []
+        engine.debugHold(doubleKey, true); await run(60); engine.debugHold(doubleKey, false); await run(80)
+        engine.debugHold(doubleKey, true); await run(60); engine.debugHold(doubleKey, false); await run(500)
+        let doubleResult = (presses(.y), presses(.x))
+        // Repeat 3: up pressed three times, then let go.
+        timeline = []
+        engine.debugHold(repeatKey, true); await run(60); engine.debugHold(repeatKey, false); await run(700)
+        let repeatResult = (presses(.dpadUp), engine.debugVirtualStates[0].buttons.contains(.dpadUp))
+        engine.debugStopQuiet()
+        record(cat, tapHoldName,
+               pass: heldB && holdResult == (1, 0, false) && tapResult == (1, 0) && doubleResult == (1, 0)
+                   && repeatResult == (3, false),
+               detail: "hold: held B \(heldB), B \(holdResult.0) A \(holdResult.1) still B \(holdResult.2); tap: A \(tapResult.0) B \(tapResult.1); double: Y \(doubleResult.0) X \(doubleResult.1); repeat: \(repeatResult.0) presses, still \(repeatResult.1)")
+
+        // A screen region as a stick with the real pointer: moved to the
+        // middle, an edge, the top and a corner of a region on the main
+        // display, read the way the engine reads it, and put back after.
+        let pointerName = "A screen region row moves a virtual stick by where the real pointer is: rest in the middle, nearly all the way at an edge, a round diagonal in a corner, rest outside"
+        if let screen = NSScreen.screens.first {
+            let saved = NSEvent.mouseLocation
+            let area = TouchpadRegion(name: "Bench aim", minX: 0.3, maxX: 0.7, minY: 0.3, maxY: 0.7)
+            CursorRegionService.shared.upsert(area)
+            var aimInput = InputEvent(type: .cursorRegion, index: 0)
+            aimInput.cursorRegionID = area.id
+            let aimRow = BindingModel(input: aimInput, outputs: [OutputAction(type: .gameController, controllerControl: .rightStickRight),
+                                                                 OutputAction(type: .gameController, controllerControl: .rightStickUp)])
+            let aimPreset = Preset(name: "Bench pointer aim", tag: "Tests", joysticks: [JoystickMapping(tag: "Mac", bindings: [aimRow])])
+            // The main display's own top-left origin, which CGWarp takes.
+            func point(_ nx: Double, _ ny: Double) -> CGPoint {
+                CGPoint(x: screen.frame.minX + nx * screen.frame.width, y: ny * screen.frame.height)
+            }
+            func stickAt(_ nx: Double, _ ny: Double) async -> (Float, Float) {
+                CGWarpMouseCursorPosition(point(nx, ny))
+                for _ in 0..<10 {
+                    try? await Task.sleep(for: .milliseconds(12))
+                    engine.debugPollOnce()
+                }
+                let s = engine.debugVirtualStates[0]
+                return (s.rightX, s.rightY)
+            }
+            engine.debugStartQuiet(aimPreset)
+            engine.debugPollOnce()
+            let middle = await stickAt(0.5, 0.5)
+            let edge = await stickAt(0.69, 0.5)
+            let top = await stickAt(0.5, 0.31)
+            let corner = await stickAt(0.69, 0.31)
+            let outside = await stickAt(0.9, 0.9)
+            engine.debugStopQuiet()
+            CursorRegionService.shared.deleteRegion(area.id)
+            // Back where it was: NSEvent counts up from the bottom.
+            CGWarpMouseCursorPosition(CGPoint(x: saved.x, y: screen.frame.height - saved.y))
+            let dz = MappingEngine.regionStickDeadzone
+            let edgeWant = (Float(0.19 / 0.2) - dz) / (1 - dz)
+            record(cat, pointerName,
+                   pass: middle == (0, 0) && near(edge.0, edgeWant, 0.03) && abs(edge.1) < 0.03
+                       && near(top.1, edgeWant, 0.03) && abs(top.0) < 0.03
+                       && near(corner.0, 0.7071, 0.03) && near(corner.1, 0.7071, 0.03) && outside == (0, 0)
+                       && CursorRegionService.shared.region(with: area.id) == nil,
+                   detail: "middle \(middle), edge \(edge) want \(edgeWant), top \(top), corner \(corner), outside \(outside)")
+        } else {
+            skip(cat, pointerName, detail: "No display")
+        }
+
+        // The real controllers: four connect in turn, each once macOS lists
+        // the ones before it, so SDL numbers them Controller 1 to 4.
+        let orderName = "Four real virtual controllers connect in turn, each once macOS lists the ones before it"
+        let takeoverName = "A preset switch within the park time keeps the same four controllers; one of another kind replaces them"
+        let switchSwapName = "A Switch Pro takes over players that were an Xbox controller, and macOS lists all four"
+        func skipRealPads(_ why: String) {
+            skip(cat, orderName, detail: why)
+            skip(cat, takeoverName, detail: why)
+            skip(cat, switchSwapName, detail: why)
+        }
+        guard VirtualGamepad.listedOwnCount() == 0 else {
+            skipRealPads("A virtual controller is already connected")
+            return
+        }
+        // macOS makes a virtual controller only for an app on in Accessibility.
+        guard AXIsProcessTrusted() else {
+            skipRealPads("Accessibility is off, so macOS makes no virtual controller")
+            return
+        }
+        engine.debugVirtualSink = nil
+        engine.debugVirtualPadsMade = []
+        engine.debugStartQuiet(party)
+        var listed = 0
+        for _ in 0..<100 {
+            listed = VirtualGamepad.listedOwnCount()
+            if listed >= 4 { break }
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+        let made = engine.debugVirtualPadsMade
+        // A preset switch within the park time takes the same controllers
+        // over: nothing is made again and none leaves, so a game keeps its
+        // players.
+        engine.debugStopQuiet()
+        engine.debugStartQuiet(party)
+        let madeAtTakeover = engine.debugVirtualPadsMade.count
+        try? await Task.sleep(for: .seconds(MappingEngine.virtualPadParkSeconds + 0.5))
+        let keptCount = engine.debugVirtualPadsMade.count - madeAtTakeover
+        let keptListed = VirtualGamepad.listedOwnCount()
+        // A preset of another kind replaces them, Controller 1 first.
+        engine.debugStopQuiet()
+        var otherKind = party
+        otherKind.virtualControllerKind = (party.virtualControllerKind ?? .xbox) == .xbox ? .playStation : .xbox
+        engine.debugVirtualPadsMade = []
+        engine.debugStartQuiet(otherKind)
+        for _ in 0..<250 {
+            if engine.debugVirtualPadsMade.count >= 4 { break }
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+        let replaced = engine.debugVirtualPadsMade.map(\.player)
+        // A Switch Pro then takes the same players. macOS's controller
+        // service has seen an Xbox pad for each of them by now, and it
+        // stops if a Switch Pro arrives under a serial an Xbox pad had; no
+        // controller is listed again until the service is back.
+        engine.debugStopQuiet()
+        var switchKind = party
+        switchKind.virtualControllerKind = .switchPro
+        engine.debugVirtualPadsMade = []
+        let switchStart = CACurrentMediaTime()
+        engine.debugStartQuiet(switchKind)
+        var switchListed = 0
+        for _ in 0..<400 {
+            switchListed = GCController.controllers().filter {
+                VirtualGamepad.isOwn(controllerName: $0.vendorName) && $0.productCategory == "Switch Pro Controller"
+            }.count
+            if switchListed >= 4 { break }
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+        let switchSeconds = CACurrentMediaTime() - switchStart
+        let switchMade = engine.debugVirtualPadsMade.map(\.player)
+        engine.debugStopQuiet()
+        var gone = false
+        for _ in 0..<200 {
+            if VirtualGamepad.listedOwnCount() == 0 { gone = true; break }
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+        record(cat, orderName,
+               pass: made.map(\.player) == [1, 2, 3, 4] && made.map(\.listedBefore) == [0, 1, 2, 3] && listed == 4 && gone,
+               detail: made.isEmpty ? "the engine tried to make no virtual controller" : "made \(made), listed \(listed), gone after stop \(gone)")
+        record(cat, takeoverName,
+               pass: keptCount == 0 && keptListed == 4 && replaced == [1, 2, 3, 4],
+               detail: "made again on the switch \(keptCount), listed \(keptListed), another kind made \(replaced)")
+        record(cat, switchSwapName,
+               pass: switchMade == [1, 2, 3, 4] && switchListed == 4,
+               detail: "made \(switchMade), listed as Switch Pro \(switchListed), after \(String(format: "%.2f", switchSeconds)) s")
+        #endif
+    }
+
+    /// A screen region, touchpad region or swipe row on a Virtual Controller
+    /// stick follows the pointer or finger unless its Follow switch is off;
+    /// off, it pushes the stick as a button does, as before 1.12.
+    private func runVirtualFollowSwitchTests() {
+        let cat = "Virtual Controller"
+        typealias Engine = MappingEngine
+        var half = OutputAction(type: .gameController, controllerControl: .rightStickRight)
+        half.controllerAmount = 50
+        var regionInput = InputEvent(type: .cursorRegion, index: 0)
+        regionInput.cursorRegionID = UUID()
+        var region = BindingModel(input: regionInput, outputs: [half])
+        let followsByDefault = Engine.rowFollowsVirtualAnalog(region) && Engine.virtualFollowChoiceApplies(region)
+        let plainJSON = (try? JSONEncoder().encode(region)).map { String(decoding: $0, as: UTF8.self) } ?? ""
+        region.holdsVirtualControl = true
+        let pushes = !Engine.rowFollowsVirtualAnalog(region) && Engine.virtualFollowChoiceApplies(region)
+        let back = (try? JSONEncoder().encode(region)).flatMap { try? JSONDecoder().decode(BindingModel.self, from: $0) }
+        var swipeInput = InputEvent(type: .touchpad, index: 0)
+        swipeInput.touchpadAxis = .x
+        var swipe = BindingModel(input: swipeInput, outputs: [half])
+        let swipeFollows = Engine.rowFollowsVirtualAnalog(swipe)
+        swipe.holdsVirtualControl = true
+        let swipePushes = !Engine.rowFollowsVirtualAnalog(swipe) && Engine.virtualFollowChoiceApplies(swipe)
+        let key = BindingModel(input: .button(0), outputs: [half])
+        record(cat, "A region or swipe row follows the pointer or finger by default; with Follow off it pushes the stick as a button does, and the choice is saved only when off",
+               pass: followsByDefault && pushes && swipeFollows && swipePushes && !Engine.virtualFollowChoiceApplies(key)
+                   && !plainJSON.contains("holdsVirtualControl") && back?.holdsVirtualControl == true,
+               detail: "region follows \(followsByDefault), off pushes \(pushes); swipe follows \(swipeFollows), off pushes \(swipePushes); saved \(String(describing: back?.holdsVirtualControl))")
+        #if DEBUG
+        let name = "With Follow off, a screen region row pushes the virtual stick to its How far while active, through the engine"
+        guard let engine = MappingEngine.current else { return }
+        guard !engine.outputsPaused, !engine.isSuspended, !engine.editorOpen, !engine.isRunning else {
+            skip(cat, name, detail: "A preset is running, outputs are paused or held back, or the editor is open")
+            return
+        }
+        let preset = Preset(name: "Bench region push", tag: "Tests", joysticks: [JoystickMapping(tag: "Mac", bindings: [region])])
+        let rowKey = MappingEngine.rowKey(group: 0, row: region.id)
+        let savedStats = StatsService.shared.stats
+        engine.debugLizardSink = { _ in }
+        engine.debugQuiet = true
+        engine.debugVirtualSink = { _ in }
+        defer {
+            engine.debugQuiet = false
+            engine.debugLizardSink = nil
+            engine.debugVirtualSink = nil
+            StatsService.shared.debugRestore(savedStats)
+        }
+        engine.debugStartQuiet(preset)
+        for _ in 0..<3 { engine.debugPollOnce() }
+        engine.debugHold(rowKey, true)
+        for _ in 0..<3 { engine.debugPollOnce() }
+        let pushed = engine.debugVirtualStates[0].rightX
+        engine.debugHold(rowKey, false)
+        for _ in 0..<3 { engine.debugPollOnce() }
+        let rest = engine.debugVirtualStates[0].rightX
+        engine.debugStopQuiet()
+        record(cat, name, pass: abs(pushed - 0.5) < 0.001 && rest == 0, detail: "inside \(pushed), let go \(rest)")
+        #endif
+    }
+
+    /// Every feature card reads as points in every language, one sentence
+    /// each: a language whose sentences end with no period (Thai with a
+    /// space, Chinese and Japanese with their own full stop) once showed
+    /// the whole card as one point.
+    private func runFeatureCardPointTests() {
+        let cat = "Localization"
+        let name = Self.featureCardCaseName
+        guard Locale.preferredLanguages.first?.hasPrefix("en") == true else {
+            skip(cat, name, detail: "The app is not in English, so the English card text is not at hand")
+            return
+        }
+        var single: [String] = []
+        var languages = 0
+        for path in Bundle.main.paths(forResourcesOfType: "lproj", inDirectory: nil) {
+            let code = (path as NSString).lastPathComponent.replacingOccurrences(of: ".lproj", with: "")
+            guard code != "en", code != "Base", let bundle = Bundle(path: path) else { continue }
+            languages += 1
+            for kind in FeatureDemoKind.allCases {
+                let english = kind.explanation
+                guard FeatureDemoKind.points(of: english).count > 1 else { continue }
+                let text = bundle.localizedString(forKey: english, value: nil, table: nil)
+                if text != english, FeatureDemoKind.points(of: text).count < 2 { single.append("\(code) \(kind.rawValue)") }
+            }
+        }
+        record(cat, name, pass: languages >= 26 && single.isEmpty,
+               detail: "\(languages) languages; one point: \(single.prefix(8))")
+    }
+
+    /// What a game sends back, read as SDL sends it: Switch rumble on
+    /// Nintendo's log scale, DualSense rumble started and stopped the newer
+    /// way, and how long an Xbox rumble lasts. And the Switch Pro's flash
+    /// as a reader checks it.
+    private func runVirtualFeedbackParsingTests() {
+        let cat = "Virtual Controller"
+        typealias SW = VirtualSwitchProReport
+        // SDL's EncodeRumble for one side: high band amplitude code, low
+        // band 9-bit amplitude, its fixed frequencies (SDL_hidapi_switch.c).
+        func side(high: Int, low: Int) -> [UInt8] {
+            guard high > 0 || low > 0 else { return [0x00, 0x01, 0x40, 0x40] }
+            let hiAmp = UInt8(high * 2), loAmp = 0x40 + low / 2, loHalf: UInt8 = low % 2 == 1 ? 0x80 : 0
+            return [0x74, hiAmp | 0x00, 0x3D | loHalf, UInt8(loAmp)]
+        }
+        func report(high: Int, low: Int) -> [UInt8] {
+            [SW.rumbleReportID, 0x00] + side(high: high, low: low) + side(high: high, low: low)
+        }
+        func read(_ high: Int, _ low: Int) -> (strong: Float, weak: Float) {
+            let f = SW.feedback(report: report(high: high, low: low))
+            return (f?.strong ?? -1, f?.weak ?? -1)
+        }
+        // Codes from SDL's tables: 0 is rest, 50 is 22251/65535, 100 is full.
+        let rest = read(0, 0), half = read(50, 50), full = read(100, 100), weakOnly = read(50, 0)
+        let neutral8BitDo = SW.feedback(report: [SW.rumbleReportID, 0x00, 0x00, 0x00, 0x01, 0x40, 0x00, 0x00, 0x01, 0x40])
+        func near(_ a: Float, _ b: Float) -> Bool { abs(a - b) < 0.002 }
+        record(cat, "Switch Pro rumble is read on Nintendo's scale, as SDL writes it: rest is still, a weak-only rumble moves only the weak motor",
+               pass: rest == (0, 0) && near(half.strong, 22251 / 65535) && near(half.weak, 22251 / 65535) && full == (1, 1)
+                   && weakOnly.strong == 0 && near(weakOnly.weak, 22251 / 65535)
+                   && neutral8BitDo?.strong == 0 && neutral8BitDo?.weak == 0,
+               detail: "rest \(rest), half \(half), full \(full), weak only \(weakOnly)")
+        // DualSense: SDL on firmware 2.24 and later starts rumble with bit 2
+        // of byte 39 and stops it with every rumble bit clear.
+        typealias PS = VirtualDualSenseReport
+        var start = [UInt8](repeating: 0, count: PS.outputLength)
+        start[0] = PS.outputReportID; start[1] = 0x02; start[3] = 0x40; start[4] = 0xC0; start[39] = 0x04
+        var stop = [UInt8](repeating: 0, count: PS.outputLength)
+        stop[0] = PS.outputReportID
+        var lightOnly = stop
+        lightOnly[2] = 0x04; lightOnly[45] = 255
+        var newerOnly = start
+        newerOnly[1] = 0
+        let started = PS.feedback(report: start), stopped = PS.feedback(report: stop), lit = PS.feedback(report: lightOnly)
+        let newer = PS.feedback(report: newerOnly)
+        record(cat, "DualSense rumble started the newer way is read, and a report with its rumble bits clear stops it",
+               pass: started?.strong == Float(0xC0) / 255 && started?.weak == Float(0x40) / 255
+                   && newer?.strong == Float(0xC0) / 255 && newer?.weak == Float(0x40) / 255
+                   && stopped?.strong == 0 && stopped?.weak == 0 && lit?.strong == 0 && lit?.light != nil,
+               detail: "start \(String(describing: started?.strong)) \(String(describing: started?.weak)), stop \(String(describing: stopped?.strong)), light only \(String(describing: lit?.strong))")
+        // Xbox: SDL's packet holds for 0xFF x (0xEB + 1) hundredths; Chrome's
+        // sets 0xFF and one repeat.
+        let sdl = VirtualGamepadReport.feedback(report: [0x03, 0x0F, 0, 0, 80, 40, 0xFF, 0x00, 0xEB])
+        let chrome = VirtualGamepadReport.feedback(report: [0x03, 0x03, 0, 0, 100, 100, 0xFF, 0x00, 0x01])
+        let off = VirtualGamepadReport.feedback(report: [0x03, 0x00, 0, 0, 0, 0, 0, 0, 0])
+        record(cat, "An Xbox rumble report says how long it plays, and a report with no motors stops it",
+               pass: sdl?.strong == 0.8 && sdl.map { abs(($0.rumbleSeconds ?? 0) - 601.8) < 0.01 } == true
+                   && chrome.map { abs(($0.rumbleSeconds ?? 0) - 5.1) < 0.01 } == true
+                   && off?.strong == 0 && off?.weak == 0 && sdl?.leftTriggerRumble == 0,
+               detail: "SDL \(String(describing: sdl?.rumbleSeconds)) s, Chrome \(String(describing: chrome?.rumbleSeconds)) s, off \(String(describing: off?.strong))")
+        var lightPull = VirtualGamepadState(); lightPull.leftTrigger = 0.25; lightPull.rightTrigger = 0.25
+        var touch = VirtualGamepadState(); touch.leftTrigger = 0.05; touch.rightTrigger = 0.05
+        let pulled = SW.controllerState(lightPull, timer: 0), barely = SW.controllerState(touch, timer: 0)
+        record(cat, "Switch Pro ZL and ZR are on or off, pressed from a light pull and not by a resting trigger's drift",
+               pass: pulled[2] & 0x80 != 0 && pulled[4] & 0x80 != 0 && barely[2] & 0x80 == 0 && barely[4] & 0x80 == 0,
+               detail: "at 25% ZR \(pulled[2] & 0x80 != 0) ZL \(pulled[4] & 0x80 != 0); at 5% ZR \(barely[2] & 0x80 != 0) ZL \(barely[4] & 0x80 != 0)")
+        // The flash a reader checks: a Pro Controller with colors, and sticks
+        // with no deadzone of their own.
+        let type = SW.flash(address: 0x6012, length: 2), colors = SW.flash(address: 0x601B, length: 1)
+        let leftParams = SW.flash(address: 0x6086, length: 18), rightParams = SW.flash(address: 0x6098, length: 18)
+        func deadzone(_ p: [UInt8]) -> Int { Int(p[3]) | (Int(p[4]) & 0x0F) << 8 }
+        record(cat, "The Switch Pro's flash names a Pro Controller with colors, and its sticks carry no deadzone for a reader to cut",
+               pass: type == [0x03, 0xA0] && colors == [0x01] && deadzone(leftParams) == 0 && deadzone(rightParams) == 0,
+               detail: "type \(type), colors \(colors), deadzones \(deadzone(leftParams)) \(deadzone(rightParams))")
+        // A finger keeps its own slot: the second finger down while the
+        // first is lifted stays the second, as a game tracks it by slot.
+        var second = VirtualGamepadState()
+        second.touches = [nil, SIMD2(0.5, 0.5)]
+        let ds5Touch = VirtualDualSenseReport.input(second)
+        let ds4Touch = VirtualDualShock4Report.input(second)
+        // Opposite D-pad directions cancel on every kind, as on the hat.
+        var across = VirtualGamepadState()
+        across.buttons = [.dpadLeft, .dpadRight, .dpadUp]
+        let switchAcross = VirtualSwitchProReport.controllerState(across, timer: 0)
+        let wiredAcross = VirtualGamepadReport.wiredState(across, sequence: 0)
+        let wiredUp = VirtualGamepadReport.wiredState({ var u = VirtualGamepadState(); u.buttons = [.dpadUp]; return u }(), sequence: 0)
+        record(cat, "Left and right held together cancel on the Switch Pro and the wired Xbox form too, and up stays",
+               pass: VirtualGamepadReport.dpad(across.buttons) == [.dpadUp] && switchAcross[4] & 0x0F == 0x02
+                   && wiredAcross == wiredUp,
+               detail: "dpad \(VirtualGamepadReport.dpad(across.buttons).rawValue), Switch byte \(switchAcross[4])")
+        // Send every control: buttons a pad numbers its own way.
+        typealias Scaffold = ControllerScaffold
+        typealias Section = ControllerScaffold.SectionName
+        let cube = Scaffold.DeviceCapabilities(deviceName: "Pad", family: .gameCube)
+        let cubeB = Scaffold.virtualControl(for: .init(input: "btn 1", section: Section.buttons, name: "B"), caps: cube)
+        let cubeX = Scaffold.virtualControl(for: .init(input: "btn 2", section: Section.buttons, name: "X"), caps: cube)
+        let rawPS = Scaffold.DeviceCapabilities(deviceName: "Pad", family: .playstation)
+        let psPress = Scaffold.virtualControl(for: .init(input: "btn 13", section: Section.extras, name: "Touchpad press"), caps: rawPS)
+        var joyCon = Scaffold.DeviceCapabilities(deviceName: "Pad")
+        joyCon.sticks = [(Section.leftStick, 0, 1, "Stick")]
+        let joyPress = Scaffold.virtualControl(for: .init(input: "btn 12", section: Section.buttons, name: "Stick"), caps: joyCon)
+        let twoSticks = Scaffold.virtualControl(for: .init(input: "btn 12", section: Section.buttons, name: "R3"),
+                                                caps: Scaffold.DeviceCapabilities(deviceName: "Pad"))
+        var loneJoyCon = Scaffold.DeviceCapabilities(deviceName: "Joy-Con (R)", family: .nintendo)
+        loneJoyCon.faceLeftRightByLetter = true
+        let joyB = Scaffold.virtualControl(for: .init(input: "btn 1", section: Section.buttons, name: "B"), caps: loneJoyCon)
+        let joyX = Scaffold.virtualControl(for: .init(input: "btn 2", section: Section.buttons, name: "X"), caps: loneJoyCon)
+        let pairB = Scaffold.virtualControl(for: .init(input: "btn 1", section: Section.buttons, name: "B"),
+                                            caps: Scaffold.DeviceCapabilities(deviceName: "Joy-Con (L/R)", family: .nintendo))
+        record(cat, "Send every control: a lone Joy-Con's left and right face buttons by position, a pair's by number",
+               pass: joyB == .x && joyX == .b && pairB == .b,
+               detail: "lone B \(String(describing: joyB)), X \(String(describing: joyX)), pair B \(String(describing: pairB))")
+        var stickCaps = Scaffold.DeviceCapabilities(deviceName: "Pad")
+        stickCaps.sticks = [(Section.leftStick, 0, 1, "Left stick")]
+        let stickControls = [Scaffold.Control(input: "axi 0 -", section: Section.leftStick, name: "Left"),
+                             Scaffold.Control(input: "axi 0 +", section: Section.leftStick, name: "Right"),
+                             Scaffold.Control(input: "axi 1 -", section: Section.leftStick, name: "Up")]
+        let bothWays = BindingModel(input: InputEvent(type: .axis, index: 0, axisDirection: nil), outputs: [OutputAction(type: .mouseMotion)])
+        let passedRows = Scaffold.virtualControllerRows(for: stickControls, caps: stickCaps, existing: [bothWays]).map(\.input.serialized)
+        record(cat, "Send every control leaves alone an axis a row already reads both ways",
+               pass: passedRows == ["axi 1 -"], detail: "\(passedRows)")
+        record(cat, "Send every control: GameCube B and X by position, a raw PlayStation pad's touchpad press, a lone Joy-Con's stick press",
+               pass: cubeB == .x && cubeX == .b && psPress == .share && joyPress == .leftStickClick && twoSticks == .rightStickClick,
+               detail: "B \(String(describing: cubeB)), X \(String(describing: cubeX)), press \(String(describing: psPress)), Joy-Con \(String(describing: joyPress))")
+        record(cat, "A touchpad finger keeps its slot when the other finger lifts, on both PlayStation kinds",
+               pass: ds5Touch[33] & 0x80 != 0 && ds5Touch[37] == 0x01 && ds4Touch[35] & 0x80 != 0 && ds4Touch[39] == 0x01,
+               detail: "DualSense \(ds5Touch[33]) \(ds5Touch[37]), DualShock 4 \(ds4Touch[35]) \(ds4Touch[39])")
+    }
+
+    /// What reaches the virtual controller when presses come faster than
+    /// the poll, when a row's release can no longer come, and which
+    /// controller the editor's Play once presses.
+    private func runVirtualControllerEdgeTests() async {
+        let cat = "Virtual Controller"
+        typealias Engine = MappingEngine
+        // Pure rules first.
+        var trigger = BindingModel(input: InputEvent(type: .axis, index: 5, axisDirection: .positive),
+                                   outputs: [OutputAction(type: .gameController, controllerControl: .rightTrigger)])
+        let follows = Engine.rowFollowsVirtualAnalog(trigger)
+        let followsWaits = Engine.debugWaitsForRelease(trigger)
+        trigger.repeatCount = 3
+        let repeatedFollows = Engine.rowFollowsVirtualAnalog(trigger)
+        let keyRow = BindingModel(input: .button(0), outputs: [OutputAction(type: .gameController, controllerControl: .a)])
+        record(cat, "A trigger row that follows its trigger is ready at once after a preset switch, and Repeat makes it a press like Toggle and Turbo do",
+               pass: follows && !followsWaits && !repeatedFollows && Engine.debugWaitsForRelease(keyRow),
+               detail: "follows \(follows), waits \(followsWaits), with Repeat follows \(repeatedFollows), key row waits \(Engine.debugWaitsForRelease(keyRow))")
+        #if DEBUG
+        let name = "A press and its release inside one poll both reach the virtual controller, one poll each"
+        guard let engine = MappingEngine.current else { return }
+        guard !engine.outputsPaused, !engine.isSuspended, !engine.editorOpen, !engine.isRunning else {
+            skip(cat, name, detail: "A preset is running, outputs are paused or held back, or the editor is open")
+            return
+        }
+        var stickLeft = OutputAction(type: .gameController, controllerControl: .leftStickLeft)
+        stickLeft.controllerRampMs = 200
+        var stickRight = OutputAction(type: .gameController, controllerControl: .leftStickRight)
+        stickRight.controllerRampMs = 200
+        let left = BindingModel(input: .button(0), outputs: [stickLeft])
+        let right = BindingModel(input: .button(1), outputs: [stickRight])
+        let right2 = BindingModel(input: .button(4), outputs: [stickRight])
+        let right3 = BindingModel(input: .button(5), outputs: [stickRight])
+        let held = BindingModel(input: .button(2), outputs: [OutputAction(type: .gameController, controllerControl: .rightTrigger)])
+        var two = JoystickMapping(tag: "Two", bindings: [BindingModel(input: .button(3), outputs: [OutputAction(type: .gameController, controllerControl: .b)])])
+        two.virtualPlayer = 2
+        let preset = Preset(name: "Bench virtual edges", tag: "Tests",
+                            joysticks: [JoystickMapping(tag: "Pad", bindings: [left, right, held, right2, right3]), two])
+        let leftKey = MappingEngine.rowKey(group: 0, row: left.id)
+        let rightKey = MappingEngine.rowKey(group: 0, row: right.id)
+        let right2Key = MappingEngine.rowKey(group: 0, row: right2.id)
+        let right3Key = MappingEngine.rowKey(group: 0, row: right3.id)
+        let heldKey = MappingEngine.rowKey(group: 0, row: held.id)
+        let savedStats = StatsService.shared.stats
+        engine.debugLizardSink = { _ in }
+        engine.debugQuiet = true
+        engine.debugVirtualSink = { _ in }
+        defer {
+            engine.debugQuiet = false
+            engine.debugLizardSink = nil
+            engine.debugVirtualSink = nil
+            StatsService.shared.debugRestore(savedStats)
+        }
+        func poll(_ times: Int = 1) { for _ in 0..<times { engine.debugPollOnce() } }
+        func hasA() -> Bool { engine.debugVirtualStates[0].buttons.contains(.a) }
+        let a = [OutputAction(type: .gameController, controllerControl: .a)]
+        engine.debugStartQuiet(preset)
+        poll(3)
+        // One tap inside one poll.
+        engine.debugFire(a, press: true, owner: "0:tap")
+        engine.debugFire(a, press: false, owner: "0:tap")
+        poll(); let tapDown = hasA()
+        poll(); let tapUp = !hasA()
+        // A turbo faster than the poll: the same row twice.
+        engine.debugFire(a, press: true, owner: "0:turbo")
+        engine.debugFire(a, press: false, owner: "0:turbo")
+        engine.debugFire(a, press: true, owner: "0:turbo")
+        engine.debugFire(a, press: false, owner: "0:turbo")
+        var turbo: [Bool] = []
+        for _ in 0..<5 { poll(); turbo.append(hasA()) }
+        // A double tap: a new owner for each tap.
+        engine.debugFire(a, press: true, owner: "0:x#pulse-1")
+        engine.debugFire(a, press: false, owner: "0:x#pulse-1")
+        engine.debugFire(a, press: true, owner: "0:x#pulse-2")
+        var double: [Bool] = []
+        for _ in 0..<3 { poll(); double.append(hasA()) }
+        engine.debugFire(a, press: false, owner: "0:x#pulse-2")
+        poll(); double.append(hasA())
+        record(cat, name,
+               pass: tapDown && tapUp && turbo == [true, false, true, false, false] && double == [true, false, true, false],
+               detail: "tap \(tapDown) then up \(tapUp), turbo \(turbo), double tap \(double)")
+
+        // Ramp-up both ways: one way held, the other pressed and let go.
+        let rampName = "Ramp-up: with one way held, a press the other way turns the stick over, and letting it go hands the stick back to the held way"
+        func leftX() -> Float { engine.debugVirtualStates[0].leftX }
+        func run(_ ms: Int) async { for _ in 0..<max(1, ms / 10) { poll(); try? await Task.sleep(for: .milliseconds(10)) } }
+        engine.debugHold(leftKey, true); await run(320)
+        let heldLeft = leftX()
+        engine.debugHold(rightKey, true); await run(80)
+        let turning = leftX()
+        await run(400)
+        let turnedRight = leftX()
+        engine.debugHold(rightKey, false); await run(80)
+        let handingBack = leftX()
+        await run(400)
+        let backLeft = leftX()
+        engine.debugHold(leftKey, false); await run(320)
+        let rested = leftX()
+        record(cat, rampName,
+               pass: heldLeft < -0.99 && turning > heldLeft && turning < 0.5 && turnedRight > 0.99
+                   && handingBack < turnedRight && handingBack > -0.5 && backLeft < -0.99 && abs(rested) < 0.001,
+               detail: "held left \(heldLeft), turning \(turning), right \(turnedRight), handing back \(handingBack), back left \(backLeft), rest \(rested)")
+
+        // Several held rows: two hold right, one taps left; then one right,
+        // one left, another right, let go in turn. A row still held always
+        // has the stick at the end.
+        let manyName = "Ramp-up with several rows held: whichever rows are still held take the stick back once the others let go"
+        engine.debugHold(rightKey, true); engine.debugHold(right2Key, true); await run(320)
+        engine.debugHold(leftKey, true); await run(320)
+        engine.debugHold(leftKey, false); await run(320)
+        engine.debugHold(rightKey, false); await run(320)
+        let stillRight = leftX()
+        engine.debugHold(right2Key, false); await run(320)
+        let restA = leftX()
+        engine.debugHold(rightKey, true); await run(320)
+        engine.debugHold(leftKey, true); await run(320)
+        engine.debugHold(right3Key, true); await run(320)
+        engine.debugHold(leftKey, false); await run(100)
+        engine.debugHold(right3Key, false); await run(320)
+        let backToFirst = leftX()
+        engine.debugHold(rightKey, false); await run(320)
+        let restB = leftX()
+        // A ramp pressed again while it waits behind the other way (a
+        // macro's next pass) still lets the stick rest once released.
+        var leftRamp = OutputAction(type: .gameController, controllerControl: .leftStickLeft)
+        leftRamp.controllerRampMs = 200
+        var rightRamp = OutputAction(type: .gameController, controllerControl: .leftStickRight)
+        rightRamp.controllerRampMs = 200
+        engine.debugFire([leftRamp], press: true, owner: "0:again"); await run(250)
+        engine.debugFire([rightRamp], press: true, owner: "0:other"); await run(250)
+        engine.debugFire([leftRamp], press: true, owner: "0:again"); await run(250)
+        engine.debugFire([rightRamp], press: false, owner: "0:other"); await run(100)
+        engine.debugFire([leftRamp], press: false, owner: "0:again"); await run(350)
+        let againRest = leftX()
+        record(cat, "A Ramp-up row pressed again while it waited behind the other way lets the stick rest once released",
+               pass: abs(againRest) < 0.001, detail: "after the release \(againRest)")
+        // Against a row with no Ramp-up: the turnover glides through the
+        // middle instead of hiding behind that row's hold, and once let go
+        // the held row has the stick back at once.
+        let plainLeft = [OutputAction(type: .gameController, controllerControl: .leftStickLeft)]
+        let plainRight = [OutputAction(type: .gameController, controllerControl: .leftStickRight)]
+        var slowRight = OutputAction(type: .gameController, controllerControl: .leftStickRight)
+        slowRight.controllerRampMs = 1000
+        var quickLeft = OutputAction(type: .gameController, controllerControl: .leftStickLeft)
+        quickLeft.controllerRampMs = 300
+        engine.debugFire(plainLeft, press: true, owner: "0:plainL"); await run(50)
+        let plainHeld = leftX()
+        engine.debugFire([slowRight], press: true, owner: "0:slowR"); await run(250)
+        let gliding = leftX()
+        await run(1300)
+        let overRight = leftX()
+        engine.debugFire([slowRight], press: false, owner: "0:slowR"); await run(60)
+        let plainBack = leftX()
+        engine.debugFire(plainLeft, press: false, owner: "0:plainL"); await run(1100)
+        let plainRest = leftX()
+        let plainCase = "A Ramp-up pressed against a direction held without one glides the stick through the middle, and the held direction has it back at once on release"
+        if !(engine.isRunning && engine.activePreset?.id == preset.id) {
+            skip(cat, plainCase, detail: "another preset took the engine during the case")
+        } else {
+        record(cat, plainCase,
+               pass: plainHeld < -0.99 && gliding > -0.95 && gliding < -0.2 && overRight > 0.2 && plainBack < -0.99 && abs(plainRest) < 0.001,
+               detail: "held \(plainHeld), turning \(gliding), over \(overRight), back \(plainBack), rest \(plainRest)")
+        }
+        // A Ramp-up easing back after its release no longer beats a
+        // direction still held the other way.
+        engine.debugFire(plainRight, press: true, owner: "0:plainR"); await run(50)
+        engine.debugFire([quickLeft], press: true, owner: "0:quickL")
+        var path: [String] = []
+        for _ in 0..<8 { await run(100); path.append(String(format: "%.2f", leftX())) }
+        let tables = engine.debugLeftStickTables
+        let turnedLeft = leftX()
+        engine.debugFire([quickLeft], press: false, owner: "0:quickL"); await run(60)
+        let heldWins = leftX()
+        engine.debugFire(plainRight, press: false, owner: "0:plainR"); await run(500)
+        let quickRest = leftX()
+        let quickCase = "A Ramp-up let go while the other way is still held hands the stick to that way at once, not after its easing"
+        if !(engine.isRunning && engine.activePreset?.id == preset.id) {
+            skip(cat, quickCase, detail: "another preset took the engine during the case")
+        } else {
+        record(cat, quickCase,
+               pass: turnedLeft < -0.99 && heldWins > 0.99 && abs(quickRest) < 0.001,
+               detail: "turned \(turnedLeft), after the release \(heldWins), rest \(quickRest); path \(path); \(tables)")
+        }
+        record(cat, manyName,
+               pass: stillRight > 0.99 && abs(restA) < 0.001 && backToFirst > 0.99 && abs(restB) < 0.001,
+               detail: "one of two right rows let go \(stillRight), rest \(restA); right, left, right let go in turn \(backToFirst), rest \(restB)")
+
+        // Rows whose release can no longer come.
+        let lostName = "Virtual controls are let go when their pad leaves and after a forced release, and the controllers rest"
+        engine.debugHold(heldKey, true); poll(2)
+        let heldTrigger = engine.debugVirtualStates[0].rightTrigger
+        engine.debugHold(heldKey, false)
+        engine.debugFire([OutputAction(type: .gameController, controllerControl: .x)], press: true, owner: "0:gone")
+        engine.debugFire([OutputAction(type: .gameController, controllerControl: .y)], press: true, owner: "1:stays")
+        poll(2)
+        engine.debugReleaseVirtualGroup(0); poll(2)
+        let afterLeave = engine.debugVirtualStates.map(\.buttons)
+        engine.debugFire([OutputAction(type: .gameController, controllerControl: .x)], press: true, owner: "0:hold#hold")
+        poll(2)
+        engine.debugSquareAfterForcedRelease(); poll(2)
+        let afterForced = engine.debugVirtualStates.allSatisfy { $0 == VirtualGamepadState() }
+        record(cat, lostName,
+               pass: heldTrigger == 1 && afterLeave == [[], [.y], [], []] && afterForced,
+               detail: "trigger held \(heldTrigger), after the pad left \(afterLeave), after a forced release at rest \(afterForced)")
+        // Only the freeze watchdog rested the controllers itself; after an
+        // Accessibility change they still show what was held, so the next
+        // poll must send them at rest.
+        engine.debugFire(a, press: true, owner: "0:held#hold"); poll(2)
+        let accessHeld = hasA()
+        engine.debugSquareAfterForcedRelease(reason: "accessibility"); poll(2)
+        let accessLetGo = !hasA() && engine.debugVirtualTablesEmpty
+        let keptAccessibility = engine.debugShownKeptAfterForcedRelease(reason: "accessibility")
+        let keptFreeze = engine.debugShownKeptAfterForcedRelease(reason: "freeze")
+        record(cat, "After an Accessibility change a held virtual control is sent at rest; after a freeze the watchdog already rested it",
+               pass: accessHeld && accessLetGo && keptAccessibility && !keptFreeze,
+               detail: "held \(accessHeld), let go \(accessLetGo), shown kept after Accessibility \(keptAccessibility), after a freeze \(keptFreeze)")
+
+        // Play once presses the controller of the row's group.
+        let playName = "The editor's Play once presses the virtual controller of the row's group"
+        let steps = [MacroStep(action: OutputAction(type: .gameController, controllerControl: .a), delayMs: 0, holdMs: 150)]
+        var onTwo = false, onOne = false
+        if engine.playMacroFromEditor(steps, speed: 1, jitterPercent: 0, virtualPlayer: 2) {
+            for _ in 0..<40 {
+                poll()
+                if engine.debugVirtualStates[1].buttons.contains(.a) { onTwo = true }
+                if engine.debugVirtualStates[0].buttons.contains(.a) { onOne = true }
+                if !engine.editorPlaybackRunning, onTwo { break }
+                try? await Task.sleep(for: .milliseconds(10))
+            }
+        }
+        for _ in 0..<30 where engine.editorPlaybackRunning { try? await Task.sleep(for: .milliseconds(10)) }
+        poll(2)
+        let playRested = engine.debugVirtualStates.allSatisfy { $0 == VirtualGamepadState() }
+        engine.debugStopQuiet()
+        record(cat, playName, pass: onTwo && !onOne && playRested,
+               detail: "Controller 2 pressed \(onTwo), Controller 1 pressed \(onOne), rest after \(playRested)")
+
+        // A Switch Pro's ZL and ZR are buttons: How far and Ramp-up kept
+        // from another kind (hidden in the editor) do not hold them back.
+        var zr = OutputAction(type: .gameController, controllerControl: .rightTrigger)
+        zr.controllerAmount = 10
+        zr.controllerRampMs = 2000
+        var switchPreset = Preset(name: "Bench Switch triggers", tag: "Tests",
+                                  joysticks: [JoystickMapping(tag: "Pad", bindings: [BindingModel(input: .button(0), outputs: [zr])])])
+        switchPreset.virtualControllerKind = .switchPro
+        engine.debugStartQuiet(switchPreset)
+        poll(3)
+        engine.debugFire([zr], press: true, owner: "0:zr")
+        poll(2)
+        let zrDown = engine.debugVirtualStates[0].rightTrigger
+        engine.debugFire([zr], press: false, owner: "0:zr")
+        poll(2)
+        let zrUp = engine.debugVirtualStates[0].rightTrigger
+        engine.debugStopQuiet()
+        record(cat, "On a Switch Pro, ZR presses all the way at once and lets go at once, whatever How far and Ramp-up a row kept",
+               pass: zrDown == 1 && zrUp == 0, detail: "pressed \(zrDown), let go \(zrUp)")
+        #endif
+    }
+
+    /// Ramp-up on a Virtual Controller stick or trigger, and a trigger's
+    /// click kept out of Send every control where the trigger reads as a
+    /// pull: a key eases a trigger in and out like a foot on a pedal, and a
+    /// real trigger alone sets how far the virtual one goes.
+    private func runVirtualRampTests() {
+        let cat = "Virtual Controller"
+        var gas = OutputAction(type: .gameController, controllerControl: .rightTrigger)
+        gas.controllerRampMs = 500
+        var halfGas = gas
+        halfGas.controllerAmount = 50
+        var button = OutputAction(type: .gameController, controllerControl: .a)
+        button.controllerRampMs = 500
+        let gasBack = try? JSONDecoder().decode(OutputAction.self, from: JSONEncoder().encode(halfGas))
+        let plainText = (try? JSONEncoder().encode(OutputAction(type: .gameController, controllerControl: .rightTrigger)))
+            .map { String(decoding: $0, as: UTF8.self) } ?? ""
+        record(cat, "Ramp-up on a stick or trigger is saved, read back from its text, shown in its name, and never on a button",
+               pass: gas.resolvedControllerRamp == 0.5 && gas.serialized == "gcn rt r500" && halfGas.serialized == "gcn rt 50 r500"
+                   && OutputAction.parse("gcn rt 50 r500").map { $0.controllerRampMs == 500 && $0.controllerAmount == 50 } == true
+                   && OutputAction.parse("gcn rt r9000")?.controllerRampMs == nil && OutputAction.parse("gcn a r500")?.controllerRampMs == nil
+                   && button.resolvedControllerRamp == 0 && gasBack?.controllerRampMs == 500
+                   && !plainText.contains("controllerRampMs") && gas.displayName != OutputAction(type: .gameController, controllerControl: .rightTrigger).displayName,
+               detail: "\(gas.serialized), \(halfGas.serialized), \(gas.displayName)")
+        // The pace: rest to the amount in the ramp's time, back the same way,
+        // and a press again part way back carries on from where it is.
+        typealias Engine = MappingEngine
+        let up = Engine.ramped(nil, press: true, amount: 1, seconds: 0.5, now: 10)
+        let half = Engine.ramped(nil, press: true, amount: 0.5, seconds: 0.5, now: 10)
+        let down = Engine.VirtualRamp(from: up.value(at: 10.25), to: 0, start: 10.25, perSecond: up.perSecond)
+        let again = Engine.ramped(down, press: true, amount: 1, seconds: 0.5, now: 10.35)
+        func near(_ a: Float, _ b: Float) -> Bool { abs(a - b) < 0.001 }
+        record(cat, "Ramp-up eases a stick or trigger to its amount in the set time and back at the same pace",
+               pass: near(up.value(at: 10), 0) && near(up.value(at: 10.25), 0.5) && near(up.value(at: 10.5), 1) && near(up.value(at: 12), 1)
+                   && near(half.value(at: 10.25), 0.25) && near(half.value(at: 10.5), 0.5)
+                   && near(down.value(at: 10.35), 0.3) && near(down.value(at: 10.5), 0) && near(down.value(at: 11), 0)
+                   && near(again.value(at: 10.35), 0.3) && near(again.value(at: 10.45), 0.5),
+               detail: "up \(up.value(at: 10.25)), half \(half.value(at: 10.25)), down \(down.value(at: 10.35)), again \(again.value(at: 10.45))")
+        let fast = Engine.rampsAtSpeed([gas, OutputAction(type: .gameController, controllerControl: .a)], speed: 2)
+        let same = Engine.rampsAtSpeed([gas], speed: 1)
+        var damaged = gas
+        damaged.controllerRampMs = Int.max
+        let slow = Engine.rampsAtSpeed([damaged], speed: 0.25)
+        record(cat, "A macro step's Ramp-up follows the row's playback speed, as its waits and holds do",
+               pass: fast.first?.controllerRampMs == 250 && fast.last?.controllerRampMs == nil && same.first?.controllerRampMs == 500
+                   && slow.first?.controllerRampMs == 20_000 && slow.first?.resolvedControllerRamp == 20
+                   && damaged.clampedValues().controllerRampMs == 5000,
+               detail: "at 2x \(String(describing: fast.first?.controllerRampMs)), at 1x \(String(describing: same.first?.controllerRampMs))")
+        let keyRow = BindingModel(input: .button(0), outputs: [gas])
+        let axisRow = BindingModel(input: InputEvent(type: .axis, index: 5, axisDirection: .positive), outputs: [gas])
+        record(cat, "Ramp-up is offered where a key or button holds a stick or trigger, not where a stick or trigger follows its own input",
+               pass: !Engine.rowFollowsVirtualAnalog(keyRow) && Engine.rowFollowsVirtualAnalog(axisRow),
+               detail: "key \(Engine.rowFollowsVirtualAnalog(keyRow)), axis \(Engine.rowFollowsVirtualAnalog(axisRow))")
+        // Send every control: where the trigger reads as a pull, its click
+        // would hold the virtual trigger all the way from the first touch.
+        typealias Scaffold = ControllerScaffold
+        typealias Heading = ControllerScaffold.SectionName
+        var pull = Scaffold.DeviceCapabilities(deviceName: "Pad")
+        pull.triggers = true
+        pull.buttons = [(0, "A"), (6, "L2"), (7, "R2")]
+        let pullRows = Scaffold.virtualControllerRows(for: Scaffold.controls(for: pull), caps: pull, existing: [])
+        var clicks = Scaffold.DeviceCapabilities(deviceName: "Pad")
+        clicks.buttons = [(0, "A"), (6, "ZL"), (7, "ZR")]
+        let clickRows = Scaffold.virtualControllerRows(for: Scaffold.controls(for: clicks), caps: clicks, existing: [])
+        func target(_ rows: [BindingModel], _ input: String) -> GameControllerControl? {
+            rows.first { $0.input.serialized == input }?.outputs.first?.controllerControl
+        }
+        record(cat, "Send every control: a trigger that reads as a pull sets the virtual trigger by its pull alone; a trigger with only a click presses it",
+               pass: target(pullRows, "axi 4 +") == .leftTrigger && target(pullRows, "axi 5 +") == .rightTrigger
+                   && !pullRows.contains { $0.input.serialized == "btn 6" || $0.input.serialized == "btn 7" }
+                   && target(clickRows, "btn 6") == .leftTrigger && target(clickRows, "btn 7") == .rightTrigger,
+               detail: "pull: \(pullRows.map { $0.input.serialized }), clicks: \(clickRows.map { $0.input.serialized })")
+        // Through the engine: a key on the right trigger with Ramp-up.
+        let name = "A key with Ramp-up eases the virtual trigger in while held and out once let go, through the engine"
+        #if DEBUG
+        guard let engine = MappingEngine.current else { return }
+        guard !engine.outputsPaused, !engine.isSuspended, !engine.editorOpen, !engine.isRunning else {
+            skip(cat, name, detail: "A preset is running, outputs are paused or held back, or the editor is open")
+            return
+        }
+        var quick = gas
+        quick.controllerRampMs = 300
+        let rows = [BindingModel(input: .button(0), outputs: [quick])]
+        let preset = Preset(name: "Bench ramp", tag: "Tests", joysticks: [JoystickMapping(tag: "Pad", bindings: rows)])
+        let key = MappingEngine.rowKey(group: 0, row: rows[0].id)
+        let savedStats = StatsService.shared.stats
+        var states: [VirtualGamepadState] = []
+        engine.debugLizardSink = { _ in }
+        engine.debugQuiet = true
+        engine.debugVirtualSink = { states.append($0) }
+        defer {
+            engine.debugQuiet = false
+            engine.debugLizardSink = nil
+            engine.debugVirtualSink = nil
+            StatsService.shared.debugRestore(savedStats)
+        }
+        func poll(_ times: Int) { for _ in 0..<times { engine.debugPollOnce() } }
+        engine.debugStartQuiet(preset)
+        poll(4)
+        engine.debugHold(key, true); poll(2)
+        let start = engine.debugVirtualState.rightTrigger
+        Thread.sleep(forTimeInterval: 0.15); poll(1)
+        let partWay = engine.debugVirtualState.rightTrigger
+        Thread.sleep(forTimeInterval: 0.25); poll(1)
+        let full = engine.debugVirtualState.rightTrigger
+        engine.debugHold(key, false); poll(2)
+        let easingOut = engine.debugVirtualState.rightTrigger
+        Thread.sleep(forTimeInterval: 0.4); poll(2)
+        let rest = engine.debugVirtualState == VirtualGamepadState()
+        engine.debugStopQuiet()
+        record(cat, name,
+               pass: start < 0.2 && partWay > 0.25 && partWay < 0.85 && full == 1 && easingOut > 0.5 && rest,
+               detail: "start \(start), part way \(partWay), full \(full), easing out \(easingOut), rest \(rest)")
+        #endif
     }
 
     /// The Game Controller output: its model, how held and analog controls
@@ -4882,14 +6063,89 @@ final class TestBenchService: ObservableObject {
         let mixed = VirtualGamepad.state(held: [.a, .dpadLeft, .leftStickUp],
                                          analog: [.leftStickRight: 0.25, .leftStickLeft: 0.75, .rightTrigger: 0.4, .b: 0.6, .x: 0.3,
                                                   .rightStickDown: 7, .leftTrigger: .nan])
-        record(cat, "Held and analog controls combine: a held one is all the way, opposite ways subtract, a button presses past half",
-               pass: mixed.buttons == [.a, .b, .dpadLeft] && abs(mixed.leftX + 0.5) < 0.001 && mixed.leftY == 1
+        // Left at -0.5 with up all the way is past a stick's round edge, so
+        // it comes back to the edge in the same direction: -0.5, 1 over its
+        // length, 1.118.
+        record(cat, "Held and analog controls combine: a held one is all the way, opposite ways subtract, the stick stays within its round edge, a button presses past half",
+               pass: mixed.buttons == [.a, .b, .dpadLeft] && abs(mixed.leftX + 0.4472) < 0.001 && abs(mixed.leftY - 0.8944) < 0.001
                    && mixed.rightX == 0 && mixed.rightY == -1 && abs(mixed.rightTrigger - 0.4) < 0.001 && mixed.leftTrigger == 0
                    && VirtualGamepad.state(held: [], analog: [:]) == VirtualGamepadState(),
                detail: "\(mixed)")
         record(cat, "The app knows its own virtual controller by name and by serial, and no real pad by either",
                pass: VirtualGamepad.isOwn(controllerName: VirtualGamepad.properties(index: 1)[kIOHIDProductKey] as? String)
                    && !VirtualGamepad.isOwn(controllerName: "Xbox Wireless Controller") && !VirtualGamepad.isOwn(controllerName: nil))
+        // The PlayStation kind: the same controls as a DualSense carries them.
+        typealias PS = VirtualDualSenseReport
+        var psState = VirtualGamepadState()
+        psState.buttons = [.a, .rightShoulder, .menu, .dpadUp, .dpadRight, .guide, .share]
+        psState.leftX = 1
+        psState.rightY = -1
+        psState.rightTrigger = 1
+        let ps = PS.input(psState, counter: 7, clock: 0x0102_0304)
+        let psRest = PS.input(VirtualGamepadState())
+        record(cat, "A PlayStation report carries each control where a DualSense has it, and rests in the middle",
+               pass: ps.count == PS.inputLength && ps[0] == PS.inputReportID && ps[1] == 255 && ps[2] == 0x80 && ps[3] == 0x80
+                   && ps[4] == 255 && ps[5] == 0 && ps[6] == 255
+                   && ps[7] == 7 && ps[8] == 0x21 && ps[9] == 0x2A && ps[10] == 0x03 && ps[28] == 0x04 && ps[31] == 0x01
+                   && psRest[1] == 0x80 && psRest[2] == 0x80 && psRest[3] == 0x80 && psRest[4] == 0x80 && psRest[8] == 8
+                   && psRest[9] == 0 && psRest[10] == 0,
+               detail: ps.prefix(11).map { String(format: "%02x", $0) }.joined(separator: " "))
+        // What a game reads after macOS's cut is the position the row asked for.
+        let psReadBack = [(Float(0.05), Float(0)), (0.2, 0), (0.5, 0), (-0.5, 0.5), (0, -0.8), (0.3, 0.9), (1, 0), (0.7, -0.7)].allSatisfy { x, y in
+            var state = VirtualGamepadState()
+            state.leftX = x
+            state.leftY = y
+            let report = PS.input(state)
+            let read = VirtualGamepadReport.readThroughDeadzone(x: PS.stickValue(report[1]), y: PS.stickValue(report[2], inverted: true),
+                                                                deadzone: PS.stickDeadzone)
+            // A step of the report's byte is 1/127 of the travel.
+            return abs(read.x - x) < 0.012 && abs(read.y - y) < 0.012
+        }
+        record(cat, "A PlayStation stick reads to a game as the position asked for, past the part macOS cuts from its middle",
+               pass: psReadBack && PS.stick(0) == 0x80 && PS.stick(1) == 255 && PS.stick(-1) == 0 && PS.stick(.nan) == 0x80)
+        var psRumble = [UInt8](repeating: 0, count: PS.outputLength)
+        psRumble[0] = PS.outputReportID
+        psRumble[1] = 0x03
+        psRumble[3] = 255
+        psRumble[4] = 128
+        let psMotors = PS.rumble(report: psRumble)
+        record(cat, "A PlayStation controller answers the reports a host asks for on connecting, and reads a game's rumble",
+               pass: PS.feature(id: 0x05, index: 1)?.count == 41 && PS.feature(id: 0x09, index: 1)?.count == 20
+                   && PS.feature(id: 0x20, index: 1)?.count == 64 && PS.feature(id: 0x09, index: 1) != PS.feature(id: 0x09, index: 2)
+                   && PS.feature(id: 0x77, index: 1) == nil && psMotors?.weak == 1 && abs((psMotors?.strong ?? 0) - 128.0 / 255) < 0.001
+                   && PS.rumble(report: [UInt8](repeating: 0, count: PS.outputLength - 1)) == nil
+                   && VirtualGamepad.properties(index: 1, kind: .playStation)[kIOHIDVendorIDKey] as? Int == PS.vendorID
+                   && VirtualGamepad.properties(index: 1, kind: .playStation)[kIOHIDProductIDKey] as? Int == PS.productID
+                   && VirtualGamepad.isOwn(controllerName: VirtualGamepad.properties(index: 1, kind: .playStation)[kIOHIDProductKey] as? String))
+        func words(_ text: String) -> [String] { text.split(separator: " ").map(String.init) }
+        record(cat, "Every control has a name on both kinds of controller, and the macro text reads either one's words",
+               pass: every.allSatisfy { control in
+                   !control.menuName(as: .xbox).isEmpty && !control.menuName(as: .playStation).isEmpty
+                       && Control.fromMacroWords(words(control.macroWords(as: .playStation)))?.control == control
+                       && Control.fromMacroWords(words(control.macroWords(as: .xbox)))?.control == control
+               } && Set(every.map { $0.menuName(as: .playStation) }).count == every.count
+                   && Control.a.menuName(as: .playStation) != Control.a.menuName(as: .xbox)
+                   && Control.dpadUp.menuName(as: .playStation) == Control.dpadUp.menuName(as: .xbox)
+                   && Control.fromMacroWords(["cross"])?.control == .a && Control.fromMacroWords(["ps"])?.control == .guide
+                   && Control.fromMacroWords(["l2", "50%"])?.control == .leftTrigger)
+        var kindPreset = Preset(name: "Kind")
+        kindPreset.virtualControllerKind = .playStation
+        let kindData = try? JSONEncoder().encode(kindPreset)
+        let kindBack = kindData.flatMap { try? JSONDecoder().decode(Preset.self, from: $0) }
+        let plainText = (try? JSONEncoder().encode(Preset(name: "Plain"))).flatMap { String(data: $0, encoding: .utf8) } ?? "virtualControllerKind"
+        // A kind this build does not know, as a later one might write it.
+        var newerKept = false
+        if let data = kindData, var object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] {
+            object["virtualControllerKind"] = "another"
+            if let newer = try? JSONSerialization.data(withJSONObject: object),
+               let read = try? JSONDecoder().decode(Preset.self, from: newer),
+               let again = try? JSONEncoder().encode(read),
+               let written = (try? JSONSerialization.jsonObject(with: again)) as? [String: Any] {
+                newerKept = read.virtualControllerKind == nil && written["virtualControllerKind"] as? String == "another"
+            }
+        }
+        record(cat, "A preset keeps its kind of virtual controller, writes none for Xbox, and keeps a kind from a newer build as written",
+               pass: kindBack?.virtualControllerKind == .playStation && !plainText.contains("virtualControllerKind") && newerKept)
         let name = "Rows press the virtual controller through the engine: a button, a stick direction and a trigger, two rows on one control, and a stop lets go"
         #if DEBUG
         guard let engine = MappingEngine.current else { return }
@@ -4932,13 +6188,14 @@ final class TestBenchService: ObservableObject {
         let moved = states.last.map { $0.leftX == 1 && $0.rightTrigger == 1 && $0.buttons.isEmpty } ?? false
         let before = states.count
         engine.debugStopQuiet()
+        let letGo = engine.debugVirtualTablesEmpty
         engine.debugStartQuiet(Preset(name: "Bench no pad", tag: "Tests", joysticks: [JoystickMapping(tag: "Pad", bindings: [
             BindingModel(input: .button(0), outputs: [OutputAction(type: .key, keyCode: 104)])])]))
         poll(3)
         engine.debugStopQuiet()
         record(cat, name,
-               pass: quiet && aDown && stillDown && aUp && moved && states.count == before,
-               detail: "nothing at rest \(quiet), A down \(aDown), still down with one of its two rows up \(stillDown), up \(aUp), stick and trigger \(moved), \(states.count) states")
+               pass: quiet && aDown && stillDown && aUp && moved && letGo && states.count == before,
+               detail: "nothing at rest \(quiet), A down \(aDown), still down with one of its two rows up \(stillDown), up \(aUp), stick and trigger \(moved), let go at the stop \(letGo), \(states.count) states")
         #endif
     }
 
@@ -5042,11 +6299,24 @@ final class TestBenchService: ObservableObject {
         record(cat, "A blocked key that is held is checked against the hardware's key table, as the session never sees a key the block swallowed",
                pass: ExternalInputDeviceService.heldKeyTable(swallowed: true) == .hidSystemState
                    && ExternalInputDeviceService.heldKeyTable(swallowed: false) == .combinedSessionState)
+        // The mouse exactly: moving right looks right, up looks up, the left
+        // button fires and the right one aims.
+        var mouseMap: [String: GameControllerControl] = [:]
+        for row in shippedRows where row.input.type == .extMouse { mouseMap[row.input.serialized] = row.outputs.first?.controllerControl }
+        func mouseKey(_ kind: ExtMouseKind, _ direction: AxisDirection) -> String {
+            InputEvent(type: .extMouse, index: 0, axisDirection: direction, extMouseKind: kind).serialized
+        }
+        let expectedMouse: [String: GameControllerControl] = [
+            mouseKey(.moveX, .positive): .rightStickRight, mouseKey(.moveX, .negative): .rightStickLeft,
+            mouseKey(.moveY, .negative): .rightStickUp, mouseKey(.moveY, .positive): .rightStickDown,
+            InputEvent.extMouseButton(0).serialized: .rightTrigger, InputEvent.extMouseButton(1).serialized: .leftTrigger,
+        ]
         record(cat, "The built-in Virtual Controller preset is the keyboard and mouse as a controller: every control but Home and Share, a note on every row, and the mouse on the right stick",
                pass: driven.count == Control.allCases.count - 2 && !driven.contains(.guide) && !driven.contains(.share)
                    && shippedRows.dropFirst().allSatisfy { $0.outputs.count == 1 && $0.outputs[0].type == .gameController }
                    && shippedRows.allSatisfy { !($0.note ?? "").isEmpty && [.extKey, .extMouse].contains($0.input.type) && $0.section != nil }
                    && shippedRows.filter { MappingEngine.mouseFollowsVirtualStick($0) }.compactMap { $0.outputs.first?.controllerControl }.count == 4
+                   && mouseMap == expectedMouse
                    && Set(shippedRows.map(\.input.serialized)).count == shippedRows.count
                    && shipped.joysticks.first?.macInputName != nil
                    && ExamplePresets.all.contains { $0.name == shipped.name }
@@ -5135,12 +6405,34 @@ final class TestBenchService: ObservableObject {
         let stepDown = states.last?.buttons == [.b]
         engine.debugFire(step, press: false, owner: "bench-macro-step"); poll(2)
         let stepUp = states.last == VirtualGamepadState()
+        // Two rows on one stick direction and one on the other way: after
+        // the row tapped last lets go, the later of the two still held wins.
+        let stickLeft = [OutputAction(type: .gameController, controllerControl: .leftStickLeft)]
+        let stickRight = [OutputAction(type: .gameController, controllerControl: .leftStickRight)]
+        engine.debugFire(stickLeft, press: true, owner: "bench-left-held"); poll(2)
+        engine.debugFire(stickRight, press: true, owner: "bench-right-held"); poll(2)
+        let laterRight = states.last?.leftX == 1
+        engine.debugFire(stickLeft, press: true, owner: "bench-left-tapped"); poll(2)
+        let tappedLeft = states.last?.leftX == -1
+        engine.debugFire(stickLeft, press: false, owner: "bench-left-tapped"); poll(2)
+        let rightAgain = states.last?.leftX == 1
+        engine.debugFire(stickRight, press: false, owner: "bench-right-held")
+        engine.debugFire(stickLeft, press: false, owner: "bench-left-held"); poll(3)
+        record(cat, "With two rows on one stick direction and one on the other, a row tapped and let go hands the stick back to the later of the two still held",
+               pass: laterRight && tappedLeft && rightAgain && states.last == VirtualGamepadState(),
+               detail: "right after left \(laterRight), tap left \(tappedLeft), right again \(rightAgain)")
         engine.debugStopQuiet()
-        // The built-in preset through real keyboard and mouse events.
-        engine.debugStartQuiet(shipped)
+        // The built-in preset through real keyboard and mouse events, at
+        // 120 polls a second, the rate its mouse numbers are for.
+        engine.debugStartQuiet(shipped, pollHz: 120)
         poll(4)
         let events = states.count
+        // Statistics counts each Virtual Controller press once: a key or a
+        // mouse button is a press, a moving mouse on a stick is not one a report.
+        func pressCount() -> Int { StatsService.shared.stats.totalVirtualControllerPresses }
+        let countAtStart = pressCount()
         engine.debugIngest(.keyDown(deviceID: "bench-kb", hidCode: 26)); poll(2)
+        let keyCounted = pressCount() - countAtStart
         let forward = states.last.map { $0.leftY == 1 && $0.leftX == 0 } ?? false
         // Shift to sprint while W is held: both, not one or the other.
         engine.debugIngest(.keyDown(deviceID: "bench-kb", hidCode: 225)); poll(2)
@@ -5152,6 +6444,7 @@ final class TestBenchService: ObservableObject {
         let keysUp = states.last == VirtualGamepadState()
         // The mouse moving right for a while, then still.
         var peak: Float = 0
+        let countBeforeMouse = pressCount()
         for _ in 0..<12 { engine.debugIngest(.mouseMove(deviceID: "bench-mouse", dx: 14, dy: 0)); poll(1); peak = max(peak, states.last?.rightX ?? 0) }
         let lookRight = peak > 0.9 && (states.last?.rightY ?? 1) == 0
         // A slower mouse, one report every fifth poll (24 a second):
@@ -5167,7 +6460,9 @@ final class TestBenchService: ObservableObject {
         let eased = (states.last?.rightX ?? 0) < peak && (states.last?.rightX ?? -1) > -0.5
         poll(20)
         let centered = states.last == VirtualGamepadState()
+        let mouseCounted = pressCount() - countBeforeMouse
         engine.debugIngest(.mouseButtonDown(deviceID: "bench-mouse", button: 0)); poll(2)
+        let fireCounted = pressCount() - countBeforeMouse - mouseCounted
         let fire = states.last?.rightTrigger == 1
         engine.debugIngest(.mouseButtonUp(deviceID: "bench-mouse", button: 0)); poll(3)
         let fireUp = states.last == VirtualGamepadState()
@@ -5175,9 +6470,12 @@ final class TestBenchService: ObservableObject {
         record(cat, "The built-in preset through the engine: W tilts the left stick, Shift with it sprints, Space presses A, a moving mouse eases the right stick over and back to rest, and a click pulls the right trigger",
                pass: states.count > events && forward && sprint && jump && keysUp && lookRight && steady && eased && centered && fire && fireUp,
                detail: "forward \(forward), sprint \(sprint), jump \(jump), keys up \(keysUp), look \(lookRight) peak \(peak), steady \(steady) lowest \(lowest), eased \(eased), centered \(centered), fire \(fire), up \(fireUp)")
+        record(cat, "Statistics counts a Virtual Controller press once for a key and once for a mouse button, and none for a mouse moving a stick",
+               pass: keyCounted == 1 && mouseCounted == 0 && fireCounted == 1,
+               detail: "key \(keyCounted), mouse moves \(mouseCounted), mouse button \(fireCounted)")
         // Speed on a mouse row: the same move pushes the stick further.
         func lookPeak(_ p: Preset) -> Float {
-            engine.debugStartQuiet(p); poll(4)
+            engine.debugStartQuiet(p, pollHz: 120); poll(4)
             var most: Float = 0
             for _ in 0..<14 { engine.debugIngest(.mouseMove(deviceID: "bench-mouse", dx: 7, dy: 0)); poll(1); most = max(most, states.last?.rightX ?? 0) }
             poll(20)
@@ -5657,9 +6955,9 @@ final class TestBenchService: ObservableObject {
                detail: "\(quick.single) single, \(quick.double) double")
     }
 
-    // MARK: - Third review
+    // MARK: - Scan, macros and arrival
 
-    private func runThirdAuditTests() {
+    private func runScanMacroAndArrivalTests() {
         runScanCompletionTests()
         runMacroKeyMarkerTests()
         runHostileInputTests()
@@ -5669,19 +6967,19 @@ final class TestBenchService: ObservableObject {
         runHeldPaneTests()
     }
 
-    // MARK: - Fourth review
+    // MARK: - Lanes: store, performance, pointer and voice, engine, devices, views
 
-    private func runFourthAuditTests() {
-        runNov9StoreTests()
-        runNov9PerformanceLaneTests()
-        runNov9PointerAndVoiceTests()
-        runNov9EngineTests()
-        runNov9DeviceTests()
-        runNov9ViewTests()
+    private func runLaneTests() {
+        runStoreLaneTests()
+        runPerformanceLaneTests()
+        runPointerAndVoiceLaneTests()
+        runEngineLaneTests()
+        runDeviceLaneTests()
+        runViewLaneTests()
     }
 
     /// Decoders, lights and the raw HID path (the devices lane).
-    private func runNov9DeviceTests() {
+    private func runDeviceLaneTests() {
         let raw = RawHIDGamepadService.shared
 
         // An Xbox pad over Bluetooth that sends report 0x02 keeps
@@ -5783,7 +7081,10 @@ final class TestBenchService: ObservableObject {
         }
         record(cat, "The descriptor's reports are the sizes the report builder writes",
                pass: at == descriptor.count && bits["in1"] == (VPad.inputLength - 1) * 8 && bits["in2"] == 8
-                   && bits["out3"] == (VPad.rumbleLength - 1) * 8 && bits["in4"] == 8,
+                   && bits["out3"] == (VPad.rumbleLength - 1) * 8 && bits["in4"] == 8
+                   && bits["in32"] == (VPad.wiredStateLength - 1) * 8 && bits["in7"] == (VPad.wiredGuideLength - 1) * 8
+                   && bits["out9"] == (VPad.wiredRumbleLength - 1) * 8
+                   && VirtualGamepad.properties(index: 1)[kIOHIDMaxInputReportSizeKey] as? Int == VPad.wiredStateLength,
                detail: "\(bits.sorted { $0.key < $1.key })")
         let rest = decoded(VirtualGamepadState())
         record(cat, "A controller at rest reads centered with nothing pressed",
@@ -5806,8 +7107,11 @@ final class TestBenchService: ObservableObject {
         // the middle of an Xbox stick.
         let gameLeft = VPad.readThroughDeadzone(x: m.axes[0] ?? 9, y: m.axes[1] ?? 9, deadzone: VPad.leftStickDeadzone)
         let gameRight = VPad.readThroughDeadzone(x: m.axes[2] ?? 9, y: m.axes[3] ?? 9, deadzone: VPad.rightStickDeadzone)
+        // The left stick can be moved by a fraction of a percent so SDL 3
+        // skips the report (see VirtualGamepadReport.input); all the way
+        // right is the furthest move, read as 0.992.
         record(cat, "Sticks and triggers arrive at their values, up as the report counts it",
-               pass: abs(gameLeft.x - 1) < 0.002 && abs(gameLeft.y + 1) < 0.002 && abs(gameRight.x + 1) < 0.002 && abs(gameRight.y - 0.5) < 0.002
+               pass: abs(gameLeft.x - 1) < 0.01 && abs(gameLeft.y + 1) < 0.01 && abs(gameRight.x + 1) < 0.002 && abs(gameRight.y - 0.5) < 0.002
                    && m.axes[4] == 1 && abs((m.axes[5] ?? 9) - 0.5) < 0.002,
                detail: "\(m.axes.sorted { $0.key < $1.key }), a game reads left \(gameLeft) right \(gameRight)")
         // Asked for and read back through that cut, at every push.
@@ -5841,9 +7145,111 @@ final class TestBenchService: ObservableObject {
                pass: asked?.strong == 1 && asked?.weak == 0.5
                    && VPad.rumble(report: [0x03, 0x00, 0, 0, 100, 50, 10, 0, 0])?.strong == 0
                    && VPad.rumble(report: [0x03, 0x03]) == nil)
+        // SDL 3 reads this controller as a wired pad (macOS reports its
+        // connection as Virtual) and takes every report as a wired packet.
+        // Each Bluetooth report must read as one packet it skips, at every
+        // stick position, and the stick may move only a little for it.
+        var worstMove = 0, oneSkipped = true, statesTried = 0
+        func tryState(_ state: VirtualGamepadState) {
+            let sent = VPad.input(state), plain = VPad.bluetoothInput(state)
+            statesTried += 1
+            if !VPad.readsAsOneWiredPacket(sent) { oneSkipped = false }
+            if sent[0] != plain[0] || sent[5...] != plain[5...] { oneSkipped = false }
+            for at in [1, 3] {
+                let a = Int(sent[at]) | Int(sent[at + 1]) << 8, b = Int(plain[at]) | Int(plain[at + 1]) << 8
+                worstMove = max(worstMove, abs(a - b))
+            }
+        }
+        for step in 0...4000 {
+            let v = Float(step) / 2000 - 1
+            var s = VirtualGamepadState(); s.leftX = v; tryState(s)
+            s = VirtualGamepadState(); s.leftY = v; tryState(s)
+            s = VirtualGamepadState(); s.leftX = v; s.leftY = -v; s.rightX = v; tryState(s)
+            s = VirtualGamepadState(); s.leftY = v; s.rightX = -v; s.rightY = v; s.leftTrigger = abs(v); tryState(s)
+        }
+        record(cat, "Every Xbox report reads as one wired packet SDL 3 skips, with the left stick moved by under a third of a percent",
+               pass: oneSkipped && worstMove <= 0xD1 && statesTried > 16_000
+                   && VPad.readsAsOneWiredPacket(VPad.input(VirtualGamepadState()))
+                   && !VPad.readsAsOneWiredPacket([0x01, 0x00, 0x80, 0x00, 0x80] + [UInt8](repeating: 0, count: 12))
+                   && VPad.wiredOptionsAreSkipped(0x01) && VPad.wiredOptionsAreSkipped(0x2F)
+                   && !VPad.wiredOptionsAreSkipped(0x00) && !VPad.wiredOptionsAreSkipped(0x11) && !VPad.wiredOptionsAreSkipped(0xFF),
+               detail: "\(statesTried) states, the most a stick moved: \(worstMove) of 65535")
+        // The wired form, read at the places SDL 3 reads a wired pad.
+        var wiredPad = VirtualGamepadState(buttons: [.a, .menu, .dpadRight, .leftShoulder, .rightStick, .share])
+        wiredPad.leftTrigger = 0.5; wiredPad.rightTrigger = 1; wiredPad.rightY = 1
+        let w = VPad.wiredState(wiredPad, sequence: 7)
+        func s16(_ at: Int) -> Int16 { Int16(bitPattern: UInt16(w[at]) | UInt16(w[at + 1]) << 8) }
+        let restWired = VPad.wiredState(VirtualGamepadState(), sequence: 1)
+        record(cat, "The wired state carries every control where a wired Xbox pad has it",
+               pass: w.count == VPad.wiredStateLength && w[0] == 0x20 && w[1] == 0 && w[2] == 7 && w[3] == 18
+                   && w[4] == 0x14 && w[5] == 0x98 && (Int(w[6]) | Int(w[7]) << 8) == 512 && (Int(w[8]) | Int(w[9]) << 8) == 1023
+                   && s16(10) == 0 && s16(12) == 0 && s16(14) == 0 && s16(16) == 32767 && w[18] == 0x01
+                   && restWired[4...].allSatisfy { $0 == 0 }
+                   // Up and down held together cancel, as on the hat, so
+                   // down's bit is read on its own.
+                   && VPad.wiredState(VirtualGamepadState(buttons: [.view, .b, .x, .y, .dpadUp, .dpadLeft, .rightShoulder, .leftStick]), sequence: 0)[4...5] == [0xE8, 0x65]
+                   && VPad.wiredState(VirtualGamepadState(buttons: [.dpadDown]), sequence: 0)[5] == 0x02
+                   && VPad.wiredState(VirtualGamepadState(buttons: [.dpadUp, .dpadDown, .dpadLeft]), sequence: 0)[5] == 0x04,
+               detail: w.map { String(format: "%02x", $0) }.joined(separator: " "))
+        var halfLeft = VirtualGamepadState(); halfLeft.leftX = 0.5; halfLeft.leftY = -0.25
+        let halfWired = VPad.wiredState(halfLeft, sequence: 0)
+        let halfSent = VPad.pastDeadzone(x: 0.5, y: -0.25, deadzone: VPad.leftStickDeadzone)
+        let hx = Int16(bitPattern: UInt16(halfWired[10]) | UInt16(halfWired[11]) << 8)
+        let hy = Int16(bitPattern: UInt16(halfWired[12]) | UInt16(halfWired[13]) << 8)
+        record(cat, "The wired sticks go out past the same cut as the Bluetooth ones, up positive",
+               pass: abs(Float(hx) / 32767 - halfSent.x) < 0.0001 && abs(Float(hy) / 32767 - halfSent.y) < 0.0001 && hy < 0)
+        let wiredAsk = VPad.wiredRumble(report: [0x09, 0x00, 0x05, 0x09, 0x00, 0x0F, 0, 0, 100, 25, 0xFF, 0x00, 0xEB])
+        record(cat, "The Xbox button and a game's rumble travel in the wired form too",
+               pass: VPad.wiredGuide(pressed: true, sequence: 3) == [0x07, 0x20, 0x03, 0x02, 0x01, 0x5B]
+                   && VPad.wiredGuide(pressed: false, sequence: 4)[4] == 0
+                   && wiredAsk?.strong == 1 && wiredAsk?.weak == 0.25
+                   && VPad.wiredRumble(report: [0x09, 0x00, 0x05, 0x09, 0x00, 0x0C, 0, 0, 100, 25, 0xFF, 0x00, 0xEB])?.strong == 0
+                   && VPad.wiredRumble(report: [0x05, 0x20, 0x00, 0x01, 0x00]) == nil)
+        // Send every control to the Virtual Controller: each control of a
+        // gamepad to the same one by position, and nothing without a match.
+        typealias Scaffold = ControllerScaffold
+        typealias Heading = ControllerScaffold.SectionName
+        let padCaps = Scaffold.DeviceCapabilities(deviceName: "Pad")
+        func passTo(_ input: String, _ section: String) -> GameControllerControl? {
+            Scaffold.virtualControl(for: .init(input: input, section: section, name: ""), caps: padCaps)
+        }
+        record(cat, "Send every control: each control goes to the same one by position, and controls with no match stay out",
+               pass: passTo("btn 0", Heading.buttons) == .a && passTo("btn 3", Heading.buttons) == .y
+                   && passTo("btn 9", Heading.menuButtons) == .menu && passTo("btn 10", Heading.menuButtons) == .guide
+                   && passTo("btn 13", Heading.touchpad) == .share && passTo("btn 13", "Right trackpad") == nil
+                   && passTo("btn 16", Heading.extras) == nil && passTo("btn 15", Heading.menuButtons) == nil
+                   && passTo("axi 1 -", Heading.leftStick) == .leftStickUp && passTo("axi 3 +", Heading.rightStick) == .rightStickDown
+                   && passTo("axi 0 +", Heading.stick) == .leftStickRight && passTo("axi 4 +", Heading.triggers) == .leftTrigger
+                   && passTo("axi 4 +", Heading.extras) == nil && passTo("hat 0 R", Heading.dpad) == .dpadRight
+                   && passTo("tpd 0 x -", Heading.touchpad) == nil && passTo("axi 0 -", "Wheel") == nil)
+        var passCaps = Scaffold.DeviceCapabilities(deviceName: "Pad")
+        passCaps.sticks = [(Heading.leftStick, 0, 1, "Left stick"), (Heading.rightStick, 2, 3, "Right stick")]
+        passCaps.triggers = true
+        passCaps.dpad = true
+        passCaps.buttons = [(0, "A"), (1, "B"), (4, "LB"), (9, "Menu"), (16, "P1")]
+        let passRows = Scaffold.virtualControllerRows(for: Scaffold.controls(for: passCaps), caps: passCaps,
+                                                      existing: [BindingModel(input: .button(0), outputs: [])])
+        let leftTriggerRow = passRows.first { $0.input.serialized == "axi 4 +" }
+        record(cat, "Send every control: one row per control the group does not have yet, each pressing its virtual control",
+               pass: passRows.count == 17 && passRows.allSatisfy { $0.outputs.count == 1 && $0.outputs[0].type == .gameController }
+                   && leftTriggerRow?.outputs.first?.controllerControl == .leftTrigger
+                   && !passRows.contains { $0.input.serialized == "btn 0" || $0.input.serialized == "btn 16" },
+               detail: "\(passRows.count) rows: \(passRows.map { $0.input.serialized })")
         record(cat, "The app tells its own virtual controllers from real pads by their serial",
                pass: VirtualGamepad.isOwn(serial: VirtualGamepad.properties(index: 2)[kIOHIDSerialNumberKey] as? String)
                    && !VirtualGamepad.isOwn(serial: "3032363730353001") && !VirtualGamepad.isOwn(serial: nil))
+        // One player's pad has a different serial as each kind: macOS's
+        // controller service stops when a Switch Pro arrives under a serial
+        // it has seen on an Xbox pad.
+        let kindSerials = VirtualGamepadKind.allCases.map {
+            VirtualGamepad.properties(index: 1, kind: $0)[kIOHIDSerialNumberKey] as? String
+        }
+        record(cat, "Each kind of virtual controller has its own serial for the same player, and each is still the app's own",
+               pass: Set(kindSerials.compactMap { $0 }).count == VirtualGamepadKind.allCases.count
+                   && kindSerials.allSatisfy { VirtualGamepad.isOwn(serial: $0) }
+                   && VirtualGamepad.properties(index: 1, kind: .xbox)[kIOHIDSerialNumberKey] as? String
+                       != VirtualGamepad.properties(index: 2, kind: .xbox)[kIOHIDSerialNumberKey] as? String,
+               detail: "\(kindSerials.map { $0 ?? "nil" })")
         cat = "Light Bar"
         // A color picked for a controller in the sidebar is kept by unit and
         // read back when that pad returns. It was held only in memory, by
@@ -6131,7 +7537,7 @@ final class TestBenchService: ObservableObject {
 
     /// On a pad: a dial turn the poll has not read yet is still held
     /// when the poll comes late, and is let go once the poll has read it.
-    private func runNov9DevicePulseTests() async {
+    private func runDevicePulseLaneTests() async {
         let cat = "Stream Deck"
         let name = "A dial turn is still held when the poll comes late, and let go once it is read"
         guard let profile = ControllerProfileDatabase.streamDeckProfiles.first else {
@@ -6165,7 +7571,7 @@ final class TestBenchService: ObservableObject {
     }
 
     /// The library window, Simple View and the tour.
-    private func runNov9ViewTests() {
+    private func runViewLaneTests() {
         var cat = "Sidebar Presses"
         let row = SidebarClicks.Target(frame: NSRect(x: 0, y: 0, width: 200, height: 40))
         let inner = SidebarClicks.Target(frame: NSRect(x: 20, y: 20, width: 80, height: 12))
@@ -6310,7 +7716,7 @@ final class TestBenchService: ObservableObject {
     }
 
     /// Slots and the sequence and gesture recognizers.
-    private func runNov9EngineTests() {
+    private func runEngineLaneTests() {
         var cat = "Controller Slots"
         record(cat, "A pad arriving in an empty slot asks for the slots again",
                pass: MappingEngine.slotGained(old: [0: "A"], new: [0: "A", 1: "B"])
@@ -6555,7 +7961,7 @@ final class TestBenchService: ObservableObject {
 
     /// The pointer speed shaper's start point and whole-number deltas, and
     /// the stored microphone.
-    private func runNov9PointerAndVoiceTests() {
+    private func runPointerAndVoiceLaneTests() {
         let cat = "Pointer Speed"
         typealias S = PointerSpeedShaper
         let app = CGPoint(x: 100, y: 100), here = CGPoint(x: 900, y: 500), one = CGVector(dx: 1, dy: 0)
@@ -6635,7 +8041,7 @@ final class TestBenchService: ObservableObject {
     }
 
     /// The sidebar's lists and the older-preset lists.
-    private func runNov9StoreTests() {
+    private func runStoreLaneTests() {
         let cat = "Preset Store"
         let dead = UUID(), folder = UUID()
         let made = [Preset(name: "A"), Preset(name: "B", groupID: dead), Preset(name: "C", groupID: folder), Preset(name: "D")]
@@ -6695,7 +8101,7 @@ final class TestBenchService: ObservableObject {
 
     /// Files nested too deep, the staged rows of a group, what an import
     /// and a backup may bring.
-    private func runNov9PerformanceLaneTests() {
+    private func runPerformanceLaneTests() {
         var cat = "Preset Files"
         func nestedArrays(_ depth: Int) -> Data {
             Data((String(repeating: "[", count: depth) + "1" + String(repeating: "]", count: depth)).utf8)
@@ -7934,6 +9340,29 @@ final class TestBenchService: ObservableObject {
                detail: "\(String(describing: kept(version: 3)))")
         record(cat, "From format 4 every Block stays",
                pass: kept(version: 4) == [true, true, true, true] && kept(version: 5) == [true, true, true, true])
+        // Format 5: a region row on a Virtual Controller stick from an
+        // older file keeps pushing it; from 1.12 on it follows unless set.
+        var regionInput = InputEvent(type: .cursorRegion, index: 0)
+        regionInput.cursorRegionID = UUID()
+        let stick = OutputAction(type: .gameController, controllerControl: .leftStickUp)
+        let regionPreset = Preset(name: "Region", tag: "Tests", joysticks: [JoystickMapping(tag: "Mac", bindings: [
+            BindingModel(input: regionInput, outputs: [stick]), BindingModel(input: .button(0), outputs: [stick]),
+        ])])
+        guard let regionData = try? JSONEncoder().encode(regionPreset),
+              let regionJSON = (try? JSONSerialization.jsonObject(with: regionData)) as? [String: Any] else {
+            record(cat, "Region migration fixture encodes", pass: false); return
+        }
+        func holds(version: Int?) -> [Bool?]? {
+            var copy = regionJSON
+            copy["formatVersion"] = version
+            guard let bytes = try? JSONSerialization.data(withJSONObject: copy),
+                  let decoded = try? JSONDecoder().decode(Preset.self, from: bytes) else { return nil }
+            return decoded.joysticks[0].bindings.map(\.holdsVirtualControl)
+        }
+        record(cat, "Below format 5 a region row on a Virtual Controller stick keeps pushing it; from format 5 it follows",
+               pass: holds(version: 4) == [true, nil] && holds(version: nil) == [true, nil] && holds(version: 5) == [nil, nil]
+                   && regionPreset.formatVersion == 5,
+               detail: "4: \(String(describing: holds(version: 4))), 5: \(String(describing: holds(version: 5)))")
     }
 
     private func runRowRuleTests() {
@@ -7977,6 +9406,56 @@ final class TestBenchService: ObservableObject {
         record(cat, "A draft that drops the Return row loses the way out",
                pass: !MappingEngine.draftKeepsWayOut(saved: safeKeys, draft: scrollOnly))
         record(cat, "A scroll style asks for Accessibility", pass: scrollOnly.needsAccessibility && !empty.needsAccessibility)
+        // macOS makes a virtual controller only for an app on in
+        // Accessibility; the built-in preset reads the keyboard but posts
+        // nothing, so its warnings name the controller.
+        let virtualOnly = ExamplePresets.showcaseVirtualController
+        var keyAndPad = virtualOnly
+        keyAndPad.joysticks[0].bindings.append(BindingModel(input: .button(0), outputs: [OutputAction(type: .key, keyCode: 4)]))
+        record(cat, "A Virtual Controller preset asks for Accessibility, and its warnings name the controller unless it also posts keys",
+               pass: virtualOnly.needsAccessibility && virtualOnly.needsAccessibilityOnlyForVirtualController
+                   && keyAndPad.needsAccessibility && !keyAndPad.needsAccessibilityOnlyForVirtualController,
+               detail: "built-in \(virtualOnly.needsAccessibility) \(virtualOnly.needsAccessibilityOnlyForVirtualController), with a key \(keyAndPad.needsAccessibilityOnlyForVirtualController)")
+        // A pad-only preset reads no Mac input and posts nothing: only the
+        // Virtual Controller rule asks for Accessibility.
+        let padA = BindingModel(input: .button(0), outputs: [OutputAction(type: .gameController, controllerControl: .a)])
+        let padOnly = Preset(name: "Pad", tag: "Tests", joysticks: [JoystickMapping(tag: "Pad", bindings: [padA])])
+        var padAndKey = padOnly
+        padAndKey.joysticks[0].bindings.append(BindingModel(input: .button(1), outputs: [OutputAction(type: .key, keyCode: 4)]))
+        record(cat, "A pad-only Virtual Controller preset asks for Accessibility in the controller's words",
+               pass: padOnly.needsAccessibility && padOnly.needsAccessibilityOnlyForVirtualController
+                   && padAndKey.needsAccessibility && !padAndKey.needsAccessibilityOnlyForVirtualController,
+               detail: "pad \(padOnly.needsAccessibility) \(padOnly.needsAccessibilityOnlyForVirtualController), with a key \(padAndKey.needsAccessibilityOnlyForVirtualController)")
+        // A macro step that kept a control or a key from before its kind
+        // became Wait, Wait for screen or Move pointer presses nothing.
+        func stepRow(_ action: OutputAction, _ kind: MacroStepKind?) -> BindingModel {
+            var r = BindingModel(input: .button(0), outputs: [])
+            r.macroSteps = [MacroStep(action: action, eventKind: kind)]
+            return r
+        }
+        let padStep = OutputAction(type: .gameController, controllerControl: .a)
+        let quiet: [MacroStepKind] = [.wait, .waitFor, .moveTo]
+        let pressing: [MacroStepKind?] = [nil, .down, .up]
+        record(cat, "Only a pressing macro step counts as using the Virtual Controller",
+               pass: quiet.allSatisfy { !MappingEngine.pressesVirtualController(stepRow(padStep, $0)) }
+                   && pressing.allSatisfy { MappingEngine.pressesVirtualController(stepRow(padStep, $0)) })
+        func one(_ r: BindingModel) -> Preset { Preset(name: "Step", tag: "Tests", joysticks: [JoystickMapping(tag: "Pad", bindings: [r])]) }
+        let waitOnly = one(stepRow(padStep, .wait)), moveOnly = one(stepRow(padStep, .moveTo))
+        record(cat, "A Wait step that kept a control asks for nothing; a Move pointer step asks for Accessibility",
+               pass: !waitOnly.sendsToVirtualController && !waitOnly.needsAccessibility
+                   && !moveOnly.sendsToVirtualController && moveOnly.needsAccessibility,
+               detail: "wait \(waitOnly.needsAccessibility), move \(moveOnly.needsAccessibility)")
+        var withWaitKey = virtualOnly
+        withWaitKey.joysticks[0].bindings.append(stepRow(OutputAction(type: .key, keyCode: 4), .wait))
+        var withTapKey = virtualOnly
+        withTapKey.joysticks[0].bindings.append(stepRow(OutputAction(type: .key, keyCode: 4), nil))
+        record(cat, "A Wait step that kept a key leaves the controller wording; a Tap of that key does not",
+               pass: withWaitKey.needsAccessibilityOnlyForVirtualController && !withTapKey.needsAccessibilityOnlyForVirtualController)
+        var motionWait = one(stepRow(padStep, .wait))
+        motionWait.virtualControllerMotion = true
+        motionWait.virtualControllerKind = .playStation
+        record(cat, "Motion is not passed for a preset whose only controller step is a Wait",
+               pass: !MappingEngine.passesVirtualMotion(motionWait))
     }
 
     private func runPrecisionTests() {
@@ -8674,6 +10153,34 @@ final class TestBenchService: ObservableObject {
         let blocking = Preset(name: "Blocks", tag: "Tests", joysticks: [JoystickMapping(tag: "Mac", bindings: [row])])
         record(cat, "The import review names keys held back",
                pass: PresetStore.reviewLines(for: blocking).contains { $0.contains(KeyCodeMap.name(for: 26)) })
+        // A Wait step keeps the action it had before its kind changed; the
+        // engine sends none of it, so import neither lists it nor removes
+        // the step with the actions that open or type something.
+        var keptText = OutputAction(type: .typeText)
+        keptText.text = "bench kept text"
+        var waitRow = BindingModel(input: .button(0), outputs: [])
+        waitRow.macroSteps = [MacroStep(action: keptText, eventKind: .wait),
+                              MacroStep(action: OutputAction(type: .mouseButton, mouseButtonIndex: 0))]
+        let waiting = Preset(name: "Wait kept text", tag: "Tests", joysticks: [JoystickMapping(tag: "Pad", bindings: [waitRow])])
+        record(cat, "A Wait step's kept Type text is not listed on import and stays when openers are removed",
+               pass: waiting.automationOutputs.isEmpty
+                   && !PresetStore.reviewLines(for: waiting).contains { $0.contains("bench kept text") }
+                   && waiting.sanitizedForImport(removingOpeners: true).joysticks[0].bindings[0].macroSteps?.count == 2)
+        // A macro's Virtual Controller steps are named by the imported
+        // preset's own controller, not the page drawn last.
+        var padRow = BindingModel(input: .button(0), outputs: [])
+        padRow.macroSteps = [MacroStep(action: OutputAction(type: .gameController, controllerControl: .a))]
+        let xboxMacro = Preset(name: "Xbox macro", tag: "Tests", joysticks: [JoystickMapping(tag: "Pad", bindings: [padRow])])
+        let shownBefore = GameControllerControl.shownKind
+        GameControllerControl.shownKind = .switchPro
+        let padLines = PresetStore.reviewLines(for: xboxMacro).joined(separator: "\n")
+        let shownAfter = GameControllerControl.shownKind
+        GameControllerControl.shownKind = shownBefore
+        let xboxA = OutputAction(type: .gameController, controllerControl: .a).controllerDisplayName(as: .xbox)
+        let switchA = OutputAction(type: .gameController, controllerControl: .a).controllerDisplayName(as: .switchPro)
+        record(cat, "The import review names a macro's controller steps by the preset's own controller",
+               pass: xboxA != switchA && padLines.contains(xboxA) && !padLines.contains(switchA) && shownAfter == .switchPro,
+               detail: padLines)
         // A sequence through Convert.
         let keys = Preset(name: "Keys", tag: "Tests", joysticks: [JoystickMapping(tag: "Mac", bindings: [
             BindingModel(input: .keySequence([26, 22]), outputs: [OutputAction(type: .key, keyCode: 44)])])])
@@ -8708,6 +10215,25 @@ final class TestBenchService: ObservableObject {
         record(cat, "Help strings with no translation stay within the owed list",
                pass: missing.count <= owed, detail: "\(missing.count) of \(wanted.count)")
     }
+
+    #if DEBUG
+    /// The open windows as VoiceOver meets them, read through the
+    /// accessibility API (AccessibilityAudit): every control and image has a
+    /// name, none is an SF Symbol's name, and in another language none is
+    /// left in English. ax_audit.sh walks 21 screens the same way.
+    private func runAccessibilityNameTests() {
+        let cat = "Accessibility"
+        guard let window = MenuBarController.mainWindow, window.isVisible else {
+            skip(cat, "Every control on the open windows has a name VoiceOver can read", detail: "The main window is closed")
+            return
+        }
+        let found = AccessibilityAudit.problems()
+        let bad = found.lines.filter { $0.hasPrefix("unlabeled") || $0.hasPrefix("symbol") || $0.hasPrefix("english") }
+        record(cat, "Every control on the open windows has a name VoiceOver can read",
+               pass: found.visited > 50 && bad.isEmpty,
+               detail: "\(found.visited) elements via \(found.via.prefix(3)); \(bad.prefix(3).joined(separator: "; "))")
+    }
+    #endif
 
     private func runScreenDisplayTests() {
         let cat = "Screen Watches"
@@ -8791,6 +10317,131 @@ final class TestBenchService: ObservableObject {
         _ = walk([(lock, true)])
         record(cat, "With the lock beside it the gate alone no longer explains it", pass: !engine.isHeldByAppGate)
         _ = walk([(lock, false), (gate, false)])
+    }
+
+    /// A modifier a button holds on its own and a stick on Mouse Wheel,
+    /// read from the scroll events themselves: through the simulator for
+    /// each modifier, then through the engine with a scripted pad that
+    /// holds a button on Option or Shift and pushes the scrolling stick.
+    /// Every event goes to the sink, so nothing scrolls on the Mac.
+    private func runStickScrollModifierTests() async {
+        let cat = "Scroll Direction and Smoothing"
+        let simName = "A pixel scroll carries each modifier held on its own, with its side, and a plain pointer move leaves it off"
+        let engineName = "A button on Option or Shift held while a stick scrolls puts that modifier on every scroll, and none once it is let go"
+        guard let engine = MappingEngine.current else { return }
+        guard !engine.outputsPaused, !engine.isSuspended, !engine.editorOpen, !engine.isRunning else {
+            for name in [simName, engineName] {
+                skip(cat, name, detail: "A preset is running, outputs are paused or held back, or the editor is open")
+            }
+            return
+        }
+        final class Scrolls: @unchecked Sendable {
+            private let lock = NSLock()
+            private var flags: [UInt64] = []
+            func add(_ event: CGEvent) {
+                guard event.type == .scrollWheel else { return }
+                lock.lock(); flags.append(event.flags.rawValue); lock.unlock()
+            }
+            func take() -> [UInt64] {
+                lock.lock(); let out = flags; flags = []; lock.unlock()
+                return out
+            }
+        }
+        let scrolls = Scrolls()
+        let sim = InputSimulator.shared
+        let oldSink = InputSimulator.debugEventSink
+        let oldPhysical = InputSimulator.debugPhysicalFlags
+        let savedScripted = GameControllerService.debugScriptedStates
+        let savedStats = StatsService.shared.stats
+        InputSimulator.debugEventSink = { scrolls.add($0) }
+        // The keyboard reads as untouched, whatever is held on it.
+        InputSimulator.debugPhysicalFlags = 0
+        engine.debugLizardSink = { _ in }
+        engine.debugQuiet = true
+
+        let all: UInt64 = CGEventFlags.maskShift.rawValue | CGEventFlags.maskControl.rawValue
+            | CGEventFlags.maskAlternate.rawValue | CGEventFlags.maskCommand.rawValue
+        let modifiers: [(code: Int, mask: UInt64, side: UInt64, name: String)] = [
+            (225, CGEventFlags.maskShift.rawValue, 0x0002, "Shift"),
+            (229, CGEventFlags.maskShift.rawValue, 0x0004, "Right Shift"),
+            (224, CGEventFlags.maskControl.rawValue, 0x0001, "Control"),
+            (228, CGEventFlags.maskControl.rawValue, 0x2000, "Right Control"),
+            (226, CGEventFlags.maskAlternate.rawValue, 0x0020, "Option"),
+            (230, CGEventFlags.maskAlternate.rawValue, 0x0040, "Right Option"),
+            (227, CGEventFlags.maskCommand.rawValue, 0x0008, "Command"),
+            (231, CGEventFlags.maskCommand.rawValue, 0x0010, "Right Command"),
+        ]
+        var wrong: [String] = []
+        for m in modifiers {
+            sim.keyDown(m.code, owner: "bench")
+            sim.postPixelScroll(deltaX: 0, deltaY: -3)
+            let held = scrolls.take()
+            let move = sim.debugMouseFlags(includingStandalone: false).rawValue
+            sim.keyUp(m.code, owner: "bench")
+            sim.postPixelScroll(deltaX: 0, deltaY: -3)
+            let after = scrolls.take()
+            if held.count != 1 || held[0] & all != m.mask || held[0] & m.side == 0 {
+                wrong.append("\(m.name) held \(held)")
+            }
+            if move & all != 0 { wrong.append("\(m.name) on a move \(move)") }
+            if after.count != 1 || after[0] & all != 0 { wrong.append("\(m.name) let go \(after)") }
+        }
+        record(cat, simName, pass: wrong.isEmpty, detail: wrong.joined(separator: "; "))
+
+        // The pad: right stick down scrolls, button 4 holds Shift, button 5
+        // holds Option.
+        let stick = BindingModel(input: .axis(3, direction: .positive),
+                                 outputs: [OutputAction(type: .mouseWheel, mouseAxis: .vertical, mouseDirection: .positive, speed: 6)])
+        let shift = BindingModel(input: .button(4), outputs: [OutputAction(type: .key, keyCode: 225)])
+        let option = BindingModel(input: .button(5), outputs: [OutputAction(type: .key, keyCode: 226)])
+        let preset = Preset(name: "Bench stick scroll", tag: "Tests",
+                            joysticks: [JoystickMapping(tag: "Pad", bindings: [stick, shift, option])])
+        func pad(stick pushed: Bool, button: Int?) {
+            var state = ControllerState()
+            state.axes[3] = pushed ? 1 : 0
+            for b in [4, 5] { state.buttons[b] = b == button ? 1 : 0 }
+            for slot in 0..<4 { GameControllerService.debugScriptedStates[slot] = state }
+        }
+        // The pump posts the scroll from its own thread: poll, give it a
+        // moment, and count only the scrolls made after the pad settled.
+        func settled(stick pushed: Bool, button: Int?) async -> [UInt64] {
+            pad(stick: pushed, button: button)
+            for _ in 0..<3 { engine.debugPollOnce(); try? await Task.sleep(for: .milliseconds(15)) }
+            _ = scrolls.take()
+            for _ in 0..<6 { engine.debugPollOnce(); try? await Task.sleep(for: .milliseconds(15)) }
+            return scrolls.take()
+        }
+        pad(stick: false, button: nil)
+        engine.debugStartQuiet(preset)
+        // No glide, so nothing is owed once the stick rests.
+        sim.setScrollStyle(reverseVertical: false, reverseHorizontal: false, glideMs: nil)
+        let plain = await settled(stick: true, button: nil)
+        let withOption = await settled(stick: true, button: 5)
+        let withShift = await settled(stick: true, button: 4)
+        let letGo = await settled(stick: true, button: nil)
+        let rest = await settled(stick: false, button: nil)
+        engine.debugStopQuiet()
+        // Anything already on its way lands in the sink, not on the Mac.
+        try? await Task.sleep(for: .milliseconds(200))
+        sim.releaseAll()
+        engine.applyScrollStyle()
+        engine.debugQuiet = false
+        engine.debugLizardSink = nil
+        GameControllerService.debugScriptedStates = savedScripted
+        StatsService.shared.debugRestore(savedStats)
+        InputSimulator.debugPhysicalFlags = oldPhysical
+        InputSimulator.debugEventSink = oldSink
+
+        func only(_ events: [UInt64], _ mask: UInt64, _ side: UInt64) -> Bool {
+            !events.isEmpty && events.allSatisfy { $0 & all == mask && (side == 0 || $0 & side != 0) }
+        }
+        let pass = only(plain, 0, 0) && only(withOption, CGEventFlags.maskAlternate.rawValue, 0x0020)
+            && only(withShift, CGEventFlags.maskShift.rawValue, 0x0002) && only(letGo, 0, 0) && rest.isEmpty
+        func show(_ events: [UInt64]) -> String {
+            "\(events.count) scrolls, flags \(Set(events.map { $0 & (all | 0x207F) }).sorted())"
+        }
+        record(cat, engineName, pass: pass,
+               detail: "plain \(show(plain)); Option \(show(withOption)); Shift \(show(withShift)); let go \(show(letGo)); stick at rest \(rest.count) scrolls")
     }
     #endif
 
@@ -9196,7 +10847,7 @@ final class TestBenchService: ObservableObject {
         if extDevices.isEmpty {
             info("Hardware Snapshot",
                  "External keyboards / mice",
-                 detail: "The Mac's keyboard and mouse are listened to only while a preset, Scan, or the Live Visualizer uses them, and appear here then as one combined keyboard and one combined mouse. They need no permission beyond Accessibility (System Settings, Privacy & Security, Accessibility).")
+                 detail: "The Mac's keyboard and mouse are listened to only while a preset, Scan, or the Live Visualizer uses them, and appear here then as one combined keyboard and one combined mouse. They need no permission beyond InputConfig being allowed in System Settings, Privacy & Security, \(AccessibilityPermissionService.logPaneName).")
         } else {
             for d in extDevices {
                 info("Hardware Snapshot",
@@ -9208,7 +10859,7 @@ final class TestBenchService: ObservableObject {
                  "Mac keyboard events arriving?",
                  detail: received
                     ? "Yes. The Live Visualizer's Keyboard template lights each key as it arrives."
-                    : "No key has been seen yet. Keys are read only while a preset or Scan uses a keyboard row; press a bound key with one running. If nothing arrives, check that InputConfig is on in System Settings, Privacy & Security, Accessibility.")
+                    : "No key has been seen yet. Keys are read only while a preset or Scan uses a keyboard row; press a bound key with one running. If nothing arrives, check that InputConfig is allowed in System Settings, Privacy & Security, \(AccessibilityPermissionService.logPaneName).")
         }
 
         // --- Built-in keyboard / trackpad (CGEventTap path) ---
@@ -9226,7 +10877,7 @@ final class TestBenchService: ObservableObject {
         } else {
             info("Hardware Snapshot",
                  "Built-in Mac keyboard and trackpad",
-                 detail: "The mouse event tap is not running. It starts while a mouse or trackpad row is in use and needs the Accessibility permission: System Settings, Privacy & Security, Accessibility.")
+                 detail: "The mouse event tap is not running. It starts while a mouse or trackpad row is in use and needs InputConfig allowed in System Settings, Privacy & Security, \(AccessibilityPermissionService.logPaneName).")
         }
     }
 }
@@ -10188,14 +11839,22 @@ extension TestBenchService {
             return
         }
         let before = window.title
+        // Waits for the title rather than a fixed time: the first switch
+        // after the window rebuilt (the store change above) came in late
+        // and read the Home title.
         func show(_ p: Preset) async -> String {
             NotificationCenter.default.post(name: .init("inputconfig.debug.selectid"), object: p.id.uuidString)
-            try? await Task.sleep(for: .seconds(0.4))
+            for _ in 0..<60 {
+                try? await Task.sleep(for: .milliseconds(50))
+                if window.title == p.shownName { break }
+            }
             return window.title
         }
         let t1 = await show(first), t2 = await show(second), t3 = await show(first)
-        if t1 == t2 {
-            skip(cat, name, detail: "the window title does not follow the page here (\"\(t1)\")")
+        // Simple View covers the library, so its title does not follow
+        // the page; anything else where it does not is a failure.
+        if UserDefaults.standard.bool(forKey: SimpleLauncherView.enabledKey) {
+            skip(cat, name, detail: "Simple View is on, so the window title does not follow the page (\"\(t1)\")")
         } else {
             record(cat, name, pass: t1 == first.shownName && t2 == second.shownName && t3 == first.shownName,
                    detail: "\"\(t1)\" \"\(t2)\" \"\(t3)\" for \"\(first.shownName)\" \"\(second.shownName)\"")
@@ -10295,6 +11954,38 @@ extension TestBenchService {
     /// its microphone, the release half of the two that act while held (a
     /// preset stopping mid-press included), and the Mac's own microphone
     /// muted and put back.
+    #if DEBUG
+    /// The Accessibility outputs: where they are offered, their macro words,
+    /// the shortcut the app carries, and a press (captured, so nothing
+    /// reaches Shortcuts).
+    func runAccessibilityKeyboardCases() {
+        let cat = "System Functions"
+        let viaShortcut = SystemActionKind.allCases.filter { $0.shortcutWord != nil }
+        let offered = Set(SystemActionKind.accessibilityGroups.flatMap(\.kinds))
+        let words = viaShortcut.compactMap(\.shortcutWord)
+        record(cat, "Every Accessibility output is in the Accessibility menu, has its own word and reads back from macro text",
+               pass: viaShortcut.count == 26 && viaShortcut.allSatisfy { offered.contains($0) && $0.requirementNote != nil && !$0.needsParameter }
+                   && Set(words).count == words.count
+                   && viaShortcut.allSatisfy { OutputAction.macroTextSystemKind(forWord: OutputAction.macroTextSystemWord(for: $0)) == $0 }
+                   && !SystemActionKind.grouped.contains { $0.kinds.contains(.voiceOver) },
+               detail: "\(viaShortcut.count) outputs")
+        let file = Bundle.main.url(forResource: AccessibilityShortcut.name, withExtension: "shortcut")
+        let head = file.flatMap { try? Data(contentsOf: $0) }?.prefix(4)
+        record(cat, "The app carries the signed InputConfig Accessibility shortcut",
+               pass: head.map { Array($0) } == Array("AEA1".utf8), detail: file?.lastPathComponent ?? "missing")
+        let oldCapture = TestCapture.active
+        TestCapture.active = true
+        TestCapture.clear()
+        SystemActionService.shared.perform(.accessibilityKeyboard, parameter: nil)
+        SystemActionService.shared.perform(.voiceOver, parameter: nil)
+        let log = TestCapture.log
+        TestCapture.clear()
+        TestCapture.active = oldCapture
+        record(cat, "A press of an Accessibility output runs the shortcut with its word",
+               pass: log == ["accessibility keyboard", "accessibility voiceover"], detail: "\(log)")
+    }
+    #endif
+
     func runMicrophoneCases() async {
         let cat = "Microphone"
         let kinds: [SystemActionKind] = [.microphoneToggle, .microphoneOnWhileHeld, .microphoneMutedWhileHeld]

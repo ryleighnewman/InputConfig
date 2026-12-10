@@ -570,14 +570,27 @@ struct TutorialCardView: View {
             }
             .padding(18)
             .frame(width: 400)
+            // The shadow comes from the card's rounded shape, drawn behind
+            // the glass and cut away under it. A shadow on the glass itself
+            // was cast by its square backing and showed square corners.
+            // It fades to nothing inside the panel's padding (shadowRoom),
+            // so no edge of it shows.
+            .background {
+                let shape = RoundedRectangle(cornerRadius: Metrics.panelRadius, style: .continuous)
+                shape.fill(Color.black)
+                    .shadow(color: .black.opacity(0.18), radius: 7, y: 3)
+                    .mask {
+                        Rectangle().padding(-TutorialWindowController.shadowRoom)
+                            .overlay(shape.blendMode(.destinationOut))
+                            .compositingGroup()
+                    }
+                    .accessibilityHidden(true)
+            }
             .liquidGlass(in: RoundedRectangle(cornerRadius: Metrics.panelRadius, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: Metrics.panelRadius, style: .continuous)
                     .stroke(Color.white.opacity(0.12), lineWidth: 1)
             )
-            // Small enough to end inside the panel's padding: a larger one
-            // was cut off at the panel's edges.
-            .shadow(color: .black.opacity(0.3), radius: 7, y: 3)
             // Pinned to the panel's bottom, so a longer step grows upward
             // and Back, Next and Skip stay where they are.
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
@@ -610,6 +623,11 @@ struct TutorialCardView: View {
 final class TutorialWindowController {
     static let shared = TutorialWindowController()
     private var panel: NSPanel?
+    /// Clear space around the card inside the panel, enough for the card's
+    /// shadow to fade out completely before the panel's edge.
+    static let shadowRoom: CGFloat = 46
+    /// More below, where the shadows fall.
+    static let shadowDrop: CGFloat = 24
 
     private init() {}
 
@@ -626,7 +644,8 @@ final class TutorialWindowController {
         // no chrome (which was creating the weird jagged corners the
         // user pointed at on the screenshot).
         let p = TourPanel(
-            contentRect: NSRect(x: 0, y: 0, width: 440, height: 540),
+            contentRect: NSRect(x: 0, y: 0, width: 400 + 2 * Self.shadowRoom,
+                                height: 500 + 2 * Self.shadowRoom + Self.shadowDrop),
             styleMask: [.borderless, .nonactivatingPanel, .fullSizeContentView],
             backing: .buffered, defer: false
         )
@@ -645,7 +664,8 @@ final class TutorialWindowController {
         // card's shadow has room to breathe inside the hosting view.
         let host = NSHostingView(rootView:
             TutorialCardView()
-                .padding(20)
+                .padding(Self.shadowRoom)
+                .padding(.bottom, Self.shadowDrop)
                 .reduceMotionFriendly()
                 .appAccessibility()
         )
@@ -678,8 +698,8 @@ final class TutorialWindowController {
         }
         let pf = panel.frame
         let origin = NSPoint(
-            x: target.maxX - pf.width - 24,
-            y: target.minY + 24
+            x: target.maxX - pf.width + Self.shadowRoom - 44,
+            y: target.minY - Self.shadowRoom - Self.shadowDrop + 44
         )
         panel.setFrameOrigin(origin)
     }

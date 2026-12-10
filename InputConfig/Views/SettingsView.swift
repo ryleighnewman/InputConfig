@@ -89,6 +89,8 @@ struct SettingsView: View {
     @ObservedObject private var crashRecovery = CrashRecoveryService.shared
     @ObservedObject private var freezeWatchdog = FreezeWatchdogService.shared
     @ObservedObject private var accessibility = AccessibilityPermissionService.shared
+    /// From macOS 27.3 the permission button shows the steps sheet.
+    @State private var showingAccessibilitySteps = false
     /// Screen Recording (Screen color rows). macOS posts no change
     /// notification, so it is re-read whenever the app comes forward.
     @State private var screenRecordingAllowed = ScreenRecordingPermission.hasAccess
@@ -218,19 +220,33 @@ struct SettingsView: View {
                     }
                     .onAppear { accessibility.refresh() }
 
-                    Text("Used to send the keys and clicks you map, and to read the keyboard and mouse while a preset or Scan uses them. Nothing is recorded or sent anywhere.")
+                    Text("Used to send the keys and clicks you map, to make the Virtual Controller, and to read the keyboard and mouse while a preset or Scan uses them. Nothing is recorded or sent anywhere.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
 
                     if !accessibility.isTrusted {
                         HStack(spacing: 8) {
-                            Button("Grant Access…") { accessibility.requestAccess() }
+                            Button("Grant Access…") {
+                                if AccessibilityPermissionService.usesProtectionOverride {
+                                    showingAccessibilitySteps = true
+                                } else {
+                                    accessibility.requestAccess()
+                                }
+                            }
                                 .buttonStyle(.solidCompact)
-                            Button("Open Accessibility Settings") { accessibility.openSystemSettings() }
-                                .buttonStyle(.solidSecondaryCompact)
+                                .accessibilityStepsSheet(isPresented: $showingAccessibilitySteps)
+                            // From macOS 27.3 Grant Access shows the steps;
+                            // the pane alone shows a list with no InputConfig
+                            // in it.
+                            if !AccessibilityPermissionService.usesProtectionOverride {
+                                Button("Open Accessibility Settings") { accessibility.openSystemSettings() }
+                                    .buttonStyle(.solidSecondaryCompact)
+                            }
                         }
-                        Text("Click Grant Access, then turn on InputConfig under Privacy and Security, Accessibility.")
+                        Text(AccessibilityPermissionService.usesProtectionOverride
+                             ? String(localized: "Click Grant Access and follow the steps to add InputConfig under Privacy & Security, \(accessibility.paneName).")
+                             : String(localized: "Click Grant Access, then turn on InputConfig under Privacy and Security, Accessibility."))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -306,19 +322,28 @@ struct SettingsView: View {
                     VoiceMicrophonePicker()
 
                     if !voiceAllowed {
-                        HStack(spacing: 8) {
-                            Button("Allow Microphone and Speech…") {
-                                VoicePermission.request {
-                                    voiceAllowed = VoicePermission.microphoneAllowed && VoicePermission.speechAllowed
-                                    // A preset with voice rows that was waiting on the permission listens now.
-                                    if voiceAllowed { VoicePhraseService.shared.restartForLanguage() }
-                                }
+                        let allow = Button("Allow Microphone and Speech…") {
+                            VoicePermission.request {
+                                voiceAllowed = VoicePermission.microphoneAllowed && VoicePermission.speechAllowed
+                                // A preset with voice rows that was waiting on the permission listens now.
+                                if voiceAllowed { VoicePhraseService.shared.restartForLanguage() }
                             }
-                            .buttonStyle(.solidCompact)
-                            Button("Open Microphone Settings") { VoicePermission.openMicrophoneSettings() }
-                                .buttonStyle(.solidSecondaryCompact)
-                            Button("Open Speech Recognition Settings") { VoicePermission.openSpeechSettings() }
-                                .buttonStyle(.solidSecondaryCompact)
+                        }
+                        .buttonStyle(.solidCompact)
+                        let microphone = Button("Open Microphone Settings") { VoicePermission.openMicrophoneSettings() }
+                            .buttonStyle(.solidSecondaryCompact)
+                        let speech = Button("Open Speech Recognition Settings") { VoicePermission.openSpeechSettings() }
+                            .buttonStyle(.solidSecondaryCompact)
+                        // One row where the three names fit whole; otherwise
+                        // the two Settings buttons move under the first, and
+                        // each gets its own line in the longest languages.
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 8) { allow; microphone; speech }
+                            VStack(alignment: .leading, spacing: 8) {
+                                allow
+                                HStack(spacing: 8) { microphone; speech }
+                            }
+                            VStack(alignment: .leading, spacing: 8) { allow; microphone; speech }
                         }
                     }
                 }
@@ -1357,6 +1382,9 @@ struct SettingsView: View {
                 aboutHero
                 aboutStory
                 aboutSourceAndSupport
+                // Above the thank-you card, so it shows without scrolling
+                // when the tab opens at the default size.
+                if storeShowsCareerRow() { aboutCareerRow }
                 aboutCommunityRow
                 aboutSiblingApp
 
@@ -1398,8 +1426,9 @@ struct SettingsView: View {
                     .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 4) {
-                Text("InputConfig").font(.title2.weight(.semibold))
-                HStack(spacing: 8) {
+                // The version and the changelog button sit on the name's line.
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Text("InputConfig").font(.title2.weight(.semibold))
                     Text("Version \(bundleShortVersion)")
                         .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                     Button("View Changelog") { showChangelog = true }
@@ -1473,65 +1502,57 @@ struct SettingsView: View {
         }
     }
 
-    /// Open source + support, one row of two equal-height boxes with the
-    /// Donate button pinned right - same layout as YapToText's About.
+    /// Open source and support, one row of two equal-height boxes laid out
+    /// like the rows below them: an icon, a title with a line under it, and
+    /// the action on the right.
     private var aboutSourceAndSupport: some View {
-        let boxHeight: CGFloat = 76
-        return HStack(spacing: 12) {
+        HStack(spacing: 12) {
             Link(destination: URL(string: "https://github.com/ryleighnewman/InputConfig")!) {
-                HStack(spacing: 10) {
-                    Image(systemName: "chevron.left.forwardslash.chevron.right")
-                        .foregroundStyle(Color.accentColor)
-                        .frame(width: 22)
-                        .accessibilityHidden(true)
-                    Text("View the source code on GitHub")
-                        .font(.callout)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 0)
+                aboutBoxContent(symbol: "chevron.left.forwardslash.chevron.right", tint: Color.accentColor,
+                                title: String(localized: "Open source"),
+                                line: String(localized: "View the source code on GitHub")) {
                     Image(systemName: "arrow.up.forward").imageScale(.small).foregroundStyle(.hint).accessibilityHidden(true)
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .padding(.horizontal, 14)
-            .frame(maxWidth: .infinity)
-            .frame(height: boxHeight)
-            .background(
-                RoundedRectangle(cornerRadius: 12)
-                    .fill(Color.secondary.opacity(0.06))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 12)
-                    .stroke(Color.secondary.opacity(0.12), lineWidth: 0.5)
-            )
+            .modifier(AboutBox())
 
-            HStack(spacing: 10) {
-                Image(systemName: "heart.fill")
-                    .foregroundStyle(.pink)
-                    .frame(width: 22)
-                    .accessibilityHidden(true)
-                Text(storeSafe(String(localized: "Free forever. A tip is never expected, but would truly mean the world."),
-                               "A tip is never expected, but would truly mean the world."))
-                    .font(.callout)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 10)
+            aboutBoxContent(symbol: "heart.fill", tint: .pink,
+                            title: storeSafe(String(localized: "Free forever"), "Tip jar"),
+                            line: String(localized: "A tip is never expected, but would truly mean the world.")) {
                 Button("Donate") {
                     TipJarWindowController.shared.show()
                 }
                 .buttonStyle(.solid)
                 .controlSize(.small)
+                // The line wraps instead: Russian "Пожертвовать" was cut
+                // to "Пожертв…" when the button gave up its width.
+                .fixedSize()
             }
-            .padding(.horizontal, 14)
-            .frame(maxWidth: .infinity)
-            .frame(height: boxHeight)
-            .background(
-                RoundedRectangle(cornerRadius: 12)
-                    .fill(Color.secondary.opacity(0.06))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 12)
-                    .stroke(Color.secondary.opacity(0.12), lineWidth: 0.5)
-            )
+            .modifier(AboutBox())
+        }
+        // Both boxes as tall as the taller one, which grows with a long
+        // line (Russian, Ukrainian, French) instead of spilling out.
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// One box's content: the icon, the title and its line, then `trailing`.
+    private func aboutBoxContent<Trailing: View>(symbol: String, tint: Color, title: String, line: String,
+                                                 @ViewBuilder trailing: () -> Trailing) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: symbol)
+                .foregroundStyle(tint)
+                .frame(width: 22)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.callout.weight(.semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(line).font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 8)
+            trailing()
         }
     }
 
@@ -1547,6 +1568,45 @@ struct SettingsView: View {
                 Spacer(minLength: 0)
             }
         }
+    }
+
+    /// The developer is looking for a long-term role: an invitation to get in
+    /// touch, with a link to his LinkedIn profile. Laid out like the YapToText
+    /// row below, in green so it stands apart from the blue links around it.
+    private var aboutCareerRow: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "briefcase.fill")
+                .foregroundStyle(.green)
+                .frame(width: 22)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Want to work together?")
+                    .font(.callout.weight(.semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("I'm looking for a long-term job in tech. If you're at Apple or any tech company and like what I've made here, please reach out to me! I'd love to hear from you.")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 8)
+            Link(destination: URL(string: "https://www.linkedin.com/in/ryleighnewman")!) {
+                HStack(spacing: 4) {
+                    Text(verbatim: "LinkedIn")
+                    Image(systemName: "arrow.up.forward").imageScale(.small).accessibilityHidden(true)
+                }
+            }
+            // A deep green that keeps white text readable in light and dark.
+            .buttonStyle(SolidButton(tint: Color(red: 0.12, green: 0.51, blue: 0.27), size: .compact, label: .white))
+            .fixedSize()
+        }
+        .padding(14)
+        .background(
+            RoundedRectangle(cornerRadius: 12)
+                .fill(Color.green.opacity(0.10))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 12)
+                .stroke(Color.green.opacity(0.30), lineWidth: 0.5)
+        )
     }
 
     private var aboutSiblingApp: some View {
@@ -2124,6 +2184,8 @@ struct SpeechVoicePicker: View {
 
 struct LaunchAtLoginToggleView: View {
     @StateObject private var service = LoginItemService.shared
+    /// Off keeps a login launch in the menu bar, with no window.
+    @AppStorage(LoginLaunch.opensWindowKey) private var opensWindowAtLogin = true
 
     var body: some View {
         // Use a single-line Toggle. macOS Form right-aligns the toggle and
@@ -2149,6 +2211,10 @@ struct LaunchAtLoginToggleView: View {
                 .font(.caption)
                 .foregroundStyle(.red)
         }
+        Toggle("Open the main window at login", isOn: $opensWindowAtLogin)
+            .toggleStyle(.switch)
+            .disabled(!service.isEnabled)
+            .hoverHelp("Turn it off and a login starts InputConfig with no window, in the menu bar or the Dock. Opening the app yourself still shows the window.")
     }
 
     private var launchAtLoginBinding: SwiftUI.Binding<Bool> {
@@ -2191,6 +2257,26 @@ enum Changelog {
     }
 
     static let entries: [Entry] = [
+        Entry(version: "1.12", points: [
+            String(localized: "New Accessibility menu, first in the output list: turn VoiceOver, Voice Control, the Accessibility Keyboard and 23 more features on or off from any button"),
+            String(localized: "On macOS 27.3 and later, InputConfig guides you step by step through allowing it in System Settings"),
+            String(localized: "The Virtual Controller can be an Xbox, PlayStation 5, PlayStation 4 or Switch Pro controller, chosen in the preset editor"),
+            String(localized: "Up to four Virtual Controllers at once, one for each player or way of playing"),
+            String(localized: "What the game sees: a preset's page shows its Virtual Controller live while it runs"),
+            String(localized: "Aim by pointing: a screen region or touchpad region works as a Virtual Controller stick, and a touchpad swipe pushes one like a mouse"),
+            String(localized: "Your controller's motion can pass through to a PlayStation or Switch Pro Virtual Controller, and its touchpad to a PlayStation one"),
+            String(localized: "Ramp-up for Virtual Controller sticks and triggers: a key or button eases them in and out, like a pedal"),
+            String(localized: "Game deadzone: the smallest stick push still moves a game that ignores the first part of the stick"),
+            String(localized: "Sticks and triggers passed to the Virtual Controller keep nearly all their travel, and diagonals stay round"),
+            String(localized: "Opposite stick directions on the Virtual Controller: the last key pressed wins"),
+            String(localized: "The Virtual Controller stays connected when you switch to a preset that uses the same kind"),
+            String(localized: "Send every control to the Virtual Controller in one step, from an input device's menu"),
+            String(localized: "Broader Virtual Controller compatibility, including games and apps built on SDL 3"),
+            String(localized: "New startup option: open in the menu bar or the Dock at login, without the main window"),
+            String(localized: "A button holding Shift, Control, Option or Command now works with stick scrolling, as the keyboard does"),
+            String(localized: "Macro text accepts PlayStation button names, such as controller cross"),
+            String(localized: "The output list is easier to scan: Vibrate is under Controller, and Speak a phrase under System"),
+        ]),
         Entry(version: "1.11", points: [
             String(localized: "Virtual Controller, a new output: InputConfig becomes a game controller that games read like one that is plugged in"),
             String(localized: "Play controller games from a keyboard, switches, MIDI, your voice, or a controller the game does not read"),
@@ -3260,6 +3346,25 @@ struct MenuBarIconPicker: View {
     }
 }
 
+/// The About tab's two side by side boxes: the same padding, height and
+/// card look as aboutCard.
+private struct AboutBox: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, minHeight: 64, maxHeight: .infinity)
+            .background(
+                RoundedRectangle(cornerRadius: 12)
+                    .fill(Color.secondary.opacity(0.06))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 12)
+                    .stroke(Color.secondary.opacity(0.12), lineWidth: 0.5)
+            )
+    }
+}
+
 #if DEBUG
 /// Marketing capture only: App Store screenshots may not call the app
 /// "free", so the About page swaps those lines while the
@@ -3270,6 +3375,14 @@ struct MenuBarIconPicker: View {
 }
 #else
 @MainActor private func storeSafe(_ normal: String, _ storeCopy: String) -> String { normal }
+#endif
+
+#if DEBUG
+/// Marketing capture only: App Store screenshots stay about the app itself,
+/// so the About page's career row is left out while the same toggle is on.
+@MainActor private func storeShowsCareerRow() -> Bool { !DebugMarketing.shared.noFree }
+#else
+@MainActor private func storeShowsCareerRow() -> Bool { true }
 #endif
 
 /// Settings, General, Language: the system's language or one picked for

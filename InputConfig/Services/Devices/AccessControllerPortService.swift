@@ -60,7 +60,7 @@ final class AccessControllerPortService: @unchecked Sendable {
     /// The functions the active profile sends, in the DualSense layout:
     /// the left and right stick at 2 to 5, L2 and R2 at 6 and 7, the
     /// buttons and D-pad at 9 to 11. Apple's GameController misreads these
-    /// on this pad (macOS 27.0.1, measured 2026-11-07: Triangle arrives as
+    /// on this pad (macOS 27.0.1, measured: Triangle arrives as
     /// Circle, Circle and Square not at all), so the slot takes them from
     /// here instead.
     static let mappedStickBytes = (lx: 2, ly: 3, rx: 4, ry: 5)
@@ -88,8 +88,8 @@ final class AccessControllerPortService: @unchecked Sendable {
     enum PortDevice: Equatable, CustomStringConvertible {
         case stick, trigger, button
         /// Nibble 4: something is in the port that the controller does not
-        /// recognize, or a plug half seated (seen once mid insertion on
-        /// 2026-10-18). Nothing is read from it.
+        /// recognize, or a plug half seated (seen once mid insertion).
+        /// Nothing is read from it.
         case invalidPlug
         init?(nibble: UInt8) {
             switch nibble {
@@ -344,7 +344,7 @@ final class AccessControllerPortService: @unchecked Sendable {
     private let reportBufferSize = 96
     /// How many consecutive reports must agree before a port's type is
     /// published: a half seated plug flapped between 3 and 0 every 4 ms for
-    /// two minutes on 2026-10-18 (14,521 changes).
+    /// two minutes (14,521 changes).
     static let portSettleReports = 25
     private var readerThread: Thread?
     private var readerRunLoop: CFRunLoop?
@@ -571,10 +571,10 @@ final class AccessControllerPortService: @unchecked Sendable {
         // leftovers of the last one.
         drain(device)
         // The command, with the report ID first, as every other report the
-        // app sends (the echo check on 2026-10-18 proved the framing). A
-        // controller that answers kIOReturnNotResponding (seen three times
-        // in the 10/18 log) gets the same 64 bytes again after 20 ms, never
-        // a differently framed buffer.
+        // app sends (an echo check on a real controller proved the framing). A
+        // controller that answers kIOReturnNotResponding (seen on a real
+        // controller) gets the same 64 bytes again after 20 ms, never a
+        // differently framed buffer.
         let command = Self.readCommand(number: number)
         let expectedEcho = command[1]
         for attempt in 0..<3 {

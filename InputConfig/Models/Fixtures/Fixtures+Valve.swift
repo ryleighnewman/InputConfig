@@ -3,7 +3,7 @@ import Foundation
 /// The 2026 Steam Controller's state reports (0x42, 0x45, 0x47) through
 /// the raw decoder, after SDL's Triton driver (controller_structs.h
 /// TritonMTUNoQuat32TS_t, SDL_hidapi_steam.c). Byte table verified
-/// against the controller on 2026-10-19 (proto-valve 2.4).
+/// against the controller (proto-valve 2.4).
 extension HIDFixtureCorpus {
     private static func steam(_ id: String, _ bytes: [UInt8], _ expect: [HIDFixture.Expect], _ locator: String,
                               status: HIDFixture.Status = .verified) -> HIDFixture {

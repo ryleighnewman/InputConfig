@@ -473,7 +473,7 @@ struct ControllerCanvas: View {
         switch symbol {
         case "plus": return "+"
         case "minus": return "\u{2212}"
-        case "house": return String(localized: "Home")
+        case "house": return ButtonNames.homeButton
         case "camera", "camera.viewfinder", "viewfinder": return String(localized: "Capture")
         case "rectangle.on.rectangle": return String(localized: "View")
         case "star", "star.fill": return String(localized: "Star")
@@ -1156,7 +1156,12 @@ struct ControllerCanvas: View {
     /// Whether the control is in use now, so its key line lights.
     private func keyActive(_ c: PlacedControl) -> Bool {
         if isOn(c) { return true }
-        if c.inputs.axes.contains(where: { abs(state.axes[$0.index] ?? 0) > 0.3 }) { return true }
+        // Past where this panel's rows start (a Virtual Controller stick
+        // row at 6%, a trigger at 3%), or a third of the way with none.
+        let cut: Float = deadzone(c).flatMap { dz in
+            ([dz.right, dz.left, dz.down, dz.up] + dz.thresholds).filter { $0 > 0 }.min()
+        } ?? 0.3
+        if c.inputs.axes.contains(where: { abs(state.axes[$0.index] ?? 0) > max(0.02, cut) }) { return true }
         if let spec = layout.surface(forControl: c.id), let t = spec.touchIndex, (state.buttons[t] ?? 0) > 0.5 { return true }
         // A whole D-pad on a hat (every pad's, and a lever in DP mode): any
         // direction held. One direction of it goes through hatOn above.
@@ -1749,7 +1754,9 @@ struct ControllerCanvas: View {
         let marks: [CGFloat] = (dz.map { $0.thresholds } ?? (analog ? axis.flatMap(threshold).map { [$0] } ?? [] : []))
             .map { CGFloat(min(1, max(0, $0))) }
         let name = legendFits(c, size: size) ? lg.text ?? "" : ""
-        let reading = "\(Int((value * 100).rounded()))%"
+        // As the app writes a percent in this language ("50 %", "%50").
+        let reading = DeadzoneCalibrationView.percent(Double(value))
+        let widest = DeadzoneCalibrationView.percent(1)
         // The name and percent side by side when they fit at full size,
         // else one above the other (a little smaller on a short trigger),
         // else side by side shrinking to fit, the percent only from 44
@@ -1757,9 +1764,9 @@ struct ControllerCanvas: View {
         let fontSize = max(7, min(12, size.height * 0.42))
         let stackedSize = min(fontSize, (size.height - 4) / 2.5)
         let sideBySide = analog && (name.isEmpty ? 0 : CaptionLayout.measure(name, fontSize: fontSize) + 3)
-            + CaptionLayout.measure("100%", fontSize: fontSize) <= size.width - 6
+            + CaptionLayout.measure(widest, fontSize: fontSize) <= size.width - 6
         let stacked = analog && !sideBySide && !name.isEmpty && stackedSize >= 7.5
-            && max(CaptionLayout.measure(name, fontSize: stackedSize), CaptionLayout.measure("100%", fontSize: stackedSize)) <= size.width - 6
+            && max(CaptionLayout.measure(name, fontSize: stackedSize), CaptionLayout.measure(widest, fontSize: stackedSize)) <= size.width - 6
         let percent = analog && (sideBySide || stacked || size.width > 44) ? reading : nil
         return ZStack(alignment: .bottom) {
             shape.fill(Color.secondary.opacity(0.15))

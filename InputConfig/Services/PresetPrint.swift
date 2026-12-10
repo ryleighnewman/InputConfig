@@ -66,6 +66,11 @@ enum PresetPrint {
 
     /// The whole page as text, kept apart from printing so the bench can read it.
     static func document(_ preset: Preset, controllers: GameControllerService?, width: CGFloat) -> NSAttributedString {
+        // The page names Virtual Controller controls for this preset's
+        // kind, then the screen's own kind is put back.
+        let shown = GameControllerControl.shownKind
+        GameControllerControl.shownKind = preset.virtualControllerKind ?? .xbox
+        defer { GameControllerControl.shownKind = shown }
         let out = NSMutableAttributedString()
         func add(_ text: String, _ font: NSFont, after: CGFloat = 6) {
             let style = NSMutableParagraphStyle()
@@ -105,6 +110,11 @@ enum PresetPrint {
 
     /// A row in words: the control, and what it does with its note under that.
     static func summary(of row: BindingModel, in preset: Preset) -> (name: String, does: String) {
+        // Virtual Controller controls by this preset's controller, whoever
+        // calls (the Simple View crib names rows outside document).
+        let shown = GameControllerControl.shownKind
+        GameControllerControl.shownKind = preset.virtualControllerKind ?? .xbox
+        defer { GameControllerControl.shownKind = shown }
         let family = preset.buttonFamily ?? FaceLetters.current
         var name = ButtonNames.inputName(row.input, family: family)
         // A voice row is known by its words.
@@ -186,6 +196,9 @@ enum PresetPrint {
             .background(Color.white)
         let renderer = ImageRenderer(content: view)
         renderer.scale = 2
+        let shown = GameControllerControl.shownKind
+        GameControllerControl.shownKind = preset.virtualControllerKind ?? .xbox
+        defer { GameControllerControl.shownKind = shown }
         guard let image = renderer.cgImage else { return nil }
         return darkened(image)
     }

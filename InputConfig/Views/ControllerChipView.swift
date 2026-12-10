@@ -506,7 +506,7 @@ struct ControllerChipView: View {
                 detailRow("Motion", String(localized: "Gyro + Accelerometer"))
             }
             if info.hasBattery {
-                let level = info.batteryLevel.map { "\(Int($0 * 100))%" } ?? String(localized: "N/A")
+                let level = info.batteryLevel.map { DeadzoneCalibrationView.percent(Double(Int($0 * 100)) / 100) } ?? String(localized: "N/A")
                 // Kept in English for the charging check; shown translated.
                 let state: String = switch info.batteryState {
                 case "Charging": String(localized: "Charging")

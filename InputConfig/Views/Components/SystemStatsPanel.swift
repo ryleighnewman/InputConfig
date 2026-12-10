@@ -22,7 +22,7 @@ struct SystemStatsPanel: View {
                     .foregroundStyle(.secondary)
                     .frame(minWidth: 58, alignment: .leading)
                 CenteredFlow(spacing: 16, alignment: .leading) {
-                    stat("CPU", String(format: "%.1f%%", locale: .current, s.smoothedCpuPercent), cpuTint(for: s.smoothedCpuPercent))
+                    stat("CPU", DeadzoneCalibrationView.percent(s.smoothedCpuPercent / 100, decimals: 1), cpuTint(for: s.smoothedCpuPercent))
                     stat("Memory", String(format: String(localized: "%.0f MB"), locale: .current, s.residentMemoryMB), memoryTint(for: s.residentMemoryMB))
                     stat("Threads", "\(s.threadCount)")
                     stat("Energy", "\(s.energyImpact)", energyTint(for: s.energyImpact))
@@ -39,8 +39,8 @@ struct SystemStatsPanel: View {
                     .frame(minWidth: 58, alignment: .leading)
                 CenteredFlow(spacing: 16, alignment: .leading) {
                     stat("Uptime", formatDuration(c.sessionUptime))
-                    stat("Avg CPU", String(format: "%.1f%%", locale: .current, c.averageCpuPercent), cpuTint(for: c.averageCpuPercent))
-                    stat("Peak CPU", String(format: "%.1f%%", locale: .current, c.peakCpuPercent), cpuTint(for: c.peakCpuPercent))
+                    stat("Avg CPU", DeadzoneCalibrationView.percent(c.averageCpuPercent / 100, decimals: 1), cpuTint(for: c.averageCpuPercent))
+                    stat("Peak CPU", DeadzoneCalibrationView.percent(c.peakCpuPercent / 100, decimals: 1), cpuTint(for: c.peakCpuPercent))
                     stat("Peak memory", String(format: String(localized: "%.0f MB"), locale: .current, c.peakMemoryMB), memoryTint(for: c.peakMemoryMB))
                     stat("Energy", formatEnergy(c.estimatedEnergyJoules))
                     stat("Polls", formatBigNumber(c.controllerPollsCounted))
@@ -63,11 +63,11 @@ struct SystemStatsPanel: View {
                     CenteredFlow(spacing: 16, alignment: .leading) {
                         stat("Source", p.source.map(PowerText.source) ?? String(localized: "Unknown"), powerSourceColor(p.source))
                         if let pct = p.batteryPercent {
-                            stat("Battery", "\(pct)%", batteryTint(for: pct))
+                            stat("Battery", DeadzoneCalibrationView.percent(Double(pct) / 100), batteryTint(for: pct))
                         }
                         if abs(p.batteryDeltaPercent) >= 0.5 {
                             let delta = p.batteryDeltaPercent
-                            stat("Since start", String(format: "%+.0f%%", locale: .current, -delta), delta > 0 ? .orange : .green)
+                            stat("Since start", (-delta / 100).formatted(.percent.sign(strategy: .always()).precision(.fractionLength(0))), delta > 0 ? .orange : .green)
                         }
                         if let mins = p.minutesRemaining {
                             // While charging the time is until full, not left.

@@ -137,11 +137,16 @@ final class FreezeWatchdogService: ObservableObject, @unchecked Sendable {
     /// Then the freeze is stamped durably, so a hard kill during the freeze
     /// does not lose the record. After the release: a defaults write waits
     /// on main whenever an observer of it is registered on the main queue.
-    nonisolated static func letGoDuringFreeze() {
+    nonisolated static func letGoDuringFreeze(stamp: Bool = true) {
         MouseMotionPump.shared.stop()
+        // A virtual controller keeps repeating its last state, so a stick
+        // or button held when main hung stayed held in the game.
+        VirtualGamepad.restAll()
         InputSimulator.shared.releaseOwnPostedLeftovers()
         InputSimulator.shared.forgetHeldPointerState()
-        CrashRecoveryService.stampFreezeFromWatchdog()
+        // Only with "Detect freezes and save diagnostics" on: off, the hang
+        // still lets go, and Settings shows no freeze date.
+        if stamp { CrashRecoveryService.stampFreezeFromWatchdog() }
     }
 
     /// Called every `pingInterval` on the background queue. Checks how
@@ -176,7 +181,7 @@ final class FreezeWatchdogService: ObservableObject, @unchecked Sendable {
         // Every hang lets go once, however soon after the last one: riding
         // the report's 60 s cooldown, a second hang held its keys about 51 s.
         if stallSeconds >= freezeThreshold, !releasedDuringFreeze {
-            Self.letGoDuringFreeze()
+            Self.letGoDuringFreeze(stamp: reports)
             releasedDuringFreeze = true
         }
         if stallSeconds >= freezeThreshold, reports,

@@ -3,6 +3,7 @@ import SceneKit
 import Metal
 import GameController
 import UniformTypeIdentifiers
+import Vision
 
 // MARK: - Debug automation hooks (marketing / QA)
 
@@ -80,6 +81,327 @@ enum BodyRuns {
         let url = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("bodycounts.txt")
         try? (text + "\n").write(to: url, atomically: true, encoding: .utf8)
         return text
+    }
+}
+#endif
+
+#if DEBUG
+/// DEBUG only: every visible window's accessibility tree, walked as
+/// VoiceOver reads it, and what in it a VoiceOver user would meet with no
+/// name or in the wrong language. `post inputconfig.debug.axaudit <tag>`
+/// appends one block to tmp/axaudit.txt: a "screen" line with the tag, the
+/// app language and the element count, then one line per finding,
+/// "<kind> <role> <window> > <path>: <detail>". Kinds:
+///   unlabeled  a control or image with no label, title or description
+///   symbol     a label that is an SF Symbol's name ("gearshape.fill")
+///   english    in another language, a label, title or hint the string
+///              catalog has a different translation for (shown in English)
+///   long       a label of more than 200 characters
+/// Values are read through each element's own accessibility getters, the
+/// ones the accessibility server calls, so SwiftUI's nodes answer as they do
+/// for VoiceOver.
+@MainActor
+enum AccessibilityAudit {
+    private static let controls: Set<String> = [
+        "AXButton", "AXCheckBox", "AXRadioButton", "AXPopUpButton", "AXMenuButton", "AXSlider",
+        "AXIncrementor", "AXComboBox", "AXTextField", "AXTextArea", "AXLink", "AXDisclosureTriangle",
+        "AXColorWell", "AXSwitch", "AXToggle",
+    ]
+
+    static func run(tag: String) {
+        let lang = Bundle.main.preferredLocalizations.first ?? "en"
+        let found = problems()
+        write(tag: tag, lang: lang, via: found.via, lines: found.lines, visited: found.visited)
+    }
+
+    /// The findings on every open window, and how many elements were read.
+    static func problems() -> (lines: [String], visited: Int, via: String) {
+        let lang = Bundle.main.preferredLocalizations.first ?? "en"
+        var lines: [String] = []
+        var visited = 0
+        // The accessibility API's view of the app, the attribute entry
+        // points VoiceOver's requests arrive at. Asked of this process the
+        // call is answered in place, on the calling thread, so it runs on
+        // the main thread, where AppKit and SwiftUI answer VoiceOver.
+        // Without the Accessibility permission that path is closed and the
+        // walk reads the elements' getters instead.
+        if AXIsProcessTrusted() {
+            var names: [String] = []
+            let app = AXUIElementCreateApplication(getpid())
+            for window in (copy(app, kAXWindowsAttribute) as? [AXUIElement]) ?? [] {
+                let title = (copy(window, kAXTitleAttribute) as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "window"
+                names.append(title)
+                sheets = 0
+                serverWalk(window, path: title, depth: 0, lang: lang, lines: &lines, visited: &visited)
+                if sheets > 0 { names[names.count - 1] += " +\(sheets) sheet" }
+            }
+            return (lines, visited, "api windows=[\(names.joined(separator: "; "))]")
+        }
+        for window in NSApp.windows where window.isVisible && window.alphaValue > 0 {
+            let name = window.title.isEmpty ? String(describing: type(of: window)) : window.title
+            walk(window, path: name, depth: 0, lang: lang, lines: &lines, visited: &visited)
+        }
+        return (lines, visited, "getters")
+    }
+
+    private static func write(tag: String, lang: String, via: String, lines: [String], visited: Int) {
+        var seen = Set<String>()
+        let unique = lines.filter { seen.insert($0).inserted }
+        let block = (["screen \(tag) lang=\(lang) via=\(via) elements=\(visited) findings=\(unique.count)"] + unique.map { "  " + $0 })
+            .joined(separator: "\n") + "\n"
+        let url = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("axaudit.txt")
+        if let handle = try? FileHandle(forWritingTo: url) {
+            handle.seekToEndOfFile()
+            handle.write(Data(block.utf8))
+            try? handle.close()
+        } else {
+            try? block.write(to: url, atomically: true, encoding: .utf8)
+        }
+    }
+
+    /// Sheets met in the window being walked.
+    private static var sheets = 0
+
+    private static func copy(_ element: AXUIElement, _ attribute: String) -> AnyObject? {
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success else { return nil }
+        return value as AnyObject?
+    }
+
+    private static func axText(_ any: AnyObject?) -> String {
+        switch any {
+        case let s as String: return s
+        case let a as NSAttributedString: return a.string
+        default: return ""
+        }
+    }
+
+    /// One element as the accessibility server answers for it: the name
+    /// VoiceOver speaks is its description, its title, or the text of the
+    /// element named as its title (a form row's label).
+    private static func serverWalk(_ element: AXUIElement, path: String, depth: Int, lang: String,
+                                   lines: inout [String], visited: inout Int) {
+        guard depth < 80 else { return }
+        visited += 1
+        let role = axText(copy(element, kAXRoleAttribute))
+        if role == "AXSheet" { sheets += 1 }
+        let subrole = axText(copy(element, kAXSubroleAttribute))
+        let label = axText(copy(element, kAXDescriptionAttribute))
+        let title = axText(copy(element, kAXTitleAttribute))
+        var titled = ""
+        if let other = copy(element, kAXTitleUIElementAttribute), CFGetTypeID(other) == AXUIElementGetTypeID() {
+            let o = other as! AXUIElement
+            titled = [axText(copy(o, kAXValueAttribute)), axText(copy(o, kAXTitleAttribute)), axText(copy(o, kAXDescriptionAttribute))]
+                .first { !$0.isEmpty } ?? ""
+        }
+        let help = axText(copy(element, kAXHelpAttribute))
+        let placeholder = axText(copy(element, kAXPlaceholderValueAttribute))
+        let name = [label, title, titled].first { !$0.isEmpty } ?? ""
+        let here = name.isEmpty ? path : path + " > " + String(name.prefix(40))
+        func add(_ kind: String, _ detail: String) {
+            var place = ""
+            var point = CGPoint.zero, size = CGSize.zero
+            if let p = copy(element, kAXPositionAttribute), CFGetTypeID(p) == AXValueGetTypeID(),
+               let z = copy(element, kAXSizeAttribute), CFGetTypeID(z) == AXValueGetTypeID() {
+                AXValueGetValue(p as! AXValue, .cgPoint, &point)
+                AXValueGetValue(z as! AXValue, .cgSize, &size)
+                place = " at \(Int(point.x)),\(Int(point.y)) \(Int(size.width))x\(Int(size.height))"
+            }
+            let id = axText(copy(element, kAXIdentifierAttribute))
+            let kindOf = subrole.isEmpty ? role : "\(role)/\(subrole)"
+            lines.append("\(kind) \(kindOf)\(id.isEmpty ? "" : " #" + id) \(path)\(place): \(detail)")
+        }
+        // AppKit's own parts, which VoiceOver names by their role: a
+        // window's title bar buttons, a scroll bar's arrows and pages, and
+        // an outline row's disclosure triangle (read with its row).
+        let systemPart = ["AXCloseButton", "AXMinimizeButton", "AXZoomButton", "AXFullScreenButton",
+                          "AXIncrementArrow", "AXDecrementArrow", "AXIncrementPage", "AXDecrementPage"].contains(subrole)
+            || axText(copy(element, kAXIdentifierAttribute)) == "NSOutlineViewDisclosureButtonKey"
+        if (controls.contains(role) || role == "AXImage") && name.isEmpty && placeholder.isEmpty && !systemPart {
+            let value = axText(copy(element, kAXValueAttribute))
+            if !(role == "AXTextField" || role == "AXTextArea") || value.isEmpty {
+                var detail = "no label"
+                if !value.isEmpty { detail += "; value \"\(value.prefix(50))\"" }
+                if !help.isEmpty { detail += "; hint \"\(help.prefix(70))\"" }
+                add("unlabeled", detail)
+            }
+        }
+        if role != "AXWindow", name.range(of: #"^[a-z0-9]+(\.[a-z0-9]+)+$"#, options: .regularExpression) != nil,
+           name.range(of: #"\.(com|org|net|app|io)$"#, options: .regularExpression) == nil {
+            add("symbol", name)
+        }
+        if name.count > 200 { add("long", "\(name.count) characters: \(name.prefix(90))") }
+        if lang != "en" {
+            for text in [label, title, help] where text.count > 1 && text.rangeOfCharacter(from: .letters) != nil {
+                // Left in English only when neither table has this text as the
+                // translation: Localizable, or KeyNames for a key's name ("Home"
+                // the key and "Home" the page are different words). Direction marks
+                // around a name read the same, so they are dropped on both sides.
+                let marks = CharacterSet(charactersIn: "\u{200E}\u{200F}\u{2066}\u{2067}\u{2068}\u{2069}")
+                func bare(_ s: String) -> String { String(String.UnicodeScalarView(s.unicodeScalars.filter { !marks.contains($0) })) }
+                let shown = Bundle.main.localizedString(forKey: text, value: nil, table: nil)
+                let keyName = Bundle.main.localizedString(forKey: text, value: "\u{1}", table: "KeyNames")
+                if bare(shown) != bare(text), keyName == "\u{1}" || bare(keyName) != bare(text) {
+                    add("english", "\"\(text.prefix(80))\" has \"\(shown.prefix(60))\"")
+                }
+            }
+        }
+        for child in (copy(element, kAXChildrenAttribute) as? [AXUIElement]) ?? [] {
+            serverWalk(child, path: here, depth: depth + 1, lang: lang, lines: &lines, visited: &visited)
+        }
+    }
+
+    private static func get(_ object: NSObject, _ name: String) -> Any? {
+        guard object.responds(to: NSSelectorFromString(name)) else { return nil }
+        return object.value(forKey: name)
+    }
+
+    private static func string(_ object: NSObject, _ name: String) -> String {
+        text(get(object, name))
+    }
+
+    private static func text(_ any: Any?) -> String {
+        switch any {
+        case let s as String: return s
+        case let a as NSAttributedString: return a.string
+        default: return ""
+        }
+    }
+
+    /// An attribute through the older attribute call, which the accessibility
+    /// server still uses for AppKit's own controls (a window's title bar
+    /// buttons answer only there).
+    private static func attribute(_ object: NSObject, _ name: String) -> String {
+        let call = NSSelectorFromString("accessibilityAttributeValue:")
+        guard object.responds(to: call) else { return "" }
+        return text(object.perform(call, with: name)?.takeUnretainedValue())
+    }
+
+    private static func walk(_ element: Any, path: String, depth: Int, lang: String,
+                             lines: inout [String], visited: inout Int) {
+        guard depth < 80, let node = element as? NSObject else { return }
+        visited += 1
+        let role = string(node, "accessibilityRole")
+        let subrole = string(node, "accessibilitySubrole")
+        var label = string(node, "accessibilityLabel")
+        if label.isEmpty { label = attribute(node, "AXDescription") }
+        var title = string(node, "accessibilityTitle")
+        if title.isEmpty { title = attribute(node, "AXTitle") }
+        let help = string(node, "accessibilityHelp")
+        let placeholder = string(node, "accessibilityPlaceholderValue")
+        let isElement = (get(node, "isAccessibilityElement") as? Bool) ?? false
+        let name = [label, title].first { !$0.isEmpty } ?? ""
+        let here = name.isEmpty ? path : path + " > " + String(name.prefix(40))
+        func add(_ kind: String, _ detail: String) {
+            var place = ""
+            if let frame = (get(node, "accessibilityFrame") as? NSValue)?.rectValue,
+               let window = NSApp.windows.first(where: { $0.frame.intersects(frame) && $0.isVisible }) {
+                let x = Int(frame.minX - window.frame.minX), y = Int(window.frame.maxY - frame.maxY)
+                place = " at \(x),\(y) \(Int(frame.width))x\(Int(frame.height))"
+            }
+            let id = string(node, "accessibilityIdentifier")
+            let kindOf = subrole.isEmpty ? role : "\(role)/\(subrole)"
+            lines.append("\(kind) \(kindOf)\(id.isEmpty ? "" : " #" + id) \(path)\(place): \(detail)")
+        }
+        if isElement || controls.contains(role) {
+            if (controls.contains(role) || role == "AXImage") && name.isEmpty && placeholder.isEmpty {
+                let value = string(node, "accessibilityValue")
+                if !(role == "AXTextField" || role == "AXTextArea") || value.isEmpty {
+                    var detail = "no label"
+                    if !value.isEmpty { detail += "; value \"\(value.prefix(50))\"" }
+                    if !help.isEmpty { detail += "; hint \"\(help.prefix(70))\"" }
+                    add("unlabeled", detail)
+                }
+            }
+            if role != "AXWindow", name.range(of: #"^[a-z0-9]+(\.[a-z0-9]+)+$"#, options: .regularExpression) != nil,
+               name.range(of: #"\.(com|org|net|app|io)$"#, options: .regularExpression) == nil {
+                add("symbol", name)
+            }
+            if name.count > 200 { add("long", "\(name.count) characters: \(name.prefix(90))") }
+            if lang != "en" {
+                for text in [label, title, help] where text.count > 1 && text.rangeOfCharacter(from: .letters) != nil {
+                    // Left in English only when neither table has this text as the
+                    // translation: Localizable, or KeyNames for a key's name ("Home"
+                    // the key and "Home" the page are different words). Direction marks
+                    // around a name read the same, so they are dropped on both sides.
+                    let marks = CharacterSet(charactersIn: "\u{200E}\u{200F}\u{2066}\u{2067}\u{2068}\u{2069}")
+                    func bare(_ s: String) -> String { String(String.UnicodeScalarView(s.unicodeScalars.filter { !marks.contains($0) })) }
+                    let shown = Bundle.main.localizedString(forKey: text, value: nil, table: nil)
+                    let keyName = Bundle.main.localizedString(forKey: text, value: "\u{1}", table: "KeyNames")
+                    if bare(shown) != bare(text), keyName == "\u{1}" || bare(keyName) != bare(text) {
+                        add("english", "\"\(text.prefix(80))\" has \"\(shown.prefix(60))\"")
+                    }
+                }
+            }
+        }
+        for child in (get(node, "accessibilityChildren") as? [Any]) ?? [] {
+            walk(child, path: here, depth: depth + 1, lang: lang, lines: &lines, visited: &visited)
+        }
+    }
+}
+#endif
+
+#if DEBUG
+/// DEBUG only: text cut short on screen. Draws every visible window (sheets
+/// are windows too) into an image, reads it back with Vision's text
+/// recognition in the app's language, and lists each line that shows an
+/// ellipsis. `post inputconfig.debug.truncaudit <tag>` appends one block to
+/// tmp/truncaudit.txt: a "screen" line, then "<window>: <line>" per hit.
+/// A menu item's or a button's own ellipsis shows up too; the QC script
+/// keeps only lines whose ellipsis no string in the catalog has.
+@MainActor
+enum TruncationAudit {
+    static func run(tag: String) {
+        let lang = Bundle.main.preferredLocalizations.first ?? "en"
+        var images: [(String, CGImage)] = []
+        for window in NSApp.windows where window.isVisible && window.alphaValue > 0 {
+            guard let view = window.contentView?.superview ?? window.contentView,
+                  let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { continue }
+            view.cacheDisplay(in: view.bounds, to: rep)
+            guard let image = rep.cgImage else { continue }
+            images.append((window.title.isEmpty ? String(describing: type(of: window)) : window.title, image))
+        }
+        DispatchQueue.global(qos: .userInitiated).async {
+            var lines: [String] = []
+            for (index, (name, image)) in images.enumerated() {
+                let request = VNRecognizeTextRequest()
+                request.recognitionLevel = .accurate
+                request.usesLanguageCorrection = false
+                let supported = (try? request.supportedRecognitionLanguages()) ?? []
+                let base = lang.split(separator: "-").first.map(String.init) ?? lang
+                let mine = supported.filter { $0 == lang || $0.hasPrefix(base + "-") || $0 == base }
+                request.recognitionLanguages = Array((mine + ["en-US"]).prefix(3))
+                try? VNImageRequestHandler(cgImage: image).perform([request])
+                var hit = false
+                for observation in request.results ?? [] {
+                    guard let text = observation.topCandidates(1).first?.string else { continue }
+                    if text.contains("\u{2026}") || text.contains("...") {
+                        // Where it is, in the image's pixels from its top left.
+                        let box = observation.boundingBox
+                        let x = Int(box.minX * CGFloat(image.width)), y = Int((1 - box.maxY) * CGFloat(image.height))
+                        lines.append("\(name): \(text)  @\(x),\(y) in \(image.width)x\(image.height) image \(index)")
+                        hit = true
+                    }
+                }
+                // The window as read, for a look at what was cut.
+                if hit, let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) {
+                    let file = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("truncaudit-\(tag)-\(index).png")
+                    try? data.write(to: file)
+                }
+            }
+            let block = (["screen \(tag) lang=\(lang) windows=\(images.count) hits=\(lines.count)"] + lines.map { "  " + $0 })
+                .joined(separator: "\n") + "\n"
+            DispatchQueue.main.async {
+                let url = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("truncaudit.txt")
+                if let handle = try? FileHandle(forWritingTo: url) {
+                    handle.seekToEndOfFile()
+                    handle.write(Data(block.utf8))
+                    try? handle.close()
+                } else {
+                    try? block.write(to: url, atomically: true, encoding: .utf8)
+                }
+            }
+        }
     }
 }
 #endif
@@ -374,6 +696,7 @@ struct DebugAutomationHooks: ViewModifier {
     @Binding var showingMotion: Bool
     @Binding var showingTouchpad: Bool
     @Binding var presentedDemoKind: FeatureDemoKind?
+    @Binding var showingAccessibilityIntro: Bool
     let onToggle: (Preset) -> Void
 
     func body(content: Content) -> some View {
@@ -469,8 +792,21 @@ struct DebugAutomationHooks: ViewModifier {
             }
             .onReceive(dnc("inputconfig.debug.vhidprobe")) { note in
                 Task {
-                    if (note.object as? String) == "rows", let engine = MappingEngine.current {
+                    let spec = (note.object as? String) ?? ""
+                    if spec == "rows", let engine = MappingEngine.current {
                         await VirtualGamepadProbe.runRows(engine: engine, service: controllerService)
+                    } else if spec.hasPrefix("sticks") {
+                        // "sticks ps" or "sticks xbox": what a game reads for each stick position.
+                        await VirtualGamepadProbe.runSticks(kind: spec.hasSuffix("ps") ? .playStation : .xbox)
+                    } else if spec.hasPrefix("xnav") {
+                        // "xnav 40": the Xbox kind with only RB and LB.
+                        let seconds = Double(spec.split(separator: " ").last ?? "") ?? 30
+                        await VirtualGamepadProbe.runPlayStation(service: controllerService, seconds: seconds, shouldersOnly: true, kind: .xbox)
+                    } else if spec.hasPrefix("ps") {
+                        // "ps 40": the PlayStation kind, tapping for 40 seconds.
+                        // "psnav 40": the same with only R1 and L1, beside a running game.
+                        let seconds = Double(spec.split(separator: " ").last ?? "") ?? 30
+                        await VirtualGamepadProbe.runPlayStation(service: controllerService, seconds: seconds, shouldersOnly: spec.hasPrefix("psnav"))
                     } else {
                         await VirtualGamepadProbe.run(service: controllerService)
                     }
@@ -510,6 +846,23 @@ struct DebugAutomationHooks: ViewModifier {
             }
             .onReceive(dnc("inputconfig.debug.closesheets")) { _ in
                 closeSheets()
+            }
+            // inputconfig.debug.accessguide intro|request|menubar|front|trusted|step N:
+            // the macOS 27.3 permission steps; menubar asks as the menu bar
+            // does; front brings the app forward as the steps do after a grant.
+            .onReceive(dnc("inputconfig.debug.accessguide")) { note in
+                switch note.object as? String {
+                case "intro": closeSheets(); showingAccessibilityIntro = true
+                case "request": AccessibilityPermissionService.shared.requestAccess()
+                case "menubar": MenuBarController.showAccessibilitySteps()
+                case "front": AccessibilityPermissionService.bringAppToFront()
+                case "trusted":
+                    AccessibilityPermissionService.pretendTrusted = true
+                    AccessibilityPermissionService.shared.refresh()
+                case let cmd? where cmd.hasPrefix("step "):
+                    if let n = Int(cmd.dropFirst(5)) { AccessibilityGuideState.shared.go(to: n) }
+                default: break
+                }
             }
             // Restart Now, as Settings, General, Language presses it.
             .onReceive(dnc("inputconfig.debug.relaunch")) { _ in
@@ -1013,7 +1366,39 @@ struct DebugAutomationHooks: ViewModifier {
             .onReceive(dnc("inputconfig.debug.tipjar")) { _ in
                 TipJarWindowController.shared.show()
             }
-            .onReceive(dnc("inputconfig.debug.testbench")) { _ in
+            .onReceive(dnc("inputconfig.debug.axaudit")) { note in
+                AccessibilityAudit.run(tag: (note.object as? String) ?? "screen")
+            }
+            .onReceive(dnc("inputconfig.debug.truncaudit")) { note in
+                TruncationAudit.run(tag: (note.object as? String) ?? "screen")
+            }
+            // The Virtual Controller checks under a name older builds do not
+            // answer, so a copy of an earlier build left open runs nothing.
+            // They move the real pointer to five places on the main display
+            // and back, and connect four Xbox virtual controllers, then four
+            // PlayStation 5 ones in their place, for several seconds in all.
+            .onReceive(dnc("inputconfig.debug.virtualbench")) { _ in
+                let url = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("testbench-virtual.txt")
+                let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
+                try? "running virtual build \(build) since \(Date())\n".write(to: url, atomically: true, encoding: .utf8)
+                Task { @MainActor in
+                    let ran = await TestBenchService.shared.runVirtualControllerOnly()
+                    try? (ran ? TestBenchService.shared.headlessReport + "finished virtual build \(build)\n"
+                              : "busy: another test bench run is going, nothing ran\n")
+                        .write(to: url, atomically: true, encoding: .utf8)
+                }
+            }
+            .onReceive(dnc("inputconfig.debug.testbench")) { note in
+                // Any object (the old `testbench virtual`) starts nothing:
+                // an earlier build left open answers this name with its
+                // whole bench, keys and clicks included. The Virtual
+                // Controller checks run on inputconfig.debug.virtualbench.
+                if note.object != nil {
+                    let url = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("testbench-virtual.txt")
+                    try? "nothing ran: post inputconfig.debug.virtualbench for the Virtual Controller checks\n"
+                        .write(to: url, atomically: true, encoding: .utf8)
+                    return
+                }
                 // The whole test bench, headless: counts and every failure
                 // to testbench.txt, for a check from the shell.
                 // A start line goes first, so a run that hangs leaves this
@@ -1082,6 +1467,26 @@ struct DebugAutomationHooks: ViewModifier {
                     let text = TestBenchService.shared.perfReport + "finished build \(build)\n"
                     try? text.write(to: url, atomically: true, encoding: .utf8)
                 }
+            }
+            // `post inputconfig.debug.scrollbench "seconds=6 speed=1800"`: with
+            // the editor open, scrolls its rows down and back at that many
+            // points a second and writes each frame's main-thread work to
+            // scrollbench.txt ("wheel" sends scroll wheel events instead of
+            // setting the position; "tag=name" labels the run).
+            .onReceive(dnc("inputconfig.debug.scrollbench")) { note in
+                ScrollBench.run((note.object as? String) ?? "")
+            }
+            // `post inputconfig.debug.busymeter "seconds=5 tag=open"`: for
+            // that long, notes every stretch the main thread worked without
+            // a rest, and writes the long ones to busymeter.txt. Post it,
+            // then what is to be measured (opening the editor, say).
+            .onReceive(dnc("inputconfig.debug.busymeter")) { note in
+                BusyMeter.run((note.object as? String) ?? "")
+            }
+            // `post inputconfig.debug.hoverprobe`: writes the open editor's
+            // SwiftUI host views and their tracking areas to hoverprobe.txt.
+            .onReceive(dnc("inputconfig.debug.hoverprobe")) { _ in
+                ScrollBench.hoverProbe()
             }
             .onReceive(dnc("inputconfig.debug.pointerprobe")) { note in
                 Task { @MainActor in
@@ -1207,6 +1612,7 @@ struct DebugAutomationHooks: ViewModifier {
         showingMotion = false
         showingTouchpad = false
         presentedDemoKind = nil
+        showingAccessibilityIntro = false
     }
     #endif
 }
@@ -1794,7 +2200,7 @@ enum EditorRowBench {
         var body: some View {
             VStack(spacing: 6) {
                 ForEach(box.rows.indices, id: \.self) { i in
-                    BindingRowView(binding: SwiftUI.Binding(get: { box.rows[i] }, set: { box.rows[i] = $0 }),
+                    BindingRowView(source: UntrackedBinding(SwiftUI.Binding(get: { box.rows[i] }, set: { box.rows[i] = $0 })),
                                    onScan: {}, onRemove: {}, onDuplicate: {}, onMove: { _ in },
                                    displayNumber: i + 1)
                 }
@@ -1922,6 +2328,388 @@ enum EditorRowBench {
         var hash: UInt64 = 0xcbf29ce484222325
         for byte in text.utf8 { hash = (hash ^ UInt64(byte)) &* 0x100000001b3 }
         return String(format: "%016llx", hash)
+    }
+}
+#endif
+
+#if DEBUG
+// MARK: - Scroll bench
+
+/// DEBUG: scrolls the open editor's rows down and back at a steady speed and
+/// times what the main thread does for each frame: the time between one
+/// display refresh callback and the next, less the time the run loop slept.
+/// A frame whose work is longer than the refresh interval was late.
+@MainActor
+final class ScrollBench: NSObject {
+    private static var current: ScrollBench?
+
+    private let scroll: NSScrollView
+    private let seconds: Double
+    private let speed: Double
+    private let wheel: Bool
+    private let tag: String
+    private let onTimer: Bool
+    private let armHover: Bool
+    /// Only measures: the list is moved by hand, and only the frames in
+    /// which it moved are counted.
+    private let passive: Bool
+    private var lastY: CGFloat = 0
+    private var frames = 0
+    private var link: CADisplayLink?
+    private var timer: Timer?
+    private var observer: CFRunLoopObserver?
+    private var started = 0.0
+    private var lastStep = 0.0
+    private var lastStamp = 0.0
+    private var period = 1.0 / 60
+    private var sleptAt = 0.0
+    private var idle = 0.0
+    private var work: [Double] = []
+    private var missed = 0
+    private var traveled = 0.0
+    private var startY = 0.0
+    private var goingDown = true
+
+    /// The tallest scrolling list in an open sheet: the editor's rows.
+    static func editorScrollView() -> NSScrollView? {
+        var best: NSScrollView?
+        var bestRoom: CGFloat = 50
+        func walk(_ v: NSView) {
+            if let s = v as? NSScrollView, let doc = s.documentView {
+                let room = doc.frame.height - s.contentView.bounds.height
+                if room > bestRoom { best = s; bestRoom = room }
+            }
+            v.subviews.forEach(walk)
+        }
+        for w in NSApp.windows where w.isVisible && w.isSheet { if let c = w.contentView { walk(c) } }
+        return best
+    }
+
+    static func run(_ text: String) {
+        let url = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("scrollbench.txt")
+        guard current == nil else { return }
+        guard let scroll = editorScrollView() else {
+            try? "no editor open\nfinished\n".write(to: url, atomically: true, encoding: .utf8)
+            return
+        }
+        var seconds = 6.0, speed = 1800.0, wheel = false, tag = "", onTimer = false, armHover = false, passive = false
+        ScrollActivity.debugLeaveCursor = false
+        ScrollActivity.debugLeavePointer = false
+        for word in text.split(separator: " ").map(String.init) {
+            if word == "wheel" { wheel = true }
+            else if word == "timer" { onTimer = true }
+            else if word == "leavepointer" { ScrollActivity.debugLeavePointer = true }
+            else if word == "armhover" { armHover = true }
+            else if word == "passive" { passive = true }
+            else if word == "leavecursor" { ScrollActivity.debugLeaveCursor = true }
+            else if word.hasPrefix("seconds="), let v = Double(word.dropFirst(8)) { seconds = max(1, min(60, v)) }
+            else if word.hasPrefix("speed="), let v = Double(word.dropFirst(6)) { speed = max(0, min(40000, v)) }
+            else if word.hasPrefix("tag=") { tag = String(word.dropFirst(4)) }
+        }
+        try? "running\n".write(to: url, atomically: true, encoding: .utf8)
+        let bench = ScrollBench(scroll: scroll, seconds: seconds, speed: speed, wheel: wheel, tag: tag, onTimer: onTimer,
+                                armHover: armHover, passive: passive)
+        current = bench
+        bench.start()
+    }
+
+    private init(scroll: NSScrollView, seconds: Double, speed: Double, wheel: Bool, tag: String, onTimer: Bool,
+                 armHover: Bool, passive: Bool) {
+        self.scroll = scroll; self.seconds = seconds; self.speed = speed; self.wheel = wheel; self.tag = tag
+        self.onTimer = onTimer; self.armHover = armHover; self.passive = passive
+    }
+
+    /// The SwiftUI host views the list sits in, innermost first.
+    private static func hosts(of view: NSView) -> [NSView] {
+        var found: [NSView] = []
+        var current: NSView? = view
+        while let v = current {
+            if ScrollActivity.shared.isHost(v) { found.append(v) }
+            current = v.superview
+        }
+        return found
+    }
+
+    /// A pointer move at the place the pointer is, handed straight to the
+    /// list's host views: what AppKit sends them when the pointer moves over
+    /// the window in front. With the app behind, this is what starts
+    /// SwiftUI's following of the pointer, so its cost shows in a run.
+    private static func sendPointerMove(to scroll: NSScrollView, at place: NSPoint? = nil) -> Int {
+        guard let window = scroll.window else { return 0 }
+        var sent = 0
+        for host in hosts(of: scroll) {
+            guard let event = NSEvent.mouseEvent(with: .mouseMoved, location: place ?? window.mouseLocationOutsideOfEventStream,
+                                                 modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                                 windowNumber: window.windowNumber, context: nil, eventNumber: 0,
+                                                 clickCount: 0, pressure: 0) else { continue }
+            // The host view starts following the pointer when the pointer
+            // enters its own tracking area: an entered event made for that
+            // area first, then the move.
+            if let area = host.trackingAreas.first(where: { ($0.owner as AnyObject?) === host }),
+               let entered = NSEvent.enterExitEvent(with: .mouseEntered, location: window.mouseLocationOutsideOfEventStream,
+                                                    modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                                    windowNumber: window.windowNumber, context: nil, eventNumber: 0,
+                                                    trackingNumber: Int(bitPattern: Unmanaged.passUnretained(area).toOpaque()),
+                                                    userData: nil) {
+                host.mouseEntered(with: entered)
+            }
+            host.mouseMoved(with: event)
+            sent += 1
+        }
+        return sent
+    }
+
+    static func hoverProbe() {
+        let url = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("hoverprobe.txt")
+        guard let scroll = editorScrollView(), let window = scroll.window else {
+            try? "no editor open\n".write(to: url, atomically: true, encoding: .utf8)
+            return
+        }
+        var lines = ["app active=\(NSApp.isActive) window key=\(window.isKeyWindow) visible=\(window.isVisible) pointer in window=\(window.mouseLocationOutsideOfEventStream)"]
+        for host in hosts(of: scroll) {
+            let place = host.convert(window.mouseLocationOutsideOfEventStream, from: nil)
+            lines.append("host \(NSStringFromClass(type(of: host)).prefix(90)) bounds=\(host.bounds) pointer inside=\(host.isMousePoint(place, in: host.bounds)) is content view=\(window.contentView === host)")
+            for area in host.trackingAreas {
+                let owner = area.owner.map { NSStringFromClass(type(of: $0 as AnyObject)) } ?? "nil"
+                lines.append("  area options=0x\(String(area.options.rawValue, radix: 16)) rect=\(area.rect) owner=\(owner.prefix(70)) own=\((area.owner as AnyObject?) === host)")
+            }
+        }
+        try? (lines.joined(separator: "\n") + "\n").write(to: url, atomically: true, encoding: .utf8)
+    }
+
+    private var room: CGFloat {
+        max(1, (scroll.documentView?.frame.height ?? 0) - scroll.contentView.bounds.height)
+    }
+
+    private func start() {
+        BodyRuns.write()
+        if armHover { _ = Self.sendPointerMove(to: scroll) }
+        ScrollActivity.debugHeldAnswers = 0
+        ScrollActivity.debugRefreshes = 0
+        startY = scroll.contentView.bounds.origin.y
+        lastY = startY
+        if !passive { setY(0) }
+        let now = CACurrentMediaTime()
+        started = now; lastStep = 0; sleptAt = 0; idle = 0
+        let observer = CFRunLoopObserverCreateWithHandler(
+            nil, CFRunLoopActivity.beforeWaiting.rawValue | CFRunLoopActivity.afterWaiting.rawValue, true, CFIndex.max) { _, activity in
+            MainActor.assumeIsolated {
+                guard let bench = ScrollBench.current else { return }
+                let now = CACurrentMediaTime()
+                if activity == .beforeWaiting { bench.sleptAt = now }
+                else if bench.sleptAt > 0 { bench.idle += now - bench.sleptAt; bench.sleptAt = 0 }
+            }
+        }
+        CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)
+        self.observer = observer
+        if onTimer {
+            // A display that is asleep never calls a display link. A timer at
+            // 120 a second moves the list instead, and each move is pushed
+            // through layout and the layer commit before the next one, so the
+            // work measured is the main thread's share without the drawing.
+            period = 1.0 / 120
+            let timer = Timer(timeInterval: period, repeats: true) { _ in
+                MainActor.assumeIsolated {
+                    guard let bench = ScrollBench.current else { return }
+                    let now = CACurrentMediaTime()
+                    bench.advance(now: now, stamp: now)
+                    bench.scroll.window?.layoutIfNeeded()
+                    CATransaction.flush()
+                }
+            }
+            RunLoop.main.add(timer, forMode: .common)
+            self.timer = timer
+            return
+        }
+        let link = scroll.displayLink(target: self, selector: #selector(step(_:)))
+        link.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
+        link.add(to: .main, forMode: .common)
+        self.link = link
+    }
+
+    private func setY(_ y: CGFloat) {
+        let clip = scroll.contentView
+        clip.setBoundsOrigin(NSPoint(x: clip.bounds.origin.x, y: y))
+        scroll.reflectScrolledClipView(clip)
+    }
+
+    @objc private func step(_ link: CADisplayLink) {
+        period = link.duration > 0 ? link.duration : period
+        advance(now: CACurrentMediaTime(), stamp: link.timestamp)
+    }
+
+    private func advance(now: Double, stamp: Double) {
+        let y = scroll.contentView.bounds.origin.y
+        if lastStep > 0 {
+            frames += 1
+            if !passive || y != lastY {
+                work.append(max(0, (now - lastStep) - idle) * 1000)
+                let gap = stamp - lastStamp
+                if gap > period * 1.5 { missed += Int((gap / period).rounded()) - 1 }
+            }
+        }
+        lastY = y
+        idle = 0
+        let dt = lastStep > 0 ? now - lastStep : 0
+        lastStep = now; lastStamp = stamp
+        if now - started >= seconds { finish(); return }
+        if passive { return }
+        let move = speed * dt
+        traveled += move
+        if wheel {
+            let y = scroll.contentView.bounds.origin.y
+            if y >= room - 1 { goingDown = false } else if y <= 0 { goingDown = true }
+            if let cg = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1,
+                                wheel1: Int32((goingDown ? -move : move).rounded()), wheel2: 0, wheel3: 0),
+               let event = NSEvent(cgEvent: cg) {
+                scroll.scrollWheel(with: event)
+            }
+        } else {
+            let lap = traveled.truncatingRemainder(dividingBy: 2 * room)
+            setY(lap <= room ? lap : 2 * room - lap)
+        }
+    }
+
+    private func finish() {
+        link?.invalidate(); link = nil
+        timer?.invalidate(); timer = nil
+        if let observer { CFRunLoopRemoveObserver(CFRunLoopGetMain(), observer, .commonModes) }
+        observer = nil
+        let endY = scroll.contentView.bounds.origin.y
+        if !passive { setY(startY) }
+        let bodies = BodyRuns.write().split(separator: "\n").map(String.init)
+        let sorted = work.sorted()
+        func pick(_ q: Double) -> Double { sorted.isEmpty ? 0 : sorted[min(sorted.count - 1, Int(Double(sorted.count) * q))] }
+        let mean = sorted.isEmpty ? 0 : sorted.reduce(0, +) / Double(sorted.count)
+        let refresh = period * 1000
+        let late = sorted.filter { $0 > refresh }.count
+        let late2 = sorted.filter { $0 > refresh * 2 }.count
+        var optimized = true
+        assert({ optimized = false; return true }())
+        var pointerOver = false
+        if let window = scroll.window {
+            pointerOver = window.convertToScreen(scroll.convert(scroll.bounds, to: nil)).contains(NSEvent.mouseLocation)
+        }
+        let front = NSApp.isActive && (scroll.window?.occlusionState.contains(.visible) ?? false)
+        let switches = (ScrollActivity.debugLeaveCursor ? " leavecursor" : "")
+            + (ScrollActivity.debugLeavePointer ? " leavepointer" : "") + (armHover ? " armhover" : "")
+            + " front=\(front ? "yes" : "no")"
+        var lines: [String] = []
+        lines.append("SCROLL \(tag.isEmpty ? "" : "tag=\(tag) ")pointer_over=\(pointerOver ? "yes" : "no")\(switches) mode=\(passive ? "hand" : wheel ? "wheel" : "set")\(onTimer ? " clock=timer" : "") all_frames=\(frames) speed=\(Int(speed)) seconds=\(Int(seconds)) optimized=\(optimized ? "yes" : "no") document=\(Int(scroll.documentView?.frame.height ?? 0)) window=\(Int(scroll.contentView.bounds.height)) ended_at=\(Int(endY))")
+        lines.append(String(format: "SCROLL frames=%d refresh=%.1fms missed=%d work_ms mean=%.1f p50=%.1f p90=%.1f p99=%.1f max=%.1f late=%d (%.0f%%) over_two=%d",
+                            sorted.count, refresh, missed, mean, pick(0.5), pick(0.9), pick(0.99), sorted.last ?? 0,
+                            late, sorted.isEmpty ? 0 : Double(late) / Double(sorted.count) * 100, late2))
+        lines.append("SCROLL bodies " + (bodies.isEmpty ? "none" : bodies.joined(separator: ", ")))
+        // Every frame's work in order, for a look at when the slow ones come.
+        let series = work.map { String(format: "%.1f", $0) }.joined(separator: " ")
+        try? series.write(to: URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("scrollbench-series.txt"),
+                          atomically: true, encoding: .utf8)
+        // The list counts as stopped a moment after its last move: the
+        // pointer counts are read after that.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+            lines.append("SCROLL pointer held_answers=\(ScrollActivity.debugHeldAnswers) refreshes=\(ScrollActivity.debugRefreshes)")
+            ScrollActivity.debugLeaveCursor = false
+            ScrollActivity.debugLeavePointer = false
+            let url = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("scrollbench.txt")
+            try? (lines.joined(separator: "\n") + "\nfinished\n").write(to: url, atomically: true, encoding: .utf8)
+            ScrollBench.current = nil
+        }
+    }
+}
+
+/// DEBUG: how long the main thread works without a rest. Every stretch
+/// between the run loop waking and its next sleep is timed; one longer than
+/// a frame is a frame not drawn, and one of a tenth of a second is a freeze
+/// a person sees.
+@MainActor
+final class BusyMeter {
+    private static var current: BusyMeter?
+    private var observer: CFRunLoopObserver?
+    private var began = 0.0
+    private var wokeAt = 0.0
+    private var stretches: [(at: Double, length: Double)] = []
+
+    static func run(_ text: String) {
+        guard current == nil else { return }
+        var seconds = 5.0, tag = ""
+        for word in text.split(separator: " ").map(String.init) {
+            if word.hasPrefix("seconds="), let v = Double(word.dropFirst(8)) { seconds = max(1, min(60, v)) }
+            else if word.hasPrefix("tag=") { tag = String(word.dropFirst(4)) }
+        }
+        let url = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("busymeter.txt")
+        try? "running\n".write(to: url, atomically: true, encoding: .utf8)
+        let meter = BusyMeter()
+        current = meter
+        BodyRuns.write()
+        meter.began = CACurrentMediaTime()
+        meter.wokeAt = meter.began
+        let observer = CFRunLoopObserverCreateWithHandler(
+            nil, CFRunLoopActivity.beforeWaiting.rawValue | CFRunLoopActivity.afterWaiting.rawValue, true, CFIndex.max) { _, activity in
+            MainActor.assumeIsolated {
+                guard let meter = BusyMeter.current else { return }
+                let now = CACurrentMediaTime()
+                if activity == .afterWaiting { meter.wokeAt = now }
+                else if meter.wokeAt > 0 {
+                    meter.stretches.append((meter.wokeAt - meter.began, now - meter.wokeAt))
+                    meter.wokeAt = 0
+                }
+            }
+        }
+        CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)
+        meter.observer = observer
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) {
+            if let observer = meter.observer { CFRunLoopRemoveObserver(CFRunLoopGetMain(), observer, .commonModes) }
+            let long = meter.stretches.filter { $0.length >= 0.008 }
+            let total = meter.stretches.reduce(0) { $0 + $1.length }
+            var optimized = true
+            assert({ optimized = false; return true }())
+            var lines = [String(format: "BUSY %@seconds=%.0f optimized=%@ busy_total=%.0fms longest=%.0fms over_8ms=%d over_50ms=%d over_100ms=%d",
+                                tag.isEmpty ? "" : "tag=\(tag) ", seconds, optimized ? "yes" : "no", total * 1000,
+                                (meter.stretches.map(\.length).max() ?? 0) * 1000, long.count,
+                                long.filter { $0.length >= 0.05 }.count, long.filter { $0.length >= 0.1 }.count)]
+            lines.append("BUSY stretches " + long.map { String(format: "%.0f@%.2fs", $0.length * 1000, $0.at) }.joined(separator: " "))
+            let bodies = BodyRuns.write().split(separator: "\n").map(String.init)
+            lines.append("BUSY bodies " + (bodies.isEmpty ? "none" : bodies.joined(separator: ", ")))
+            try? (lines.joined(separator: "\n") + "\nfinished\n").write(to: url, atomically: true, encoding: .utf8)
+            BusyMeter.current = nil
+        }
+    }
+}
+
+/// DEBUG: the data each row and each group last drew itself from, for the
+/// check that a change to a preset reaches the views that show it.
+@MainActor
+enum RowEcho {
+    static var rows: [UUID: BindingModel] = [:]
+    static var groups: [Int: JoystickMapping] = [:]
+    static func sawRow(_ row: BindingModel) { rows[row.id] = row }
+    static func sawGroup(_ index: Int, _ group: JoystickMapping) { groups[index] = group }
+
+    /// Compares what the views drew from with the preset as it is now.
+    static func check(_ preset: Preset, tag: String) {
+        var stale: [String] = [], missing = 0, current = 0
+        for (g, group) in preset.joysticks.enumerated() {
+            for (n, row) in group.bindings.enumerated() {
+                guard let seen = rows[row.id] else { missing += 1; continue }
+                if seen == row { current += 1 } else { stale.append("group \(g) row \(n + 1)") }
+            }
+        }
+        let staleGroups = preset.joysticks.indices.filter { groups[$0] != nil && groups[$0] != preset.joysticks[$0] }
+        let bodies = BodyRuns.write().split(separator: "\n").map(String.init)
+            .filter { $0.hasPrefix("BindingRowView") || $0.hasPrefix("JoystickGroupView") || $0.hasPrefix("PresetEditorView") }
+        var text = "ECHO \(tag): rows current=\(current) stale=\(stale.count) not_built=\(missing) groups_stale=\(staleGroups.count)"
+        text += " bodies_since_last[\(bodies.joined(separator: ", "))]"
+        // The two settings the row write hook sets, where either is set.
+        let written = preset.joysticks.first?.bindings.enumerated().compactMap { n, row -> String? in
+            guard row.repeatDelayMs != nil || row.turboRate != nil else { return nil }
+            return "row \(n + 1) delay=\(row.repeatDelayMs.map(String.init) ?? "-") turbo=\(row.turboRate.map(String.init) ?? "-")"
+        } ?? []
+        text += " set[\(written.joined(separator: "; "))] group_tag=\(preset.joysticks.first?.tag ?? "")"
+        if !stale.isEmpty { text += " STALE: " + stale.joined(separator: "; ") }
+        if !staleGroups.isEmpty { text += " STALE GROUPS: \(staleGroups)" }
+        let url = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("echocheck.txt")
+        let old = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+        try? (old + text + "\n").write(to: url, atomically: true, encoding: .utf8)
     }
 }
 #endif

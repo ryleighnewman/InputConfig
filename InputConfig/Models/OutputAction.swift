@@ -134,6 +134,33 @@ enum SystemActionKind: String, Codable, CaseIterable, Identifiable {
     // Accessibility
     case startDictation = "dct"
     case speakSelection = "spk"
+    /// macOS accessibility features, each turned on or off through the
+    /// shortcut InputConfig adds to Shortcuts (AccessibilityShortcut).
+    case accessibilityKeyboard = "akb"
+    case voiceOver = "avo"
+    case hoverText = "aht"
+    case hoverTyping = "aty"
+    case increaseContrast = "aic"
+    case reduceTransparency = "art"
+    case reduceMotion = "arm"
+    case smartInvert = "asi"
+    case classicInvert = "aci"
+    case colorFilters = "acf"
+    case motionCues = "amc"
+    case audioDescriptions = "aad"
+    case voiceControl = "avc"
+    case switchControl = "asw"
+    case headPointer = "ahp"
+    case mouseKeys = "amk"
+    case stickyKeys = "ask"
+    case slowKeys = "asl"
+    case fullKeyboardAccess = "afk"
+    case alternatePointer = "aap"
+    case liveCaptions = "alc"
+    case monoAudio = "ama"
+    case backgroundSounds = "abs"
+    case captions = "acc"
+    case liveSpeech = "als"
     case zoomToggle = "zom"
     case zoomIn = "zmi"
     case zoomOut = "zmo"
@@ -167,6 +194,31 @@ enum SystemActionKind: String, Codable, CaseIterable, Identifiable {
         case .keyboardBrightnessDown: return String(localized: "Keyboard Brightness Down")
         case .startDictation: return String(localized: "Start Dictation")
         case .speakSelection: return String(localized: "Speak Selection")
+        case .accessibilityKeyboard: return String(localized: "Accessibility Keyboard On / Off")
+        case .voiceOver: return String(localized: "VoiceOver On / Off")
+        case .hoverText: return String(localized: "Hover Text On / Off")
+        case .hoverTyping: return String(localized: "Hover Typing On / Off")
+        case .increaseContrast: return String(localized: "Increase Contrast On / Off")
+        case .reduceTransparency: return String(localized: "Reduce Transparency On / Off")
+        case .reduceMotion: return String(localized: "Reduce Motion On / Off")
+        case .smartInvert: return String(localized: "Smart Invert On / Off")
+        case .classicInvert: return String(localized: "Classic Invert On / Off")
+        case .colorFilters: return String(localized: "Color Filters On / Off")
+        case .motionCues: return String(localized: "Vehicle Motion Cues On / Off")
+        case .audioDescriptions: return String(localized: "Audio Descriptions On / Off")
+        case .voiceControl: return String(localized: "Voice Control On / Off")
+        case .switchControl: return String(localized: "Switch Control On / Off")
+        case .headPointer: return String(localized: "Head Pointer On / Off")
+        case .mouseKeys: return String(localized: "Mouse Keys On / Off")
+        case .stickyKeys: return String(localized: "Sticky Keys On / Off")
+        case .slowKeys: return String(localized: "Slow Keys On / Off")
+        case .fullKeyboardAccess: return String(localized: "Full Keyboard Access On / Off")
+        case .alternatePointer: return String(localized: "Alternate Pointer Actions On / Off")
+        case .liveCaptions: return String(localized: "Live Captions On / Off")
+        case .monoAudio: return String(localized: "Mono Audio On / Off")
+        case .backgroundSounds: return String(localized: "Background Sounds On / Off")
+        case .captions: return String(localized: "Closed Captions and SDH On / Off")
+        case .liveSpeech: return String(localized: "Live Speech On / Off")
         case .zoomToggle: return String(localized: "Zoom On / Off")
         case .zoomIn: return String(localized: "Zoom In")
         case .zoomOut: return String(localized: "Zoom Out")
@@ -220,6 +272,31 @@ enum SystemActionKind: String, Codable, CaseIterable, Identifiable {
         case .keyboardBrightnessDown: return "keyboard"
         case .startDictation: return "mic.fill"
         case .speakSelection: return "speaker.wave.2.fill"
+        case .accessibilityKeyboard: return "keyboard.fill"
+        case .voiceOver: return "voiceover"
+        case .hoverText: return "text.magnifyingglass"
+        case .hoverTyping: return "character.cursor.ibeam"
+        case .increaseContrast: return "circle.lefthalf.filled"
+        case .reduceTransparency: return "square.on.square"
+        case .reduceMotion: return "figure.walk.motion"
+        case .smartInvert: return "circle.righthalf.filled"
+        case .classicInvert: return "circle.righthalf.filled.inverse"
+        case .colorFilters: return "camera.filters"
+        case .motionCues: return "car.side"
+        case .audioDescriptions: return "text.bubble"
+        case .voiceControl: return "waveform"
+        case .switchControl: return "switch.2"
+        case .headPointer: return "face.dashed"
+        case .mouseKeys: return "computermouse"
+        case .stickyKeys: return "command"
+        case .slowKeys: return "tortoise"
+        case .fullKeyboardAccess: return "keyboard.badge.ellipsis"
+        case .alternatePointer: return "cursorarrow.click.2"
+        case .liveCaptions: return "captions.bubble"
+        case .monoAudio: return "speaker.wave.1"
+        case .backgroundSounds: return "ear"
+        case .captions: return "captions.bubble.fill"
+        case .liveSpeech: return "person.wave.2"
         case .zoomToggle: return "plus.magnifyingglass"
         case .zoomIn: return "plus.magnifyingglass"
         case .zoomOut: return "minus.magnifyingglass"
@@ -242,8 +319,8 @@ enum SystemActionKind: String, Codable, CaseIterable, Identifiable {
         case .playPause, .nextTrack, .previousTrack: return String(localized: "Media")
         case .brightnessUp, .brightnessDown,
              .keyboardBrightnessUp, .keyboardBrightnessDown: return String(localized: "Display")
-        case .startDictation, .speakSelection,
-             .zoomToggle, .zoomIn, .zoomOut: return String(localized: "Accessibility")
+        case .startDictation, .speakSelection, .accessibilityKeyboard,
+             .zoomToggle, .zoomIn, .zoomOut, .voiceOver, .hoverText, .hoverTyping, .increaseContrast, .reduceTransparency, .reduceMotion, .smartInvert, .classicInvert, .colorFilters, .motionCues, .audioDescriptions, .voiceControl, .switchControl, .headPointer, .mouseKeys, .stickyKeys, .slowKeys, .fullKeyboardAccess, .alternatePointer, .liveCaptions, .monoAudio, .backgroundSounds, .captions, .liveSpeech: return String(localized: "Accessibility")
         case .missionControl, .launchpad, .spotlight, .lockScreen, .screenshotMenu: return String(localized: "Mac")
         case .runShortcut, .openApp, .openURL: return String(localized: "Automation")
         }
@@ -257,12 +334,58 @@ enum SystemActionKind: String, Codable, CaseIterable, Identifiable {
             return String(localized: "Needs Dictation switched on in System Settings, Keyboard")
         case .speakSelection:
             return String(localized: "Needs Accessibility, Spoken Content, Speak selection switched on")
-        case .zoomToggle, .zoomIn, .zoomOut:
+        case .zoomIn, .zoomOut:
             return String(localized: "Needs Accessibility, Zoom, Use keyboard shortcuts to zoom switched on")
         default:
-            return nil
+            return shortcutWord != nil ? String(localized: "The first time, Shortcuts asks to add its shortcut") : nil
         }
     }
+
+    /// The word the InputConfig Accessibility shortcut matches to turn this
+    /// feature on or off, for the kinds that go through it; nil for the rest.
+    var shortcutWord: String? {
+        switch self {
+        case .accessibilityKeyboard: return "keyboard"
+        case .zoomToggle: return "zoom"
+        case .voiceOver: return "voiceover"
+        case .hoverText: return "hovertext"
+        case .hoverTyping: return "hovertyping"
+        case .increaseContrast: return "contrast"
+        case .reduceTransparency: return "transparency"
+        case .reduceMotion: return "reducemotion"
+        case .smartInvert: return "smartinvert"
+        case .classicInvert: return "classicinvert"
+        case .colorFilters: return "colorfilters"
+        case .motionCues: return "motioncues"
+        case .audioDescriptions: return "audiodescriptions"
+        case .voiceControl: return "voicecontrol"
+        case .switchControl: return "switchcontrol"
+        case .headPointer: return "headpointer"
+        case .mouseKeys: return "mousekeys"
+        case .stickyKeys: return "stickykeys"
+        case .slowKeys: return "slowkeys"
+        case .fullKeyboardAccess: return "fullkeyboardaccess"
+        case .alternatePointer: return "alternatepointer"
+        case .liveCaptions: return "livecaptions"
+        case .monoAudio: return "monoaudio"
+        case .backgroundSounds: return "backgroundsounds"
+        case .captions: return "captions"
+        case .liveSpeech: return "livespeech"
+        default: return nil
+        }
+    }
+
+    /// The Accessibility outputs, in the groups System Settings uses, for the
+    /// output menu's Accessibility section.
+    static let accessibilityGroups: [(title: String, kinds: [SystemActionKind])] = [
+        (String(localized: "Vision"), [.voiceOver, .zoomToggle, .zoomIn, .zoomOut, .hoverText, .hoverTyping, .speakSelection,
+                                       .increaseContrast, .reduceTransparency, .smartInvert, .classicInvert, .colorFilters,
+                                       .reduceMotion, .motionCues, .audioDescriptions]),
+        (String(localized: "Hearing"), [.liveCaptions, .captions, .monoAudio, .backgroundSounds]),
+        (String(localized: "Physical and Motor"), [.accessibilityKeyboard, .voiceControl, .switchControl, .headPointer,
+                                                   .mouseKeys, .stickyKeys, .slowKeys, .fullKeyboardAccess, .alternatePointer]),
+        (String(localized: "Speech"), [.startDictation, .liveSpeech]),
+    ]
 
     /// Picker order, grouped by category.
     static let grouped: [(category: String, kinds: [SystemActionKind])] = [
@@ -271,8 +394,6 @@ enum SystemActionKind: String, Codable, CaseIterable, Identifiable {
         (String(localized: "Media"), [.playPause, .nextTrack, .previousTrack]),
         (String(localized: "Display"), [.brightnessUp, .brightnessDown,
                      .keyboardBrightnessUp, .keyboardBrightnessDown]),
-        (String(localized: "Accessibility"), [.startDictation, .speakSelection,
-                           .zoomToggle, .zoomIn, .zoomOut]),
         (String(localized: "Mac"), [.missionControl, .launchpad, .spotlight, .lockScreen, .screenshotMenu]),
         (String(localized: "Automation"), [.runShortcut, .openApp, .openURL]),
     ]
@@ -528,6 +649,11 @@ struct OutputAction: Codable, Hashable, Identifiable {
     /// reaches all the way with half the move. nil is 100. Read only on a
     /// mouse movement row.
     var controllerMouseSpeed: Int?
+    /// Ramp-up, in milliseconds, for a stick or trigger a key or button
+    /// presses: it eases to its amount over this long, as a foot presses a
+    /// pedal, and back to rest over the same time when let go. nil is at
+    /// once. A stick or trigger row follows its own input instead.
+    var controllerRampMs: Int?
     /// A diagonal Mouse Motion Step: the up or down half, added to the left
     /// or right of `mouseDirection` on the horizontal axis. nil = straight.
     var stepVertical: MouseDirection?
@@ -638,7 +764,7 @@ struct OutputAction: Codable, Hashable, Identifiable {
         case .typeText:
             let t = text ?? ""
             if t.isEmpty { return String(localized: "Type Text") }
-            let preview = t.count > 18 ? String(t.prefix(18)) + "..." : t
+            let preview = t.count > 18 ? String(t.prefix(18)) + "\u{2026}" : t
             return String(localized: "Type \"\(preview)\"")
         case .appAction:
             return appActionKind?.displayName ?? String(localized: "App Action")
@@ -647,7 +773,7 @@ struct OutputAction: Codable, Hashable, Identifiable {
         case .systemAction:
             guard let kind = systemActionKind else { return String(localized: "System Function") }
             if kind.needsParameter, let t = text, !t.isEmpty {
-                let preview = t.count > 18 ? String(t.prefix(18)) + "..." : t
+                let preview = t.count > 18 ? String(t.prefix(18)) + "\u{2026}" : t
                 return "\(kind.displayName): \(preview)"
             }
             return kind.displayName
@@ -664,10 +790,20 @@ struct OutputAction: Codable, Hashable, Identifiable {
         case .controllerProfile:
             return resolvedProfileAction.displayName
         case .gameController:
-            let amount = resolvedControllerAmount
-            return resolvedControllerControl.displayName
-                + (amount < 1 ? " " + String(localized: "\(Int((amount * 100).rounded()))%") : "")
+            return controllerDisplayName(as: GameControllerControl.shownKind)
         }
+    }
+
+    /// A Virtual Controller output's name as one kind of controller names
+    /// its control, for text about a running preset rather than the one on
+    /// screen.
+    func controllerDisplayName(as kind: VirtualGamepadKind) -> String {
+        let amount = resolvedControllerAmount
+        let ramp = resolvedControllerRamp
+        let name = resolvedControllerControl.menuName(as: kind)
+        return String(localized: "Controller: \(name)")
+            + (amount < 1 ? " " + String(localized: "\(Int((amount * 100).rounded()))%") : "")
+            + (ramp > 0 ? ", " + String(format: String(localized: "Ramp-up %.3g s"), locale: .current, ramp) : "")
     }
 
     var resolvedProfileAction: ControllerProfileAction { profileAction ?? .next }
@@ -677,6 +813,15 @@ struct OutputAction: Codable, Hashable, Identifiable {
     var resolvedControllerAmount: Float {
         guard resolvedControllerControl.isAnalog, let amount = controllerAmount else { return 1 }
         return Float(max(5, min(100, amount))) / 100
+    }
+
+    /// The ramp of a stick or trigger in seconds; 0 for none and always 0
+    /// for a button. A row sets up to 5 (the editor, the text and the load
+    /// clamp keep it there); a macro at a quarter of its speed stretches a
+    /// step's to 20, as it does the step's waits and holds.
+    var resolvedControllerRamp: Double {
+        guard resolvedControllerControl.isAnalog, let ms = controllerRampMs, ms > 0 else { return 0 }
+        return Double(min(ms, 20_000)) / 1000
     }
 
     /// The mouse speed of a stick control as a factor, 0.25 to 4.
@@ -855,10 +1000,11 @@ struct OutputAction: Codable, Hashable, Identifiable {
             // cpf <next|prev|1|2|3>
             return "cpf \(resolvedProfileAction.rawValue)"
         case .gameController:
-            // gcn <control> [amount] [s<mouse speed>]
+            // gcn <control> [amount] [s<mouse speed>] [r<ramp ms>]
             let amount = resolvedControllerAmount < 1 ? " \(Int((resolvedControllerAmount * 100).rounded()))" : ""
             let speed = controllerMouseSpeed.map { $0 == 100 ? "" : " s\($0)" } ?? ""
-            return "gcn \(resolvedControllerControl.rawValue)\(amount)\(speed)"
+            let ramp = resolvedControllerRamp > 0 ? " r\(Int((resolvedControllerRamp * 1000).rounded()))" : ""
+            return "gcn \(resolvedControllerControl.rawValue)\(amount)\(speed)\(ramp)"
         }
     }
 
@@ -973,6 +1119,8 @@ struct OutputAction: Codable, Hashable, Identifiable {
             for part in parts.dropFirst(2) where control.isAnalog {
                 if part.hasPrefix("s"), let speed = Int(part.dropFirst()), (25...400).contains(speed), speed != 100 {
                     out.controllerMouseSpeed = speed
+                } else if part.hasPrefix("r"), let ms = Int(part.dropFirst()), (25...5000).contains(ms) {
+                    out.controllerRampMs = ms
                 } else if let amount = Int(part), (5..<100).contains(amount) {
                     out.controllerAmount = amount
                 }
@@ -1008,7 +1156,7 @@ struct OutputAction: Codable, Hashable, Identifiable {
         case systemActionKind
         case lightColor, lightMode
         case profileAction
-        case controllerControl, controllerAmount, controllerMouseSpeed
+        case controllerControl, controllerAmount, controllerMouseSpeed, controllerRampMs
         case stepVertical
         case velocityFromInput
     }
@@ -1028,6 +1176,31 @@ extension OutputAction {
         ("brightness up", .brightnessUp), ("brightness down", .brightnessDown),
         ("keyboard brightness up", .keyboardBrightnessUp), ("keyboard brightness down", .keyboardBrightnessDown),
         ("start dictation", .startDictation), ("speak selection", .speakSelection),
+        ("accessibility keyboard", .accessibilityKeyboard),
+        ("voiceover", .voiceOver),
+        ("hover text", .hoverText),
+        ("hover typing", .hoverTyping),
+        ("increase contrast", .increaseContrast),
+        ("reduce transparency", .reduceTransparency),
+        ("reduce motion", .reduceMotion),
+        ("smart invert", .smartInvert),
+        ("classic invert", .classicInvert),
+        ("color filters", .colorFilters),
+        ("vehicle motion cues", .motionCues),
+        ("audio descriptions", .audioDescriptions),
+        ("voice control", .voiceControl),
+        ("switch control", .switchControl),
+        ("head pointer", .headPointer),
+        ("mouse keys", .mouseKeys),
+        ("sticky keys", .stickyKeys),
+        ("slow keys", .slowKeys),
+        ("full keyboard access", .fullKeyboardAccess),
+        ("alternate pointer actions", .alternatePointer),
+        ("live captions", .liveCaptions),
+        ("mono audio", .monoAudio),
+        ("background sounds", .backgroundSounds),
+        ("closed captions and sdh", .captions),
+        ("live speech", .liveSpeech),
         ("zoom toggle", .zoomToggle), ("zoom in", .zoomIn), ("zoom out", .zoomOut),
         ("mission control", .missionControl), ("launchpad", .launchpad), ("apps", .launchpad),
         ("spotlight", .spotlight), ("lock screen", .lockScreen), ("screenshot menu", .screenshotMenu),
@@ -1109,10 +1282,12 @@ extension OutputAction {
             // A parameter on a kind that takes none would be lost in words.
             return t.isEmpty ? word : nil
         case .gameController:
-            // A part push says how far: controller left stick up 50%.
-            let words = "controller " + resolvedControllerControl.macroWords
-            guard resolvedControllerAmount < 1 else { return words }
-            return words + " \(Int((resolvedControllerAmount * 100).rounded()))%"
+            // A part push says how far, controller left stick up 50%, and
+            // a Ramp-up how long: controller rt ramp 500ms.
+            var words = "controller " + resolvedControllerControl.macroWords(as: GameControllerControl.shownKind)
+            if resolvedControllerAmount < 1 { words += " \(Int((resolvedControllerAmount * 100).rounded()))%" }
+            if resolvedControllerRamp > 0 { words += " ramp \(Int((resolvedControllerRamp * 1000).rounded()))ms" }
+            return words
         default:
             return nil
         }
@@ -1122,9 +1297,10 @@ extension OutputAction {
     /// step: the action, whatever amount a stick or trigger was held at,
     /// so `release controller left stick up` lets go of one held at 50%.
     var holdIdentity: String {
-        guard type == .gameController, controllerAmount != nil else { return serialized }
+        guard type == .gameController, controllerAmount != nil || controllerRampMs != nil else { return serialized }
         var whole = self
         whole.controllerAmount = nil
+        whole.controllerRampMs = nil
         return whole.serialized
     }
 
@@ -1140,10 +1316,15 @@ extension OutputAction {
         case "controller":
             guard let control = args.first.flatMap({ GameControllerControl(rawValue: $0) }) else { return nil }
             var out = OutputAction(type: .gameController, controllerControl: control)
-            // How far, for a stick or trigger: 5 to 100, all the way unsaid.
-            if control.isAnalog, args.count > 1, let amount = Int(args[1]) {
-                let held = max(5, min(100, amount))
-                out.controllerAmount = held >= 100 ? nil : held
+            // How far, for a stick or trigger: 5 to 100, all the way unsaid;
+            // and its Ramp-up, written r and milliseconds.
+            for arg in args.dropFirst() where control.isAnalog {
+                if arg.hasPrefix("r"), let ms = Int(arg.dropFirst()), (25...5000).contains(ms) {
+                    out.controllerRampMs = ms
+                } else if let amount = Int(arg) {
+                    let held = max(5, min(100, amount))
+                    out.controllerAmount = held >= 100 ? nil : held
+                }
             }
             return out
         case "click", "left click":
@@ -1223,8 +1404,61 @@ enum GameControllerControl: String, Codable, CaseIterable, Identifiable {
     static let leftStick: [GameControllerControl] = [.leftStickUp, .leftStickDown, .leftStickLeft, .leftStickRight]
     static let rightStick: [GameControllerControl] = [.rightStickUp, .rightStickDown, .rightStickLeft, .rightStickRight]
 
-    /// The name in the editor's menu.
-    var menuName: String {
+    /// The kind of controller the preset on screen sends, which names its
+    /// controls: A on an Xbox controller is Cross on a PlayStation one.
+    /// Set by the view showing a preset, and by anything that puts a
+    /// preset into words, before it asks for a name.
+    nonisolated(unsafe) static var shownKind: VirtualGamepadKind = .xbox
+
+    /// The name in the editor's menu, for the kind on screen.
+    var menuName: String { menuName(as: Self.shownKind) }
+
+    /// The name on one kind of controller. The controls sit in the same
+    /// places on every kind, so a row keeps its control when the kind
+    /// changes.
+    func menuName(as kind: VirtualGamepadKind) -> String {
+        if kind == .switchPro { return nintendoMenuName }
+        guard kind.isPlayStation else { return xboxMenuName }
+        switch self {
+        case .a: return String(localized: "Cross")
+        case .b: return String(localized: "Circle")
+        case .x: return String(localized: "Square")
+        case .y: return String(localized: "Triangle")
+        case .leftShoulder: return "L1"
+        case .rightShoulder: return "R1"
+        case .leftTrigger: return "L2"
+        case .rightTrigger: return "R2"
+        // The names the app gives the same button on a real pad.
+        case .view: return kind == .dualShock4 ? String(localized: "ps.share", defaultValue: "Share")
+            : String(localized: "ps.create", defaultValue: "Create")
+        case .menu: return "Options"
+        case .guide: return String(localized: "PS button")
+        case .share: return String(localized: "Touchpad press")
+        default: return xboxMenuName
+        }
+    }
+
+    /// A Switch Pro Controller's names, by position: the bottom button is
+    /// B there, the right one A.
+    private var nintendoMenuName: String {
+        switch self {
+        case .a: return "B"
+        case .b: return "A"
+        case .x: return "Y"
+        case .y: return "X"
+        case .leftShoulder: return "L"
+        case .rightShoulder: return "R"
+        case .leftTrigger: return "ZL"
+        case .rightTrigger: return "ZR"
+        case .view: return String(localized: "Minus")
+        case .menu: return String(localized: "Plus")
+        case .guide: return ButtonNames.homeButton
+        case .share: return String(localized: "Capture")
+        default: return xboxMenuName
+        }
+    }
+
+    private var xboxMenuName: String {
         switch self {
         case .a: return "A"
         case .b: return "B"
@@ -1259,6 +1493,31 @@ enum GameControllerControl: String, Codable, CaseIterable, Identifiable {
     var displayName: String {
         let name = menuName
         return String(localized: "Controller: \(name)")
+    }
+
+    /// The control in the macro text as a PlayStation controller names it,
+    /// where that differs: `controller cross` is `controller a`.
+    var playStationMacroWords: String? {
+        switch self {
+        case .a: return "cross"
+        case .b: return "circle"
+        case .x: return "square"
+        case .y: return "triangle"
+        case .leftShoulder: return "l1"
+        case .rightShoulder: return "r1"
+        case .leftTrigger: return "l2"
+        case .rightTrigger: return "r2"
+        case .view: return "create"
+        case .menu: return "options"
+        case .guide: return "ps"
+        case .share: return "touchpad"
+        default: return nil
+        }
+    }
+
+    /// The words the macro text is written in for a kind of controller.
+    func macroWords(as kind: VirtualGamepadKind) -> String {
+        kind.isPlayStation ? (playStationMacroWords ?? macroWords) : macroWords
     }
 
     /// True for a stick direction or a trigger, which can be pushed part
@@ -1308,7 +1567,11 @@ enum GameControllerControl: String, Codable, CaseIterable, Identifiable {
     static func fromMacroWords(_ words: [String]) -> (control: GameControllerControl, count: Int)? {
         for count in stride(from: min(3, words.count), through: 1, by: -1) {
             let phrase = words.prefix(count).joined(separator: " ").lowercased()
-            if let control = allCases.first(where: { $0.macroWords == phrase }) { return (control, count) }
+            // Either controller's words name a control, whatever kind the
+            // preset sends.
+            if let control = allCases.first(where: { $0.macroWords == phrase || $0.playStationMacroWords == phrase }) {
+                return (control, count)
+            }
         }
         return nil
     }

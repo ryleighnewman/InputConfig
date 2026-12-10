@@ -267,7 +267,7 @@ struct CursorRegionsView: View {
                     // Over unseen room for its widest value, so a moving
                     // pointer does not lay the sheet out again.
                     Text(pointerIsOnShownDisplay
-                         ? String(localized: "Pointer: \(String(format: "%.0f%%", 100.0)), \(String(format: "%.0f%%", 100.0))")
+                         ? String(localized: "Pointer: \(DeadzoneCalibrationView.percent(1)), \(DeadzoneCalibrationView.percent(1))")
                          : String(localized: "Pointer on another display"))
                         .font(.caption.monospacedDigit())
                         .hidden()
@@ -442,11 +442,17 @@ struct CursorRegionsView: View {
                             .accessibilityHidden(true)
                         ProgressView(value: Double(min(max(pressure, 0), 1)))
                             .frame(width: 64)
-                        Text(stage >= 2
-                             ? String(localized: "Deep")
-                             : String(format: "%.0f%%", pressure * 100))
-                            .font(.caption2.monospacedDigit())
-                            .frame(width: 34, alignment: .leading)
+                        // Room for the widest reading in this language, unseen.
+                        ZStack(alignment: .leading) {
+                            ForEach([DeadzoneCalibrationView.percent(1), String(localized: "Deep")], id: \.self) {
+                                Text($0).hidden().accessibilityHidden(true)
+                            }
+                            Text(stage >= 2
+                                 ? String(localized: "Deep")
+                                 : DeadzoneCalibrationView.percent(Double(pressure)))
+                        }
+                        .font(.caption2.monospacedDigit())
+                        .lineLimit(1)
                     }
                     .foregroundStyle(.white.opacity(0.85))
                     .padding(.horizontal, 7)
@@ -788,7 +794,7 @@ struct CursorRegionsView: View {
     private var cursorReadout: String {
         guard pointerIsOnShownDisplay else { return String(localized: "Pointer on another display") }
         let p = svc.cursorNormalized
-        return String(localized: "Pointer: \(String(format: "%.0f%%", p.x * 100)), \(String(format: "%.0f%%", p.y * 100))")
+        return String(localized: "Pointer: \(DeadzoneCalibrationView.percent(Double(p.x))), \(DeadzoneCalibrationView.percent(Double(p.y)))")
     }
 
     private func paletteColor(at index: Int) -> Color {
