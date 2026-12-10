@@ -37,6 +37,7 @@ struct SettingsView: View {
     /// detail pane. On until turned off (see ContentView.showDebugLog).
     @AppStorage("InputConfig.showDebugLog") private var showDebugLog = true
     @AppStorage(Switch2BluetoothService.enabledKey) private var switch2Bluetooth = false
+    @AppStorage(SteamControllerBluetoothService.enabledKey) private var steamControllerBluetooth = false
     @AppStorage(ControllerPowerService.idleDisconnectKey) private var idleDisconnect = false
     @AppStorage(ControllerPowerService.idleMinutesKey) private var idleMinutes = ControllerPowerService.defaultMinutes
     @AppStorage(ControllerPowerService.whileRunningKey) private var idleWhileRunning = false
@@ -1143,6 +1144,14 @@ struct SettingsView: View {
                     }
                 }
 
+                section(title: "Original Steam Controller over Bluetooth") {
+                    Toggle("Read the Steam Controller (2015) over Bluetooth", isOn: $steamControllerBluetooth)
+                        .onChange(of: steamControllerBluetooth) { _, on in SteamControllerBluetoothService.shared.setEnabled(on) }
+                    Text("Connect the controller in macOS Bluetooth settings with its Bluetooth LE firmware, quit Steam, then turn this on.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
                 section(title: "Screen and stick regions") {
                     Text("Each preset has its own. Open it, choose Edit, and draw them in a device's Regions card.")
                         .font(.caption)
@@ -2012,6 +2021,7 @@ enum AppSettingsApply {
         // voice rows listen in the stored language, and the idle timers
         // start over under their stored minutes.
         Switch2BluetoothService.shared.setEnabled(d.bool(forKey: Switch2BluetoothService.enabledKey))
+        SteamControllerBluetoothService.shared.setEnabled(d.bool(forKey: SteamControllerBluetoothService.enabledKey))
         // The microphone too: the capture in use moves to the stored one.
         VoicePhraseService.shared.storedMicrophoneChanged()
         // nil (never applied) restarts too, so the first restore that

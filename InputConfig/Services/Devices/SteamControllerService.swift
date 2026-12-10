@@ -113,7 +113,7 @@ enum SteamControllerButton: Int, CaseIterable {
 
 /// Live snapshot of a connected Steam Controller. Mirrors the helper's
 /// output and is what `MappingEngine` reads each frame.
-struct SteamControllerState {
+struct SteamControllerState: Equatable {
     /// Raw 24-bit button bitfield; bit positions match
     /// `SteamControllerButton.hardwareBit`.
     var buttons: UInt32 = 0
@@ -135,20 +135,18 @@ struct SteamControllerState {
     var accelX: Int16 = 0
     var accelY: Int16 = 0
     var accelZ: Int16 = 0
-    /// True if any "ready" line has arrived from the helper. Used to gate
-    /// the "Steam Controller detected" indicator in the UI.
+    /// True once this transport has reported input or a confirmed connection.
     var connected: Bool = false
 }
 
-/// Bridges `SteamControllerHelper` (separate process that reads raw Steam
-/// Controller HID and disables lizard mode) into the rest of InputConfig.
-/// The helper is the only piece that holds the HID device; this service
-/// just parses its stdout into a thread-safe `SteamControllerState`.
+/// Feeds the original Steam Controller slot from the USB/dongle helper
+/// or the in-app Bluetooth reader.
 final class SteamControllerService: @unchecked Sendable {
     static let shared = SteamControllerService()
 
     private let lock = NSLock()
     private var state = SteamControllerState()
+    private var bluetooth: SteamControllerBluetoothReports.Snapshot?
     /// Called on the main queue when `isConnected` flips, so the slot sync
     /// runs on that edge rather than on a 2 Hz timer for the app's life.
     /// Set once by GameControllerService; read under `lock`.
@@ -166,7 +164,7 @@ final class SteamControllerService: @unchecked Sendable {
     /// after each place that can change `state.connected`, outside the lock.
     private func announceConnectionIfChanged() {
         lock.lock()
-        let now = state.connected
+        let now = state.connected || bluetooth != nil
         let notify = now != announcedConnected ? connectionChangeHandler : nil
         announcedConnected = now
         lock.unlock()
@@ -224,7 +222,29 @@ final class SteamControllerService: @unchecked Sendable {
         // not a crash (the pipe is set to raise no SIGPIPE at launch).
         try? pipe?.fileHandleForWriting.write(contentsOf: Data((off ? "L1\n" : "L0\n").utf8))
         // The 2026 model is read in the app itself, by the same rule.
-        Task { @MainActor in RawHIDGamepadService.shared.setSteamController2026LizardOff(off) }
+        Task { @MainActor in
+            SteamControllerBluetoothService.shared.updateLizardMode()
+            RawHIDGamepadService.shared.setSteamController2026LizardOff(off)
+        }
+    }
+
+    var lizardModeOffRequested: Bool {
+        lock.lock(); defer { lock.unlock() }
+        return lizardOffWanted
+    }
+
+    func updateBluetooth(_ snapshot: SteamControllerBluetoothReports.Snapshot?) {
+        lock.lock()
+        let previous = bluetooth
+        bluetooth = snapshot
+        // Keep the existing single slot. The helper keeps priority while
+        // its controller is attached, including when a second pad uses BLE.
+        let active = !state.connected
+        lock.unlock()
+        if active, snapshot != previous, snapshot?.state.connected == true {
+            DirectPadActivity.shared.noteChange(ObjectIdentifier(self))
+        }
+        if (previous == nil) != (snapshot == nil) { announceConnectionIfChanged() }
     }
     /// What the helper wrote that has no newline yet. Guarded by `lock`:
     /// the readability handler of one launch can still be running when the
@@ -471,15 +491,19 @@ final class SteamControllerService: @unchecked Sendable {
     /// Thread-safe snapshot of the latest state.
     func currentState() -> SteamControllerState {
         lock.lock(); defer { lock.unlock() }
+        if !state.connected, let bluetooth {
+            var snapshot = bluetooth.state
+            snapshot.connected = true
+            return snapshot
+        }
         return state
     }
 
-    /// True while a Steam Controller is connected and the helper has emitted
-    /// at least one valid input report. Mirrors GCController's "connected"
-    /// semantics so callers can branch on it like any other controller.
+    /// True while the helper reports a controller or the BLE reader is
+    /// subscribed to its input characteristic.
     var isConnected: Bool {
         lock.lock(); defer { lock.unlock() }
-        return state.connected
+        return state.connected || bluetooth != nil
     }
 
     // MARK: - Test injection
@@ -711,7 +735,7 @@ final class SteamControllerService: @unchecked Sendable {
 
     var motion: [MotionChannel: Float] {
         lock.lock(); defer { lock.unlock() }
-        return imuMotion
+        return state.connected ? imuMotion : [:]
     }
 
     /// True once the controller's IMU has reported.
@@ -758,7 +782,7 @@ extension SteamControllerService {
     ///   4 / 5 : left trigger / right trigger
     ///   6 / 7 : left trackpad X / Y           (Steam Controller specific)
     ///
-    /// The Steam Controller multiplexes leftX/leftY between the analog
+    /// The USB and dongle helper multiplexes leftX/leftY between the analog
     /// stick and the left trackpad, as SDL_hidapi_steam.c reads it:
     /// bit 19 (left pad touched) means the frame carries pad coordinates,
     /// otherwise stick coordinates; bit 23 means both are in use, so the
@@ -766,7 +790,12 @@ extension SteamControllerService {
     /// binding to axis 0 only fires from the stick and a binding to axis 6
     /// only fires from the left pad.
     func makeControllerState() -> ControllerState {
-        let s = currentState()
+        lock.lock()
+        let ble = state.connected ? nil : bluetooth
+        let s = ble?.state ?? state
+        let stick = ble?.stick ?? lastStick
+        let pad = ble?.leftPad ?? lastLeftPad
+        lock.unlock()
         var st = ControllerState()
         // Buttons: binding index -> hardware bit.
         for button in SteamControllerButton.allCases {
@@ -776,12 +805,6 @@ extension SteamControllerService {
         let padAndStick = (s.buttons & SteamControllerButton.stickActive.hardwareMask) != 0
         // The left pad counts as touched when either bit is set.
         st.buttons[SteamControllerButton.leftPadTouch.bindingIndex] = (padFrame || padAndStick) ? 1.0 : 0.0
-
-        // The stick and pad values were split per report in handleLine.
-        lock.lock()
-        let stick = lastStick
-        let pad = lastLeftPad
-        lock.unlock()
 
         // Stick axes.
         st.axes[0] = Float(stick.0) / 32767.0

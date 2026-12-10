@@ -3,10 +3,9 @@ import CoreGraphics
 
 extension ControllerLayout {
     /// The original Steam Controller (Valve, 2015), wired 28DE:1102 or its
-    /// wireless dongle 28DE:1142. Neither GameController nor the raw HID
-    /// gamepad path reads it: SteamControllerHelper opens its vendor
-    /// interface and SteamControllerService.makeControllerState builds the
-    /// slot's state on the controller's own numbering:
+    /// wireless dongle 28DE:1142, or Bluetooth LE. The helper and the BLE
+    /// reader both feed SteamControllerService.makeControllerState, which
+    /// builds the slot's state on the controller's own numbering:
     ///   btn 0 RT full-pull click, 1 LT full-pull click, 2 RB, 3 LB,
     ///   4 Y, 5 B, 6 X, 7 A, 8 to 11 left pad edge clicks (up, right, left,
     ///   down), 12 Back, 13 Steam, 14 Start, 15 left grip, 16 right grip,
@@ -61,7 +60,7 @@ extension ControllerLayout {
             [.vidPid(vendor: 0x28DE, products: [0x1102, 0x1142])],
         ],
         matchPriority: 20,
-        readability: .partial("Read by InputConfig's Steam Controller helper over USB or the wireless dongle. Both trackpads are touch surfaces (the right one the main, the left the second); the gyro and accelerometer come through the helper (experimental); haptics and Bluetooth LE mode are not used"),
+        readability: .partial("Read over USB, the wireless dongle or Bluetooth LE. Both trackpads are touch surfaces. The gyro and accelerometer are available through the USB and dongle helper (experimental)."),
         approximate: true,
         sources: [
             "store.steampowered.com/app/353370 (Valve's straight-on product render)",

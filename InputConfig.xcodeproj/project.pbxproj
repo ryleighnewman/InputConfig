@@ -139,6 +139,7 @@
 		FB10010012RAWHIDGAMEPAD001 /* RawHIDGamepad.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB20010012RAWHIDGAMEPAD001 /* RawHIDGamepad.swift */; };
 		FB10010013HIDREPORTDEC0001 /* HIDReportDecoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB20010013HIDREPORTDEC0001 /* HIDReportDecoder.swift */; };
 		FB10010013STEAMCTRLSVC001 /* SteamControllerService.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB20010013STEAMCTRLSVC001 /* SteamControllerService.swift */; };
+		FB10010014STEAMCTRLBLT001 /* SteamControllerBluetoothService.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB20010014STEAMCTRLBLT001 /* SteamControllerBluetoothService.swift */; };
 		FB10010014RAWHIDGAMESVC001 /* RawHIDGamepadService.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB20010014RAWHIDGAMESVC001 /* RawHIDGamepadService.swift */; };
 		FB10010014STATSSVC0000001 /* StatsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB20010014STATSSVC0000001 /* StatsService.swift */; };
 		FB10010015HIDDESCPARSE0001 /* HIDDescriptorParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB20010015HIDDESCPARSE0001 /* HIDDescriptorParser.swift */; };
@@ -412,6 +413,7 @@
 		FB20010012RAWHIDGAMEPAD001 /* RawHIDGamepad.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RawHIDGamepad.swift; sourceTree = "<group>"; };
 		FB20010013HIDREPORTDEC0001 /* HIDReportDecoder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HIDReportDecoder.swift; sourceTree = "<group>"; };
 		FB20010013STEAMCTRLSVC001 /* SteamControllerService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SteamControllerService.swift; sourceTree = "<group>"; };
+		FB20010014STEAMCTRLBLT001 /* SteamControllerBluetoothService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SteamControllerBluetoothService.swift; sourceTree = "<group>"; };
 		FB20010014RAWHIDGAMESVC001 /* RawHIDGamepadService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RawHIDGamepadService.swift; sourceTree = "<group>"; };
 		FB20010014STATSSVC0000001 /* StatsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsService.swift; sourceTree = "<group>"; };
 		FB20010015HIDDESCPARSE0001 /* HIDDescriptorParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HIDDescriptorParser.swift; sourceTree = "<group>"; };
@@ -793,6 +795,7 @@
 				2E2E92D776171ACC6DA223EA /* MacroPadLayouts.swift */,
 				FB2001LOGIWHEEL01 /* LogitechWheel.swift */,
 				FB20010013STEAMCTRLSVC001 /* SteamControllerService.swift */,
+				FB20010014STEAMCTRLBLT001 /* SteamControllerBluetoothService.swift */,
 				8C438EA563776AC7D1DBC878 /* Switch2BluetoothService.swift */,
 				5B0D7E76B702C51EF3B20590 /* ControllerPowerService.swift */,
 				FB20010099SWITCH2USBENABL1 /* Switch2USBEnabler.swift */,
@@ -1176,6 +1179,7 @@
 				FB10010011TOUCHPADCAL0001 /* TouchpadCalibrationView.swift in Sources */,
 				FB10010012COPYICONBUTN001 /* CopyIconButton.swift in Sources */,
 				FB10010013STEAMCTRLSVC001 /* SteamControllerService.swift in Sources */,
+				FB10010014STEAMCTRLBLT001 /* SteamControllerBluetoothService.swift in Sources */,
 				FB10010014STATSSVC0000001 /* StatsService.swift in Sources */,
 				FB10010015STATSVIEW000001 /* StatsView.swift in Sources */,
 				0B14CD342A7C0631304D6E1E /* DebugAutomationHooks.swift in Sources */,

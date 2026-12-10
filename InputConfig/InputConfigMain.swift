@@ -560,6 +560,7 @@ final class AppState: ObservableObject {
         // 1. Stop the mapping engine. Releases held keys / mouse
         //    buttons / MIDI notes via the engine's stop() path.
         mappingEngine.stop()
+        SteamControllerBluetoothService.shared.setEnabled(false)
         // The Mac's accelerometer too, whoever still holds it (the editor
         // or the visualizer's tap panel), so its report interval is put back.
         ChassisTapService.shared.stop()
