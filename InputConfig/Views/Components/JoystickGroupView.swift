@@ -1408,6 +1408,10 @@ struct JoystickGroupView: View {
                 joystick.inputKind = .auto
             }
             Divider()
+            Button("DJI RC-N3 (USB)") {
+                joystick.customName = "DJI RC-N3"
+                joystick.inputKind = .djiRCN3
+            }
             // Everything the app can hear from, by where it comes from.
             Section("Game controllers") {
                 if connectedControllerNames.isEmpty && rawHIDNames.isEmpty && !steamConnected {

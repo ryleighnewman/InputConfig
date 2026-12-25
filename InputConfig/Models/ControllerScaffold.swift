@@ -321,7 +321,7 @@ enum ControllerScaffold {
         case .midi:
             return DeviceCapabilities(deviceName: "MIDI",
                                       note: String(localized: "MIDI notes and knobs are added by playing them: add a row and click Scan."))
-        case .touchpad, .controller, .auto:
+        case .touchpad, .controller, .auto, .djiRCN3:
             break
         }
 

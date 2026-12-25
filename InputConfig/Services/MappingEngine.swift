@@ -2738,7 +2738,14 @@ class MappingEngine: ObservableObject {
         hasPointerOutputs(preset) || hasEditorSafeKeyRows(preset)
     }
 
+    private func startRCN3IfNeeded() {
+        if isRunning, suspendReasons.isEmpty, activePreset?.joysticks.contains(where: { $0.inputKind == .djiRCN3 }) == true {
+            controllerService.rcn3.start()
+        }
+    }
+
     private func suspend(_ reason: String) {
+        controllerService.rcn3.stop()
         let wasSuspended = !suspendReasons.isEmpty
         let wasPointerOnly = pointerOnlyAtLockScreen
         // A Play once chain running under Only in these apps stops at a
@@ -2802,6 +2809,7 @@ class MappingEngine: ObservableObject {
         suspendedSince[reason] = nil
         let wasPointerOnly = pointerOnlyAtLockScreen
         guard suspendReasons.remove(reason) != nil else { return }
+        startRCN3IfNeeded()
         guard suspendReasons.isEmpty else {
             // Unlocked into an app the preset does not list: what the pointer
             // rows hold goes now, as their release would be dropped under
@@ -3818,6 +3826,7 @@ class MappingEngine: ObservableObject {
         // The voice a Speak row will use is resolved now, off the poll loop.
         if rows.contains(where: { $0.speechEnabled == true }) { FeedbackService.shared.prepareSpeech() }
         isRunning = true
+        startRCN3IfNeeded()
         startVirtualPad(for: preset, isReload: isReload)
         // The DualSense stream, on the same main turn the didStart observer
         // used to ask for it.
@@ -4321,6 +4330,7 @@ class MappingEngine: ObservableObject {
         pollTimer?.invalidate()
         pollTimer = nil
         isRunning = false
+        controllerService.rcn3.stop()
         #if DEBUG
         debugHeldRows.removeAll()
         #endif
