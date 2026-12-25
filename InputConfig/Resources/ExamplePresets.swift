@@ -83,6 +83,7 @@ struct ExamplePresets {
         "Tap the Mac":            GroupName.showcase,
         "Voice Commands":         GroupName.showcase,
         "Virtual Controller":     GroupName.showcase,
+        "DJI RC-N3 (USB)":        GroupName.showcase,
         "Touchpad Zones":         GroupName.showcase,
         "Cursor Regions":         GroupName.showcase,
         "Stick Zones & Gestures": GroupName.showcase,
@@ -173,6 +174,7 @@ struct ExamplePresets {
         "Keyboard & Mouse Input": "The Mac's own keyboard and mouse as inputs, not just as outputs. F13, F14, and F15 run Mission Control, Spotlight, and play / pause; the two side buttons on a mouse go back and forward.\n\nThose keys were chosen because nothing else needs them, so running this preset never takes a key away from you. Scan any row and press the key or button you would rather use.",
         "Shortcuts & Apps": "Outputs that run something instead of pressing a key: Cross opens Safari, Circle opens inputconfig.com, Square and Triangle are Mission Control and Spotlight, and LB is set to Run Shortcut.\n\nOpen that row's menu to pick one of your own Shortcuts; the list is read from the Shortcuts app. Open App takes an app name, a bundle id, or a path, and Open URL takes anything the Mac has a handler for.",
         "Gyro Aim": "Aim by tilting: the pointer follows the controller's tilt, up and down and side to side, and the triggers click. Tilting back to level brings the pointer back to where it started.\n\nHold the left bumper (L1 or LB) to pause the motion while you swing the controller back to a comfortable angle, the way you lift a mouse off the desk, then let go and carry on. Press the right bumper (R1 or RB) to make the current tilt the new neutral and center the pointer. Both are App Action outputs, so you can move them to any control. Speed on the motion rows sets how far the pointer travels per degree of tilt.",
+        "DJI RC-N3 (USB)": "Keep the aircraft off. Connect the powered remote with a USB data cable. Close other apps that use its serial ports. Start this preset and calibrate the virtual controller in your simulator. The left stick controls yaw and throttle. The right stick controls roll and pitch. Adjust the response curve and deadzone in each axis row.",
         "Virtual Controller": "No controller needed: the keyboard and mouse play a game that only takes a controller. InputConfig makes a game controller in software, and games read it like one that is plugged in.\n\nW, A, S and D are the left stick, and the mouse is the right stick, as fast as it moves. Click for the right trigger and right-click for the left. Space, C, R and Q are A, B, X and Y, and the arrow keys are the D-pad.\n\nWhile this preset runs its keys go to the controller and not to the Mac, so W does not also type a W. Press fn F8 to pause: the keyboard types again and the controller rests. Press it again to play on.\n\nChange any row to suit the game: a stick row can be held to 50% for a walk. Any other input can press the same outputs, such as a controller the game does not read.",
         "Voice Commands": "No controller needed: say the words and it happens. The first start asks for the microphone and Speech Recognition. It listens only while this preset runs, and nothing is recorded or kept. To change the words, click Edit and open Voice Phrases.",
         "Tap the Mac": "No controller needed: knock on the MacBook. A double tap opens Mission Control, a triple tap starts or stops Dictation. Works only on some MacBooks: tested on M4 MacBooks; it did not work on an M1 Pro in our testing. The calibrator shows whether your MacBook's sensor is listening.\n\nMac settings: for the triple tap, Dictation must be on in System Settings, Keyboard, Dictation. Open Calibrate Taps in the editor to set how firm a tap has to be.",
@@ -1049,6 +1051,7 @@ struct ExamplePresets {
             showcaseMidiCC,
             showcaseVoiceCommands,
             showcaseVirtualController,
+            djiRCN3,
             showcaseTouchpadZones,
             showcaseCursorRegions,
             showcaseStickZones,
@@ -2993,6 +2996,39 @@ struct ExamplePresets {
             tag: "Sticks + triggers become soft MIDI controllers",
             joystickTag: "Left stick X/Y = CC 1 / CC 11. Right stick X/Y = CC 74 / CC 71. Triggers = CC 7 / CC 10. Channel 1. Plug into any DAW's MIDI Learn for instant macro control.",
             bindings: bindings)
+    }
+
+    static var djiRCN3: Preset {
+        func row(_ input: InputEvent, _ control: GameControllerControl, _ note: String) -> BindingModel {
+            let output = OutputAction(type: .gameController, controllerControl: control)
+            var binding = BindingModel(input: input, outputs: [output], note: note)
+            if input.type == .axis { binding.deadzone = 0.01 }
+            return binding
+        }
+        let bindings = [
+            row(.axis(0, direction: .negative), .leftStickLeft, "Yaw left"),
+            row(.axis(0, direction: .positive), .leftStickRight, "Yaw right"),
+            row(.axis(1, direction: .negative), .leftStickUp, "Throttle up"),
+            row(.axis(1, direction: .positive), .leftStickDown, "Throttle down"),
+            row(.axis(2, direction: .negative), .rightStickLeft, "Roll left"),
+            row(.axis(2, direction: .positive), .rightStickRight, "Roll right"),
+            row(.axis(3, direction: .negative), .rightStickUp, "Pitch forward"),
+            row(.axis(3, direction: .positive), .rightStickDown, "Pitch back"),
+            row(.axis(4, direction: .positive), .leftTrigger, "Gimbal dial left"),
+            row(.axis(5, direction: .positive), .rightTrigger, "Gimbal dial right"),
+            row(.button(0), .a, "Shutter"),
+            row(.button(1), .b, "Pause (tap)"),
+            row(.button(2), .x, "Photo/video"),
+            row(.button(3), .y, "Fn"),
+            row(.button(5), .rightShoulder, "Return to home (hold 800 ms)"),
+            row(.hat(0, direction: .left), .dpadLeft, "Cine"),
+            row(.hat(0, direction: .up), .dpadUp, "Normal"),
+            row(.hat(0, direction: .right), .dpadRight, "Sport")
+        ]
+        let group = JoystickMapping(tag: "Mode 2", bindings: bindings,
+                                    customName: "DJI RC-N3", inputKind: .djiRCN3)
+        return Preset(name: "DJI RC-N3 (USB)", tag: "Fly in a simulator with the aircraft off",
+                      joysticks: [group], filename: Preset.generateFilename())
     }
 
     // MARK: - Builder Helpers

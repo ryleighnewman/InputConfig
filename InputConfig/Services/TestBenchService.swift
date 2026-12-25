@@ -6248,6 +6248,24 @@ final class TestBenchService: ObservableObject {
                    && OutputAction.fromMacroText(verb: "controller", args: ["a", "50"])?.controllerAmount == nil
                    && Control.fromMacroWords(["left", "stick", "press", "for"])?.control == .leftStickClick
                    && Control.fromMacroWords(["nothing"]) == nil)
+        let remote = ExamplePresets.djiRCN3
+        let restored = try? JSONDecoder().decode(Preset.self, from: JSONEncoder().encode(remote))
+        let remoteGroup = restored?.joysticks.first
+        let remoteRows = remoteGroup?.bindings ?? []
+        let analog = remoteRows.filter { $0.input.type == .axis }
+        record(cat, "The DJI preset keeps its USB source and ten analog directions on disk",
+               pass: remoteGroup?.inputKind == .djiRCN3 && remoteRows.count == 18 && analog.count == 10
+                   && Set(analog.flatMap { $0.outputs.compactMap(\.controllerControl) }) == Set(Control.allCases.filter(\.isAnalog)),
+               detail: remote.name)
+        let sample = RCN3Snapshot(state: .connected, axes: RCN3Axes(raw: [364, 1684, 1354, 694, 364]),
+                                  buttons: [.rb, .up])
+        let stick = RCN3InputService.state(from: sample)
+        let released = RCN3InputService.state(from: nil)
+        record(cat, "DJI Mode 2 uses negative Y for up and releases every input on loss",
+               pass: stick.axes == [0: -0.5, 1: -0.5, 2: -1, 3: -1, 4: 1, 5: 0]
+                   && stick.buttons == [5: 1] && stick.hats[0]?.y == 1
+                   && released.axes.isEmpty && released.buttons.isEmpty && released.hats.isEmpty,
+               detail: remote.name)
         let shipped = ExamplePresets.showcaseVirtualController
         let shippedRows = shipped.joysticks.first?.bindings ?? []
         let driven = Set(shippedRows.flatMap { $0.outputs.compactMap(\.controllerControl) })

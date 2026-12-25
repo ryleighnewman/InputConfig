@@ -1037,7 +1037,7 @@ struct VirtualControllerView<Trailing: View>: View {
             case .screen:
                 // Voice phrases alone have no picture: the list is all of it.
                 if !slotIsVoiceOnly { screenLayout }
-            case .controller, .auto:
+            case .controller, .auto, .djiRCN3:
                 if info == nil && !slotHasAnyBinding && (slot >= preset.joysticks.count || preset.joysticks[slot].controllerModel == nil) {
                     emptyVisualizerPlaceholder
                 } else if slotIsMacTapsOnly {
@@ -1458,6 +1458,8 @@ struct VirtualControllerView<Trailing: View>: View {
                     .tag(SlotInputKind.screen)
                 Label { Text("Controller") } icon: { MenuIcon(name: "gamecontroller") }
                     .tag(SlotInputKind.controller)
+                Label("DJI RC-N3 (USB)", systemImage: "gamecontroller")
+                    .tag(SlotInputKind.djiRCN3)
                 Label("Keyboard (macOS)", systemImage: "keyboard")
                     .tag(SlotInputKind.keyboard)
                 Label("Touchpad", systemImage: "rectangle.and.hand.point.up.left.fill")

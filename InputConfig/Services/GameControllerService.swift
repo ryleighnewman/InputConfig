@@ -2538,6 +2538,10 @@ class GameControllerService: ObservableObject {
         var result: [Int: Int] = [:]
         var byName: [String: [Int]] = [:]
         for (i, g) in groups.enumerated() {
+            if g.inputKind == .djiRCN3 {
+                result[i] = RCN3InputService.slot
+                continue
+            }
             if let n = g.customName?.trimmingCharacters(in: .whitespaces).lowercased(), !n.isEmpty {
                 byName[n, default: []].append(i)
             }
@@ -2644,6 +2648,7 @@ class GameControllerService: ObservableObject {
 
     /// A slot no controller ever holds, for a group that should read nothing.
     static let noSlot = 9_999
+    let rcn3 = RCN3InputService()
 
     /// effectiveSlots for views that ask many times a frame (the Live
     /// Visualizer reads its pad through it dozens of times per redraw):
@@ -2799,6 +2804,7 @@ class GameControllerService: ObservableObject {
     /// preset works when the gyro controller is not the first one plugged
     /// in); otherwise the slot with the same number as the group.
     func effectiveSlot(for mapping: JoystickMapping, groupIndex: Int, avoiding: Set<Int> = []) -> Int {
+        if mapping.inputKind == .djiRCN3 { return RCN3InputService.slot }
         // Not a pad another group has: a group named "Xbox" with one pad here
         // fired on every press of the pad group 0 is pinned to.
         if let name = mapping.customName, let picked = slot(forDeviceNamed: name, preferring: groupIndex), !avoiding.contains(picked) {
@@ -2863,6 +2869,7 @@ class GameControllerService: ObservableObject {
     }
 
     func controllerName(at index: Int) -> String {
+        if index == RCN3InputService.slot { return "DJI RC-N3" }
         if index < connectedControllers.count {
             return connectedControllers[index].vendorName ?? String(localized: "Controller \(index)")
         }
@@ -4652,6 +4659,7 @@ class GameControllerService: ObservableObject {
     }
 
     func readControllerState(at index: Int) -> ControllerState? {
+        if index == RCN3InputService.slot { return rcn3.read() }
         // A negative slot (from a damaged preset) has no controller.
         guard index >= 0 else { return nil }
         // Switched off in the Live Visualizer: there, but at rest.

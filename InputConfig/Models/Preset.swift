@@ -428,6 +428,7 @@ struct BindingModel: Identifiable, Codable, Hashable {
 /// widgets for a keyboard-style chip layout, etc. `.auto` (default for
 /// existing presets) infers from the bindings' type majority.
 enum SlotInputKind: String, Codable, Hashable, CaseIterable {
+    case djiRCN3    // dedicated USB serial input, independent of the group name
     case auto       // pick layout from the bindings' types
     case controller // game controller widgets
     case keyboard   // bound-keys chip map
@@ -488,7 +489,7 @@ extension JoystickMapping {
         case .mouse: return ["Mouse"]
         case .screen: return ["Screen"]
         case .midi: return ["MIDI"]
-        case .controller, .touchpad: return nil
+        case .controller, .touchpad, .djiRCN3: return nil
         case .auto: break
         }
         guard !bindings.isEmpty else { return nil }

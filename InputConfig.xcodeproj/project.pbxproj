@@ -160,6 +160,15 @@
 		FB10010020MOUSEDIAGRAM00001 /* MouseDiagramView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB20010020MOUSEDIAGRAM00001 /* MouseDiagramView.swift */; };
 		FB10010099SWITCH2USBENABL1 /* Switch2USBEnabler.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB20010099SWITCH2USBENABL1 /* Switch2USBEnabler.swift */; };
 		FB10010099XINPUTUSBSERVIC1 /* XInputUSBService.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB20010099XINPUTUSBSERVIC1 /* XInputUSBService.swift */; };
+		14BA29C49E1261705F1B1446 /* RCN3Axes.swift in Sources */ = {isa = PBXBuildFile; fileRef = C680A2AC06181BE7E256F5A3 /* RCN3Axes.swift */; };
+		A483238BEDD7C023FC8F181C /* RCN3Codec.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34E646CEE34514F59C7F5AE3 /* RCN3Codec.swift */; };
+		23334BC36FD3B074749F4FC5 /* RCN3Controls.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD312C0598D1E229E76114EB /* RCN3Controls.swift */; };
+		725A4EEDCF4998CF8720E31C /* RCN3Discovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7695F75519E300FB728969E3 /* RCN3Discovery.swift */; };
+		A075458B528533E34A388A51 /* RCN3Reader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32F473BB3EB3D17C9014ABFB /* RCN3Reader.swift */; };
+		346ACC23415B59A7E0D86805 /* RCN3SerialPort.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41CA499476DAAFA14B459B55 /* RCN3SerialPort.swift */; };
+		AD11994E586118860144A006 /* RCN3Session.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D292A4B9653341B37938A14 /* RCN3Session.swift */; };
+		9053FC1E05F491406B56BDDB /* RCN3USB.swift in Sources */ = {isa = PBXBuildFile; fileRef = 047C9787556318C48597E1C5 /* RCN3USB.swift */; };
+		3E4254C2F2EC704DE4B3C8FD /* RCN3InputService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32296F1900D2C0EA1B0F7355 /* RCN3InputService.swift */; };
 		FB10010100APPICONICONFILE1 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = FB20010100APPICONICONFILE1 /* AppIcon.icon */; };
 		FB10010100CRASHRECOVERY00 /* CrashRecoveryService.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB20010100CRASHRECOVERY00 /* CrashRecoveryService.swift */; };
 		FB10010100SDLGCDBLOOKUP01 /* SDLGameControllerDB.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB20010100SDLGCDBLOOKUP01 /* SDLGameControllerDB.swift */; };
@@ -434,6 +443,15 @@
 		FB20010020MOUSEDIAGRAM00001 /* MouseDiagramView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MouseDiagramView.swift; sourceTree = "<group>"; };
 		FB20010099SWITCH2USBENABL1 /* Switch2USBEnabler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Switch2USBEnabler.swift; sourceTree = "<group>"; };
 		FB20010099XINPUTUSBSERVIC1 /* XInputUSBService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XInputUSBService.swift; sourceTree = "<group>"; };
+		C680A2AC06181BE7E256F5A3 /* RCN3Axes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RCN3/Sources/RCN3Core/RCN3Axes.swift; sourceTree = "<group>"; };
+		34E646CEE34514F59C7F5AE3 /* RCN3Codec.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RCN3/Sources/RCN3Core/RCN3Codec.swift; sourceTree = "<group>"; };
+		DD312C0598D1E229E76114EB /* RCN3Controls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RCN3/Sources/RCN3Core/RCN3Controls.swift; sourceTree = "<group>"; };
+		7695F75519E300FB728969E3 /* RCN3Discovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RCN3/Sources/RCN3Core/RCN3Discovery.swift; sourceTree = "<group>"; };
+		32F473BB3EB3D17C9014ABFB /* RCN3Reader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RCN3/Sources/RCN3Core/RCN3Reader.swift; sourceTree = "<group>"; };
+		41CA499476DAAFA14B459B55 /* RCN3SerialPort.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RCN3/Sources/RCN3Core/RCN3SerialPort.swift; sourceTree = "<group>"; };
+		4D292A4B9653341B37938A14 /* RCN3Session.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RCN3/Sources/RCN3Core/RCN3Session.swift; sourceTree = "<group>"; };
+		047C9787556318C48597E1C5 /* RCN3USB.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RCN3/Sources/RCN3Core/RCN3USB.swift; sourceTree = "<group>"; };
+		32296F1900D2C0EA1B0F7355 /* RCN3InputService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RCN3InputService.swift; sourceTree = "<group>"; };
 		FB20010100APPICONICONFILE1 /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = wrapper.icon; path = AppIcon.icon; sourceTree = "<group>"; };
 		FB20010100CRASHRECOVERY00 /* CrashRecoveryService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CrashRecoveryService.swift; sourceTree = "<group>"; };
 		FB20010100SDLGCDBLOOKUP01 /* SDLGameControllerDB.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SDLGameControllerDB.swift; sourceTree = "<group>"; };
@@ -801,6 +819,15 @@
 				FB20010099SWITCH2USBENABL1 /* Switch2USBEnabler.swift */,
 				49491B8FA2F55B87ED63C129 /* VirtualGamepad.swift */,
 				FB20010099XINPUTUSBSERVIC1 /* XInputUSBService.swift */,
+				C680A2AC06181BE7E256F5A3 /* RCN3Axes.swift */,
+				34E646CEE34514F59C7F5AE3 /* RCN3Codec.swift */,
+				DD312C0598D1E229E76114EB /* RCN3Controls.swift */,
+				7695F75519E300FB728969E3 /* RCN3Discovery.swift */,
+				32F473BB3EB3D17C9014ABFB /* RCN3Reader.swift */,
+				41CA499476DAAFA14B459B55 /* RCN3SerialPort.swift */,
+				4D292A4B9653341B37938A14 /* RCN3Session.swift */,
+				047C9787556318C48597E1C5 /* RCN3USB.swift */,
+				32296F1900D2C0EA1B0F7355 /* RCN3InputService.swift */,
 			);
 			path = Devices;
 			sourceTree = "<group>";
@@ -1273,6 +1300,15 @@
 				FB10010014RAWHIDGAMESVC001 /* RawHIDGamepadService.swift in Sources */,
 				FB10010099SWITCH2USBENABL1 /* Switch2USBEnabler.swift in Sources */,
 				FB10010099XINPUTUSBSERVIC1 /* XInputUSBService.swift in Sources */,
+				14BA29C49E1261705F1B1446 /* RCN3Axes.swift in Sources */,
+				A483238BEDD7C023FC8F181C /* RCN3Codec.swift in Sources */,
+				23334BC36FD3B074749F4FC5 /* RCN3Controls.swift in Sources */,
+				725A4EEDCF4998CF8720E31C /* RCN3Discovery.swift in Sources */,
+				A075458B528533E34A388A51 /* RCN3Reader.swift in Sources */,
+				346ACC23415B59A7E0D86805 /* RCN3SerialPort.swift in Sources */,
+				AD11994E586118860144A006 /* RCN3Session.swift in Sources */,
+				9053FC1E05F491406B56BDDB /* RCN3USB.swift in Sources */,
+				3E4254C2F2EC704DE4B3C8FD /* RCN3InputService.swift in Sources */,
 				FB10010100SDLGCDBLOOKUP01 /* SDLGameControllerDB.swift in Sources */,
 				76DB322ADB1DBA5E69826630 /* VisualizerWidgets.swift in Sources */,
 				FB1LAYRESOLVE001 /* ControllerLayoutResolver.swift in Sources */,
