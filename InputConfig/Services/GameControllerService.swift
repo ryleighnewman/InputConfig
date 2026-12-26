@@ -1,4 +1,5 @@
 import Foundation
+import Darwin
 import QuartzCore
 import GameController
 import Combine
@@ -4873,6 +4874,9 @@ class GameControllerService: ObservableObject {
             // --- Hat (D-pad) ---
             state.hats[0] = (gamepad.dpad.xAxis.value, gamepad.dpad.yAxis.value)
 
+            if connectedControllers.count == 1, gamepad is GCDualSenseGamepad {
+                AudioPadLink.shared.merge(&state)
+            }
             // A PlayStation Access controller: the functions its profile
             // sends come from its own report, never GameController, which
             // misreads them (Triangle as Circle, Circle and Square lost).
@@ -7332,4 +7336,105 @@ extension GameControllerService {
               let target = lightTarget(forSlot: slot) else { return false }
         return !InProcessLightWriter.shared.ownsPad(target)
     }
+}
+
+
+@MainActor
+private final class AudioPadLink {
+  static let shared = AudioPadLink()
+  private var fd: Int32 = -1
+  private var retry: UInt64 = 0
+  private var buffer = [UInt8](repeating: 0, count: 24)
+  private var used = 0
+  private var data = [UInt8](repeating: 0, count: 24)
+  private var stamp: UInt64 = 0
+  private var active = false
+  private func connectIfNeeded(_ now: UInt64) {
+    guard fd < 0, now >= retry else { return }
+    retry = now + 200_000_000
+    let path = "/var/run/ds5-pad-\(geteuid()).sock"
+    guard access(path, F_OK) == 0 else { return }
+    let s = socket(AF_UNIX, SOCK_STREAM, 0)
+    guard s >= 0 else { return }
+    guard fcntl(s, F_SETFL, O_NONBLOCK) == 0 else {
+      close(s)
+      return
+    }
+    var addr = sockaddr_un()
+    addr.sun_family = sa_family_t(AF_UNIX)
+    addr.sun_len = UInt8(MemoryLayout<sockaddr_un>.size)
+    withUnsafeMutableBytes(of: &addr.sun_path) { $0.copyBytes(from: path.utf8) }
+    let rc = withUnsafePointer(to: &addr) { p in
+      p.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+        Darwin.connect(s, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
+      }
+    }
+    var uid: uid_t = 1
+    var gid: gid_t = 1
+    guard rc == 0, getpeereid(s, &uid, &gid) == 0, uid == 0 else {
+      close(s)
+      return
+    }
+    fd = s
+  }
+  func merge(_ state: inout ControllerState) {
+    let now = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
+    connectIfNeeded(now)
+    var fresh = false
+    for _ in 0..<64 {
+      if fd < 0 { break }
+      let n = buffer.withUnsafeMutableBytes {
+        recv(fd, $0.baseAddress!.advanced(by: used), 24 - used, MSG_DONTWAIT)
+      }
+      if n < 0 && (errno == EAGAIN || errno == EINTR) { break }
+      if n <= 0 {
+        close(fd)
+        fd = -1
+        used = 0
+        stamp = 0
+        break
+      }
+      used += n
+      if used == 24 {
+        used = 0
+        stamp = buffer.withUnsafeBytes { $0.loadUnaligned(as: UInt64.self) }
+        data = buffer
+        fresh = true
+      }
+    }
+    let valid = stamp > 0 && clock_gettime_nsec_np(CLOCK_UPTIME_RAW) &- stamp < 125_000_000
+    if valid != active {
+      active = valid
+      ActivityLog.shared.info(
+        "Controllers",
+        valid ? "DualSense audio bridge active" : "DualSense returned to GameController")
+      if !valid { TouchpadService.shared.touchSourceDisconnected() }
+    }
+    guard valid else { return }
+    let p = data
+    for i in 0..<4 { state.axes[i] = max(-1, min(1, (Float(p[8 + i]) - 127.5) / 127.5)) }
+    for i in 0..<2 {
+      let v = Float(p[12 + i]) / 255
+      state.buttons[6 + i] = v
+      state.axes[4 + i] = v
+    }
+    for (i, b, m) in [
+      (0, 14, 32), (1, 14, 64), (2, 14, 16), (3, 14, 128), (4, 15, 1), (5, 15, 2), (8, 15, 16),
+      (9, 15, 32), (10, 16, 1), (11, 15, 64), (12, 15, 128), (13, 16, 2), (15, 16, 4),
+    ] {
+      state.buttons[i] = (p[b] & UInt8(m)) != 0 ? 1 : 0
+    }
+    let h = Int(p[14] & 15)
+    let hats: [(Float, Float)] = [
+      (0, 1), (1, 1), (1, 0), (1, -1), (0, -1), (-1, -1), (-1, 0), (-1, 1), (0, 0),
+    ]
+    state.hats[0] = h < 9 ? hats[h] : (0, 0)
+    if fresh {
+      let x = Int(p[18]) + Int(p[19] & 15) * 256
+      let y = Int(p[19] >> 4) + Int(p[20]) * 16
+      TouchpadService.shared.ingestGameControllerTouchpad(
+        f0Active: p[17] & 128 == 0 && x < 1920 && y < 1080, f0NormalizedX: Float(x) / 960 - 1,
+        f0NormalizedY: 1 - Float(y) / 540, f1Active: false, f1NormalizedX: 0, f1NormalizedY: 0)
+    }
+  }
 }
